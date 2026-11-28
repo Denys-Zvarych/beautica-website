@@ -3,14 +3,14 @@ import LogoTile from "../components/LogoTile.astro";
 import Layout from "../components/Layout.astro";
 import Chip from "../components/Chip.astro";
 import { t } from "../i18n/t";
-import { organization, webSite } from "../lib/jsonld";
+import { PLAY_STORE_URL } from "../lib/appLinks";
+import { organization, webSite, mobileApplication } from "../lib/jsonld";
 
 const site = new URL("/", Astro.site as URL).href;
-// MobileApplication is deliberately absent: add it with the Play listing URL once the app is live.
-// add when live: MobileApplication JSON-LD (downloadUrl = Play listing) in src/lib/jsonld.ts + this page
 const jsonLd = [
   organization({ name: t("site.name"), url: site, logo: new URL("/icon-192.png", site).href }),
   webSite({ name: t("site.name"), url: site, inLanguage: "uk" }),
+  mobileApplication({ name: t("site.name"), url: site, downloadUrl: PLAY_STORE_URL, inLanguage: "uk" }),
 ];
 ---
 
@@ -21,12 +21,17 @@ const jsonLd = [
       <h1 class="vt-display">{t("index.h1")}</h1>
       <p class="vt-prose">{t("index.lead")}</p>
       <ul class="chips">
-        <li><Chip icon="google-play">{t("index.soonGooglePlay")}</Chip></li>
+        <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener" data={{ event: "store_click", store: "google_play", placement: "hero" }}>{t("index.getGooglePlay")}</Chip></li>
         <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
       </ul>
     </div>
   </main>
 </Layout>
+
+<script>
+  import { initClickEvents } from "../scripts/track";
+  initClickEvents();
+</script>
 
 <style>
   .hero {

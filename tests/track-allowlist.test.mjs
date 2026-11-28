@@ -190,3 +190,23 @@ describe("initClickEvents(): data-event buttons", () => {
     assert.deepEqual(sentTo, [["store_click", { store: "google_play", placement: "p".repeat(60) }]]);
   });
 });
+
+describe("the built / hero Google Play link feeds the allow-list", () => {
+  test("its data-* attributes, clicked through initClickEvents(), send exactly store_click {store, placement}", async () => {
+    const html = readFileSync(join(ROOT, "dist/client/index.html"), "utf8");
+    const tag = html.match(/<a\b[^>]*data-event="store_click"[^>]*>/)?.[0];
+    assert.ok(tag, "hero Play link lost its data-event");
+    const dataset = Object.fromEntries([...tag.matchAll(/data-([a-z]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
+    fakeDom();
+    const { initClickEvents } = await load();
+    initClickEvents();
+    listeners.click({ target: { closest: () => ({ dataset }) } });
+    assert.deepEqual(sentTo, [["store_click", { store: "google_play", placement: "hero" }]]);
+  });
+
+  test("no /l/* page carries a data-event attribute", () => {
+    const dir = join(ROOT, "dist/client/l");
+    for (const f of readdirSync(dir).filter((x) => x.endsWith(".html"))) assert.doesNotMatch(readFileSync(join(dir, f), "utf8"), /data-event=/, f);
+  });
+});
+

@@ -18,11 +18,11 @@
     "nav": "Правова інформація"
   },
   "index": {
-    "metaTitle": "Beautica — скоро в Google Play та App Store",
-    "metaDescription": "Beautica — пошук і запис до майстрів краси. Скоро в Google Play та App Store.",
+    "metaTitle": "Beautica — застосунок у Google Play",
+    "metaDescription": "Beautica — пошук і запис до майстрів краси. Завантажте в Google Play. Скоро в App Store.",
     "h1": "Beautica",
     "lead": "Пошук і запис до майстрів краси.",
-    "soonGooglePlay": "Скоро в Google Play",
+    "getGooglePlay": "Завантажити в Google Play",
     "soonAppStore": "Скоро в App Store"
   },
   "notFound": {
@@ -91,7 +91,7 @@
   "appLink": {
     "openInApp": "Відкрити в застосунку",
     "phoneHint": "Відкрийте це посилання на телефоні, де встановлено Beautica.",
-    "noApp": "Ще не встановили застосунок? Скоро він буде в магазинах. Після встановлення торкніться посилання з повідомлення ще раз.",
+    "noApp": "Ще не встановили застосунок? Завантажте його в Google Play. Після встановлення торкніться посилання з повідомлення ще раз.",
     "invite": {
       "metaTitle": "Запрошення до Beautica",
       "metaDescription": "Щоб прийняти запрошення, відкрийте посилання в застосунку Beautica.",
