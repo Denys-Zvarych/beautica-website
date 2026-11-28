@@ -7,6 +7,7 @@ import NeuCard from "./NeuCard.astro";
 import CtaButton from "./CtaButton.astro";
 import Chip from "./Chip.astro";
 import { t } from "../i18n/t";
+import { PLAY_STORE_URL } from "../lib/appLinks";
 
 interface Props {
   title: string;
@@ -37,9 +38,9 @@ const { title, description, h1, text, openInApp = true } = Astro.props;
               </CtaButton>
               <p class="vt-prose">{t("appLink.phoneHint")}</p>
               <p class="vt-body">{t("appLink.noApp")}</p>
-              {/* add when live: Google Play badge + QR code to the Play listing (replaces the chips below) */}
+              {/* add when live: QR code to the Play listing */}
               <ul class="chips">
-                <li><Chip icon="google-play">{t("index.soonGooglePlay")}</Chip></li>
+                <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener">{t("index.getGooglePlay")}</Chip></li>
                 <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
               </ul>
             </>

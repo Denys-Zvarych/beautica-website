@@ -7,6 +7,9 @@ export const API_BASE = (import.meta.env.PUBLIC_API_BASE_URL ?? "https://api.bea
 // package's Play listing when the app is not installed.
 export const APP_PACKAGE = "com.beautica.app";
 
+/** Public Play listing of the app (single source for every store link and the JSON-LD). */
+export const PLAY_STORE_URL = `https://play.google.com/store/apps/details?id=${APP_PACKAGE}`;
+
 /** intent:// URL that opens the https link in the installed app (Android Chrome). */
 export function androidIntent(pathAndQuery: string): string {
   return `intent://beautica.app${pathAndQuery}#Intent;scheme=https;package=${APP_PACKAGE};end`;

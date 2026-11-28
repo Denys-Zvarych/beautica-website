@@ -2,7 +2,10 @@
 // assetlinks. Served by `wrangler dev` so public/_headers and public/_redirects are applied exactly as on Cloudflare.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { rawRequest, TOKEN, requireBase, MOCK_API } from "./helpers/env.mjs";
+import { rawRequest, TOKEN, requireBase, MOCK_API, uk } from "./helpers/env.mjs";
+import { readFileSync } from "node:fs";
+import { ROOT } from "./helpers/env.mjs";
+import { join } from "node:path";
 
 requireBase();
 
@@ -23,7 +26,7 @@ const strip = (s) => decode(s.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim
 
 /** Indexable pages: exact title / description / canonical / H1. */
 const PAGES = [
-  { path: "/", title: "Beautica — скоро в Google Play та App Store", description: "Beautica — пошук і запис до майстрів краси. Скоро в Google Play та App Store.", canonical: "https://beautica.app/", h1: "Beautica" },
+  { path: "/", title: "Beautica — застосунок у Google Play", description: "Beautica — пошук і запис до майстрів краси. Завантажте в Google Play. Скоро в App Store.", canonical: "https://beautica.app/", h1: "Beautica" },
   { path: "/privacy", title: "Політика конфіденційності — Beautica", description: "Які дані збирає Beautica, навіщо, кому їх передає, скільки зберігає та як реалізувати права, зокрема для гостьового запису, відгуків і скарг.", canonical: "https://beautica.app/privacy", h1: "Політика конфіденційності" },
   { path: "/terms", title: "Умови користування — Beautica", description: "Правила користування Beautica: акаунти, записи, відгуки, фото, скарги й модерація, заборонені дії, відповідальність і право, що застосовується.", canonical: "https://beautica.app/terms", h1: "Умови користування" },
   { path: "/support", title: "Підтримка Beautica — як з нами зв'язатися", description: "Напишіть у підтримку Beautica: електронна пошта, форма в застосунку, що вказати у листі, а також контакти для питань про персональні дані.", canonical: "https://beautica.app/support", h1: "Підтримка" },
@@ -259,18 +262,76 @@ describe("legal date label", () => {
 });
 
 describe("home JSON-LD", () => {
-  test("/ carries valid Organization + WebSite JSON-LD (no MobileApplication until the app is live)", async () => {
+  test("/ carries valid Organization + WebSite + MobileApplication JSON-LD", async () => {
     const res = await rawRequest("/");
     const blocks = [...res.body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
     const types = blocks.map((b) => b["@type"]);
-    assert.deepEqual(types, ["Organization", "WebSite"]);
-    const [org, site] = blocks;
+    assert.deepEqual(types, ["Organization", "WebSite", "MobileApplication"]);
+    const [org, site, app] = blocks;
     assert.equal(org.name, "Beautica");
     assert.equal(org.url, "https://beautica.app/");
     assert.equal(org.logo, "https://beautica.app/icon-192.png");
     assert.equal("sameAs" in org, false);
     assert.equal(site.url, "https://beautica.app/");
     assert.equal(JSON.stringify(site).includes("SearchAction"), false);
+    assert.equal(app.operatingSystem, "ANDROID");
+    assert.equal(app.downloadUrl, "https://play.google.com/store/apps/details?id=com.beautica.app");
+    assert.deepEqual(app.offers, { "@type": "Offer", price: "0", priceCurrency: "UAH" });
+    assert.equal("aggregateRating" in app, false);
+  });
+
+  test("MobileApplication contract: PLAY_STORE_URL for download+install, publisher points at the Organization @id", async () => {
+    const res = await rawRequest("/");
+    const blocks = [...res.body.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+    const [org, , app] = blocks;
+    assert.equal(app.installUrl, PLAY_URL);
+    assert.equal(app.downloadUrl, PLAY_URL);
+    assert.equal(app.name, uk.site.name);
+    assert.ok(org["@id"], "Organization has no @id");
+    assert.deepEqual(app.publisher, { "@id": org["@id"] });
+    assert.equal(app.publisher["@id"], "https://beautica.app/#organization");
+  });
+});
+
+// Google Play link (branch feat/google-play-link): one constant, exact href everywhere, analytics only on the hero.
+const PLAY_URL = `https://play.google.com/store/apps/details?id=${/APP_PACKAGE = "([^"]+)"/.exec(readFileSync(join(ROOT, "src/lib/appLinks.ts"), "utf8"))[1]}`;
+const playLinks = (html) => [...html.matchAll(/<a\b[^>]*href="https:\/\/play\.google\.com[^"]*"[^>]*>/g)].map((m) => m[0]);
+const APP_LINK_ROUTES = ["/invite/accept?token=abc123", `/bookings/${TOKEN}`, `/bookings/${TOKEN}/review`];
+
+describe("Google Play link", () => {
+  test("/ has exactly one Play link: exact href, label from uk.json, noopener, store_click data attrs for the hero", async () => {
+    const { body } = await rawRequest("/");
+    const links = playLinks(body);
+    assert.equal(links.length, 1);
+    assert.ok(links[0].includes(`href="${PLAY_URL.replace(/&/g, "&amp;")}"`), links[0]);
+    assert.match(links[0], /rel="noopener"/);
+    assert.match(links[0], /data-event="store_click"/);
+    assert.match(links[0], /data-store="google_play"/);
+    assert.match(links[0], /data-placement="hero"/);
+    assert.ok(body.includes(`>${uk.index.getGooglePlay}<`) || body.includes(uk.index.getGooglePlay));
+  });
+
+  for (const path of APP_LINK_ROUTES) {
+    test(`${path.replace(TOKEN, ":id")}: exactly one Play link with the exact href and NO analytics attrs or scripts`, async () => {
+      const { body } = await rawRequest(path);
+      const links = playLinks(body);
+      assert.equal(links.length, 1);
+      assert.ok(links[0].includes(`href="${PLAY_URL}"`), links[0]);
+      assert.match(links[0], /rel="noopener"/);
+      assert.doesNotMatch(links[0], /data-(event|store|placement)/);
+      assert.ok(body.includes(uk.index.getGooglePlay));
+      assert.doesNotMatch(body, /umami|cloudflareinsights|beautica-analytics|store_click/);
+    });
+  }
+
+  test("no «скоро» for Google Play anywhere in the served pages; App Store chip stays «скоро»", async () => {
+    for (const path of ["/", ...APP_LINK_ROUTES]) {
+      const { body } = await rawRequest(path);
+      assert.doesNotMatch(body, /[Сс]коро в Google Play/, `${path} still says soon for Google Play`);
+      assert.ok(body.includes(uk.index.soonAppStore) || path !== "/", `${path} lost the App Store «скоро» chip`);
+    }
+    assert.equal("soonGooglePlay" in uk.index, false, "uk.json still has index.soonGooglePlay");
+    assert.ok(uk.appLink.noApp.includes("Google Play"));
   });
 });
 
