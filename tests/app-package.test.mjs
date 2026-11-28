@@ -5,7 +5,7 @@
 //   3. the pinned literal `com.beautica.app` still holds (so a matching drift of all sources is caught too)
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, existsSync } from "node:fs";
 import { join } from "node:path";
 import { ROOT } from "./helpers/env.mjs";
 import { siblingPath, mobileGate } from "./helpers/backend.mjs";
@@ -31,5 +31,31 @@ describe("open-in-app Android package", () => {
     const prod = /val prodApplicationId = "([^"]+)"/.exec(g)?.[1];
     assert.match(g, /applicationId = prodApplicationId/, "defaultConfig no longer uses prodApplicationId");
     assert.equal(prod, appPackage);
+  });
+});
+
+// The Play listing URL has ONE source (PLAY_STORE_URL, derived from APP_PACKAGE): no second hard-coded copy in src/ or in the built HTML.
+const walk = (dir, ext) => (existsSync(dir) ? readdirSync(dir).flatMap((f) => (statSync(join(dir, f)).isDirectory() ? walk(join(dir, f), ext) : f.endsWith(ext) ? [join(dir, f)] : [])) : []);
+
+describe("Play store link single source", () => {
+  test("PLAY_STORE_URL is derived from APP_PACKAGE", () => {
+    assert.match(read("src/lib/appLinks.ts"), /export const PLAY_STORE_URL = `https:\/\/play\.google\.com\/store\/apps\/details\?id=\$\{APP_PACKAGE\}`;/);
+  });
+
+  test("no other file in src/ hard-codes play.google.com", () => {
+    const hits = walk(join(ROOT, "src"), "").filter((f) => !f.endsWith("src/lib/appLinks.ts") && /play\.google\.com/.test(readFileSync(f, "utf8")));
+    assert.deepEqual(hits, []);
+  });
+
+  test("every play.google.com URL in the built HTML equals the constant", { skip: !existsSync(join(ROOT, "dist/client")) && "dist/client missing: npm run build" }, () => {
+    const expected = `https://play.google.com/store/apps/details?id=${appPackage}`;
+    let seen = 0;
+    for (const f of walk(join(ROOT, "dist/client"), ".html")) {
+      for (const m of readFileSync(f, "utf8").matchAll(/https:\/\/play\.google\.com[^"'<\s\\]*/g)) {
+        seen++;
+        assert.equal(m[0].replace(/&amp;/g, "&"), expected, f);
+      }
+    }
+    assert.ok(seen >= 4, `expected Play links on /, /l/booking, /l/review, /l/invite, found ${seen}`);
   });
 });

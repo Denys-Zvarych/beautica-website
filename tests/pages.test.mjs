@@ -158,6 +158,25 @@ describe("legal contents list (<details>)", () => {
   });
 });
 
+describe("Google Play chip", () => {
+  for (const path of ["/", "/invite/accept?token=abc123"]) {
+    test(`${path.split("?")[0]} @360: the «${uk.index.getGooglePlay}» link is visible, a tap target >= 48 px, and points at Google Play`, async () => {
+      const { context, page } = await open(browser, { width: 360 });
+      try {
+        await page.goto(BASE + path);
+        const link = page.getByRole("link", { name: uk.index.getGooglePlay });
+        await link.waitFor({ state: "visible" });
+        const box = await link.boundingBox();
+        assert.ok(box.height >= 48 && box.width >= 48, `tap target ${box.width}x${box.height}`);
+        assert.match(await link.getAttribute("href"), /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.beautica\.app$/);
+        assert.equal(await page.getByText(uk.index.soonAppStore).count(), 1, "App Store chip must stay «скоро»");
+      } finally {
+        await context.close();
+      }
+    });
+  }
+});
+
 describe("open in app (Android only)", () => {
   const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Mobile Safari/537.36";
   const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.5 Mobile/15E148 Safari/604.1";

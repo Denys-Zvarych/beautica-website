@@ -7,13 +7,16 @@ interface Props {
   icon?: IconName;
   selected?: boolean;
   href?: string;
+  rel?: string;
+  /** Optional data-* pass-through (e.g. analytics `data-event`); applied to the link or the label span. */
+  data?: Record<string, string>;
   class?: string;
 }
-const { icon, selected = false, href, class: className } = Astro.props;
+const { icon, selected = false, href, rel, data, class: className } = Astro.props;
 const Tag = href ? "a" : "span";
 ---
 
-<Tag class:list={["chip vt-pill", { selected, link: !!href }, className]} href={href}>
+<Tag class:list={["chip vt-pill", { selected, link: !!href }, className]} href={href} rel={href ? rel : undefined} {...(data ?Object.fromEntries(Object.entries(data).map(([k, v]) => [`data-${k}`, v])) : {})}>
   {icon && <Icon name={icon} />}
   <slot />
 </Tag>

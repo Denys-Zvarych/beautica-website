@@ -40,6 +40,24 @@ export function webSite(o: { name: string; url: string; inLanguage: string }): R
   };
 }
 
+/** Android app listing. No aggregateRating: there is no visible rating data yet. */
+export function mobileApplication(o: { name: string; url: string; downloadUrl: string; inLanguage: string }): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "MobileApplication",
+    "@id": `${o.url}#app`,
+    name: o.name,
+    url: o.url,
+    operatingSystem: "ANDROID",
+    applicationCategory: "LifestyleApplication",
+    downloadUrl: o.downloadUrl,
+    installUrl: o.downloadUrl,
+    inLanguage: o.inLanguage,
+    offers: { "@type": "Offer", price: "0", priceCurrency: "UAH" },
+    publisher: { "@id": `${o.url}#organization` },
+  };
+}
+
 export function breadcrumbList(crumbs: Crumb[]): Record<string, unknown> {
   return {
     "@context": "https://schema.org",
