@@ -1,0 +1,64 @@
+---
+// The hero download group (home + /dlia-maistriv): Google Play chip, «Скоро в App Store» chip, caption centred under them.
+// One component for both pages; `placement` feeds the store_click event (README § 10, no new event).
+import Chip from "./Chip.astro";
+import { t } from "../i18n/t";
+import { PLAY_STORE_URL } from "../lib/appLinks";
+
+interface Props {
+  placement?: string;
+}
+const { placement = "hero" } = Astro.props;
+---
+
+<div class="cta-group">
+  <ul class="chips">
+    <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
+    <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
+  </ul>
+  <p class="vt-card-title caption">{t("download.caption")}</p>
+</div>
+
+<style>
+  .cta-group {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--vt-space-sm);
+    width: fit-content;
+    max-width: 100%;
+  }
+  .chips {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--vt-space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  /* Phones: both chips share one width and a 14 px label; desktop keeps the app's pill size. */
+  .chips li {
+    display: flex;
+    align-self: stretch;
+  }
+  .chips :global(.chip) {
+    flex: 1;
+    justify-content: center;
+    font-size: var(--vt-fs-card-title);
+  }
+  .caption {
+    text-wrap: balance;
+    text-align: center;
+  }
+  @media (min-width: 600px) {
+    .chips {
+      flex-direction: row;
+    }
+  }
+  @media (min-width: 1024px) {
+    .chips :global(.chip) {
+      font-size: var(--vt-fs-pill);
+    }
+  }
+</style>

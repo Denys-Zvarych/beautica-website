@@ -1,10 +1,17 @@
 ---
-import LogoTile from "../components/LogoTile.astro";
 import Layout from "../components/Layout.astro";
-import Chip from "../components/Chip.astro";
+import Hero from "../components/Hero.astro";
+import IconWell from "../components/IconWell.astro";
+import NeuCard from "../components/NeuCard.astro";
+import SplitCard from "../components/SplitCard.astro";
+import ShotFrame from "../components/ShotFrame.astro";
 import { t } from "../i18n/t";
 import { PLAY_STORE_URL } from "../lib/appLinks";
 import { BRAND_ALTERNATE_NAMES, organization, webSite, mobileApplication } from "../lib/jsonld";
+import search from "../assets/app/search-results.png";
+import profile from "../assets/app/master-profile.png";
+import pickTime from "../assets/app/pick-time.png";
+import calendar from "../assets/app/master-calendar-3day.png";
 
 const site = new URL("/", Astro.site as URL).href;
 const jsonLd = [
@@ -12,68 +19,143 @@ const jsonLd = [
   webSite({ name: t("site.name"), url: site, inLanguage: "uk" }),
   mobileApplication({ name: t("site.name"), url: site, downloadUrl: PLAY_STORE_URL, inLanguage: "uk" }),
 ];
+const steps = [
+  { img: search, alt: t("shots.search"), title: t("index.step1") },
+  { img: profile, alt: t("shots.profile"), title: t("index.step2") },
+  { img: pickTime, alt: t("shots.pickTime"), title: t("index.step3") },
+];
 ---
 
-<Layout title={t("index.metaTitle")} description={t("index.metaDescription")} jsonLd={jsonLd} image="/og/home.png" imageAlt={t("index.h1")} hideHeader>
-  <main id="main" class="hero">
-    <div class="vt-container stack">
-      <LogoTile priority />
-      <h1 class="vt-display">{t("index.h1")}</h1>
-      <p class="vt-prose">{t("index.lead")}</p>
-      <div class="about">
-        <p class="vt-prose">{t("index.aboutClients")}</p>
-        <p class="vt-prose">{t("index.aboutMasters")}</p>
-      </div>
-      <ul class="chips">
-        <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener" data={{ event: "store_click", store: "google_play", placement: "hero" }}>{t("index.getGooglePlay")}</Chip></li>
-        <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
-      </ul>
+<Layout
+  title={t("index.metaTitle")}
+  description={t("index.metaDescription")}
+  jsonLd={jsonLd}
+  image="/og/home.png"
+  imageAlt={t("index.h1")}
+  headerStore
+  headerLinks={[{ href: "/dlia-maistriv", label: t("header.forMasters") }]}
+>
+  <main id="main">
+    <div class="vt-container">
+      <Hero h1={t("index.h1")} lead={t("index.lead")} shot={search} shotAlt={t("shots.search")} />
+
+      <section class="section" aria-labelledby="h-find">
+        <div class="find">
+          <h2 class="vt-heading" id="h-find">{t("index.findTitle")}</h2>
+          <p class="vt-prose">{t("index.findText")}</p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="h-how">
+        <h2 class="vt-heading" id="h-how">{t("index.howTitle")}</h2>
+        <ol class="steps-grid">
+          {
+            steps.map((s, i) => (
+              <li data-reveal>
+                <NeuCard class:list={["step", "vt-side", i % 2 === 1 && "vt-side-flip"]}>
+                  <ShotFrame class="vt-side-media" src={s.img} alt={s.alt} width={240} phoneWidth={168} />
+                  <h3 class="vt-card-title">{s.title}</h3>
+                </NeuCard>
+              </li>
+            ))
+          }
+        </ol>
+        <div class="remind">
+          <IconWell icon="bell" />
+          <p class="vt-prose">{t("index.remind")}</p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="h-biz">
+        <SplitCard id="h-biz" title={t("index.bizTitle")} text={t("index.bizText")} ctaLabel={t("index.bizCta")} href="/dlia-maistriv" shot={calendar} shotAlt={t("shots.calendar")} />
+      </section>
     </div>
   </main>
 </Layout>
 
 <script>
   import { initClickEvents } from "../scripts/track";
+  import { initReveal } from "../scripts/reveal";
   initClickEvents();
+  initReveal();
 </script>
 
 <style>
-  .hero {
-    display: flex;
-    align-items: center;
-    padding-block: var(--vt-space-xxl);
+  h2 {
+    text-wrap: balance;
   }
-  .stack {
+  .find {
     display: flex;
     flex-direction: column;
-    align-items: center;
     gap: var(--vt-space-md);
-    text-align: center;
+    max-width: 56ch;
   }
-  /* One chip per line on phones. Side by side they fit only in a narrow band of widths (~385-420 px) and the answer flips
-     when the webfont swaps in, which reflowed the hero (CLS ~0.06). A fixed stack cannot change row count. */
-  .about {
+  .find p {
+    margin: 0;
+  }
+  .steps-grid {
+    display: grid;
+    gap: var(--vt-space-lg);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: s;
+  }
+  .steps-grid li {
+    counter-increment: s;
+  }
+  :global(.neu-card.step) {
+    padding: var(--vt-space-md);
+  }
+  .steps-grid h3 {
     display: flex;
     flex-direction: column;
     gap: var(--vt-space-sm);
-    max-width: var(--vt-app-col);
+    align-items: flex-start;
   }
-  .about p {
-    margin: 0;
+  .steps-grid h3::before {
+    content: counter(s);
+    display: grid;
+    place-items: center;
+    width: var(--vt-touch-min);
+    height: var(--vt-touch-min);
+    border-radius: var(--vt-radius-pill);
+    background: var(--vt-gradient-accent);
+    box-shadow: var(--vt-shadow-extruded-button-accent);
+    font: var(--vt-fw-heading) var(--vt-fs-heading) / 1 var(--vt-font-display);
+    color: var(--vt-color-cream);
   }
-  .chips {
+  .remind {
     display: flex;
-    flex-direction: column;
     align-items: center;
-    justify-content: center;
     gap: var(--vt-space-md);
-    margin: var(--vt-space-sm) 0 0;
-    padding: 0;
-    list-style: none;
+    margin: var(--vt-space-xl) 0 0;
+  }
+  .remind p {
+    margin: 0;
+    max-width: 56ch;
   }
   @media (min-width: 600px) {
-    .chips {
-      flex-direction: row;
+    :global(.neu-card.step) {
+      padding: var(--vt-space-lg);
+      gap: var(--vt-space-lg);
+    }
+  }
+  @media (min-width: 1024px) {
+    .steps-grid {
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--vt-space-xl);
+    }
+    :global(.neu-card.step) {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      text-align: center;
+    }
+    :global(.neu-card.step .shot-frame) {
+      width: min(100%, calc(var(--vt-touch-min) * 5));
+    }
+    .steps-grid h3 {
+      align-items: center;
     }
   }
 </style>

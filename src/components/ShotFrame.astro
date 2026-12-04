@@ -1,0 +1,51 @@
+---
+// A real app screenshot, shown whole (the 9:20 phone capture is never cropped), in the app's extruded card surface.
+// AVIF + WebP via astro:assets with explicit dimensions; lazy unless `priority` (the hero image: eager + fetchpriority high).
+import { Picture } from "astro:assets";
+
+interface Props {
+  src: ImageMetadata;
+  alt: string;
+  /** The LCP image of the page: eager, high priority. Default false (lazy). */
+  priority?: boolean;
+  /** CSS width the frame is shown at, in px (sets srcset 1x / 2x and `sizes`). */
+  width: number;
+  /** Phones (< 768 px) show the shot small beside its text: its rendered CSS width in px. Adds the matching srcset widths and a `sizes` switch. */
+  phoneWidth?: number;
+  class?: string;
+}
+const { src, alt, priority = false, width, phoneWidth, class: className } = Astro.props;
+const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), width, width * 2])].sort((a, b) => a - b);
+// Phones: the shot is min(42% of the content column, phoneWidth) wide; the column is the viewport minus two 16 px gutters (--vt-side-shot).
+const sizes = phoneWidth ? `(max-width: 767px) min(calc((100vw - 32px) * 0.42), ${phoneWidth}px), ${width}px` : `${width}px`;
+---
+
+<div class:list={["shot-frame", className]}>
+  <Picture
+    src={src}
+    alt={alt}
+    width={width * 2}
+    widths={widths}
+    sizes={sizes}
+    formats={["avif", "webp"]}
+    fallbackFormat="webp"
+    loading={priority ? "eager" : "lazy"}
+    fetchpriority={priority ? "high" : undefined}
+    decoding="async"
+  />
+</div>
+
+<style>
+  .shot-frame {
+    margin: 0;
+    border-radius: var(--vt-radius-card);
+    box-shadow: var(--vt-shadow-extruded-card);
+    overflow: hidden;
+    background: var(--vt-color-base-emphasis);
+  }
+  .shot-frame :global(img) {
+    display: block;
+    width: 100%;
+    height: auto;
+  }
+</style>

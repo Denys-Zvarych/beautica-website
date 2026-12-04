@@ -257,10 +257,10 @@ jobs:
       # stress profile (360/320 px, fonts delayed) on the home page, the four legal pages and the token shell.
       - name: CLS probe - Lighthouse-like profile
         timeout-minutes: 5
-        run: node scripts/measure-cls.mjs --profiles lighthouse --runs 1 --routes /,/privacy,/delete-account,/l/cancel
+        run: node scripts/measure-cls.mjs --profiles lighthouse --runs 1 --routes /,/dlia-maistriv,/privacy,/delete-account,/l/cancel
       - name: CLS probe - late-font stress profile
         timeout-minutes: 5
-        run: node scripts/measure-cls.mjs --profiles stress --runs 1 --routes /,/privacy,/terms,/support,/delete-account,/l/cancel
+        run: node scripts/measure-cls.mjs --profiles stress --runs 1 --routes /,/dlia-maistriv,/privacy,/terms,/support,/delete-account,/l/cancel
 
   # The slow browser specs of the booking pages (salon wizard, axe sweeps) and Lighthouse on the SSR link pages, against `wrangler dev` + the mock
   # backend. A job of its own so the two e2e jobs run side by side (both are required checks).

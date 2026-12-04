@@ -5,6 +5,9 @@ import { readFileSync } from "node:fs";
 /** Date of the last copy change on `/`. Bump it when the landing text changes. */
 export const HOME_LASTMOD = "2026-12-04";
 
+/** Date of the last copy change on `/dlia-maistriv` (phase 059). */
+export const B2B_LASTMOD = "2026-12-04";
+
 const LEGAL: Record<string, string> = {
   "/privacy": "privacy",
   "/terms": "terms",
@@ -21,6 +24,7 @@ function legalUpdated(slug: string): string | undefined {
 export function sitemapLastmod(url: string): string | undefined {
   const path = new URL(url).pathname.replace(/\/+$/, "") || "/";
   if (path === "/") return HOME_LASTMOD;
+  if (path === "/dlia-maistriv") return B2B_LASTMOD;
   const slug = LEGAL[path];
   return slug ? legalUpdated(slug) : undefined;
 }

@@ -106,6 +106,31 @@ Columns:
 | Privacy 2.2 (W051): guests and walk-ins are rated by phone: a provider can rate a client without an account, keyed to the phone (E.164) the client gave or the provider typed | privacy#data | `../docs/specs/client.md:146` | live |
 | Privacy 2.2 (W051): providers see comments about a client anonymously (no author, visit month only) on the client card; the client sees them only through a support data-access request | privacy#recipients | `../docs/specs/support-legal.md:104` | live |
 | Privacy 2.2 (W051): guest and walk-in ratings are deleted when the guest data is anonymised (12 months after the visit) | privacy#retention | `../docs/specs/reviews.md:61` | live |
-| Landing (phase 056): the app searches masters and salons and shows their prices | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4130` | live |
+| Landing (phase 056, text 2026-12-04): the app lets clients see a master's portfolio works («Портфоліо») | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Landing (phase 056, text 2026-12-04): clients see free hours for booking («Вільний час») | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4462` | live |
+| Landing (phase 056, text 2026-12-04): the app finds masters and salons in the user's search | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4130` | live |
 | Landing (phase 056): clients see reviews of masters and can book online | index#main | `../beautica-backend/src/main/java/com/beautica/review/controller/ReviewController.java:61` | live |
-| Landing (phase 056): masters and salons get a booking link to share in Instagram | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:7246` | live |
+| Landing (phase 056, text 2026-12-04): masters and salons take online bookings through a shareable booking link, with a schedule and a client list in the same app | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:7246` | live |
+| Home (2026-12-04): a client searches masters by place (city, district), service category and price | index#h-find | `../docs/specs/search.md:29` | live |
+| Home: a client searches by price range and category and sees the price on result cards | index#h-find | `../docs/specs/search.md:31` | live |
+| Home: a client collects favourite masters («Улюблені» tab, the «wish list») | index#h-find | `../docs/specs/favorites.md:16` | live |
+| Home: a client sees a master's portfolio works, rating and reviews on the master profile before booking | index#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Home: a client books free time online («Вільний час», «Підтвердити») | index#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:4462` | live |
+| Home and B2B: a client gets a reminder 24 hours and again 2 hours before the visit | index#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:19` | live |
+| Home and B2B: the 2 h reminder (sweep window) of the same reminder kinds | index#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:20` | live |
+| Home: masters and salons keep bookings online and add notes to bookings | index#h-biz | `../docs/specs/booking.md:84` | live |
+| Home: masters and salons take bookings from new clients through the booking link | index#h-biz | `../docs/specs/guest-booking.md:32` | live |
+| B2B: schedule = a weekly template, per-date overrides (custom hours or day off), per-date extra hours; clients see only free time | dlia-maistriv#h-feat | `../docs/specs/schedule.md:30` | live |
+| B2B: a day has working windows minus breaks (interval day) | dlia-maistriv#h-feat | `../docs/specs/schedule.md:33` | live |
+| B2B: the master calendar shows a day, 3 days or a week | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:7781` | live |
+| B2B: a provider can reschedule or decline a booking, the client is notified | dlia-maistriv#h-feat | `../docs/specs/notifications.md:27` | live |
+| B2B: the master and the salon each have their own booking link to put in Instagram | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:32` | live |
+| B2B: link is for independent masters and salon owners/admins (salon link per active salon) | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:33` | live |
+| B2B: a client reviews a provider after the visit; a provider rates a client (completed booking) | dlia-maistriv#h-feat | `../docs/specs/reviews.md:34` | live |
+| B2B: the «Клієнти» list shows next visit, visit history, the client's rating from other providers and a blocked flag | dlia-maistriv#h-feat | `../docs/specs/client.md:61` | live |
+| B2B: the phone is shown only to the independent master, salon owner and salon admin, never to a salon master | dlia-maistriv#h-feat | `../docs/specs/client.md:65` | live |
+| B2B: a guest books through the master link without the app: name, phone, SMS code (Turnstile + consent) | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:45` | live |
+| B2B: the salon owner invites admins and masters, manages team schedules and bookings | dlia-maistriv#h-faq | `../docs/specs/salon.md:16` | live |
+| B2B: the salon has its own booking link | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:33` | live |
+| B2B: the app's service categories (manicure/pedicure, hair, barber, brows, lashes, makeup, cosmetology, massage, hair removal, permanent makeup, trichology, podology) are the ones the catalog seeds | dlia-maistriv#h-faq | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:124` | live |
+| B2B: iOS version expected in February–March 2027 (user decision 2026-12-04, no code; the page words it as an expectation, Google Play today) | dlia-maistriv#h-faq | `../docs/specs/app-release.md:43` | live |

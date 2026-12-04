@@ -1,0 +1,146 @@
+---
+// Hero of the info pages (home + /dlia-maistriv): copy + download group on the left, one full app screenshot on the right
+// (phones: H1, then intro text beside a small screenshot, then the download group; 768: stacked; side by side from 1024). The H1 and the screenshot are the LCP: no reveal animation here.
+import DownloadGroup from "./DownloadGroup.astro";
+import ShotFrame from "./ShotFrame.astro";
+
+interface Props {
+  h1: string;
+  lead: string;
+  shot: ImageMetadata;
+  shotAlt: string;
+  /** store_click placement of the hero Google Play chip. */
+  placement?: string;
+  /** Optional line under the screenshot. */
+  caption?: string;
+}
+const { h1, lead, shot, shotAlt, placement = "hero", caption } = Astro.props;
+---
+
+<section class:list={["hero", caption && "has-cap"]} aria-labelledby="h1">
+  <div class="hero-copy">
+    <h1 class="vt-display" id="h1">{h1}</h1>
+    <p class="vt-prose lead">{lead}</p>
+    <DownloadGroup placement={placement} />
+  </div>
+  <figure class="hero-shot">
+    <ShotFrame src={shot} alt={shotAlt} width={280} phoneWidth={168} priority />
+    {caption && <figcaption class="vt-prose">{caption}</figcaption>}
+  </figure>
+</section>
+
+<style>
+  /* Phones: H1 full width / intro (+ caption) beside the small shot on the right / download group full width. */
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) var(--vt-side-shot);
+    grid-template-areas:
+      "h1 h1"
+      "lead shot"
+      "dl dl";
+    column-gap: var(--vt-space-md);
+    /* start, not center: the late font swap grows the text, and centering moved the shot and the download group (CLS). */
+    align-items: start;
+    padding-top: var(--vt-space-md);
+  }
+  .hero-copy,
+  .hero-shot {
+    display: contents;
+  }
+  .hero.has-cap {
+    grid-template-areas:
+      "h1 h1"
+      "lead shot"
+      "cap shot"
+      "dl dl";
+  }
+  .has-cap .lead {
+    align-self: end;
+  }
+  .hero-shot figcaption {
+    align-self: start;
+  }
+  .hero-copy h1 {
+    grid-area: h1;
+    margin-bottom: var(--vt-space-md);
+  }
+  .hero-copy h1,
+  .lead {
+    text-wrap: balance;
+  }
+  .lead {
+    grid-area: lead;
+    margin: 0;
+    color: var(--vt-color-text);
+  }
+  .hero-shot :global(.shot-frame) {
+    grid-area: shot;
+  }
+  .hero-shot figcaption {
+    grid-area: cap;
+    margin-top: var(--vt-space-sm);
+  }
+  .hero-copy :global(.cta-group) {
+    grid-area: dl;
+    justify-self: start;
+    margin-top: var(--vt-space-lg);
+  }
+  @media (min-width: 768px) {
+    .hero,
+    .hero.has-cap {
+      display: grid;
+      grid-template-columns: none;
+      grid-template-areas: none;
+      column-gap: normal;
+      gap: var(--vt-space-xl);
+      align-items: center; /* desktop: text centred against the phone shot (the phone-only start alignment above is the CLS fix) */
+    }
+    .hero-copy {
+      display: flex;
+      flex-direction: column;
+      gap: var(--vt-space-md);
+      align-items: flex-start;
+    }
+    .hero-copy h1 {
+      grid-area: auto;
+      margin-bottom: 0;
+    }
+    .lead,
+    .has-cap .lead {
+      grid-area: auto;
+      align-self: auto;
+      max-width: 56ch;
+    }
+    .hero-shot {
+      display: flex;
+      flex-direction: column;
+      gap: var(--vt-space-md);
+      width: min(72vw, calc(var(--vt-app-col) * 2 / 3));
+      justify-self: center;
+    }
+    .hero-shot :global(.shot-frame) {
+      grid-area: auto;
+    }
+    .hero-shot figcaption {
+      grid-area: auto;
+      align-self: auto;
+      margin-top: 0;
+      max-width: 32ch;
+    }
+    .hero-copy :global(.cta-group) {
+      grid-area: auto;
+      justify-self: auto;
+      margin-top: 0;
+    }
+  }
+  @media (min-width: 1024px) {
+    .hero,
+    .hero.has-cap {
+      grid-template-columns: 1.15fr 1fr;
+      gap: var(--vt-space-xxl);
+    }
+    .lead {
+      max-width: none;
+    }
+  }
+</style>

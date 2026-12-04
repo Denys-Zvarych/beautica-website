@@ -4,6 +4,7 @@
       "staticDistDir": "./dist/client",
       "url": [
         "http://localhost/index.html",
+        "http://localhost/dlia-maistriv.html",
         "http://localhost/privacy.html",
         "http://localhost/terms.html",
         "http://localhost/support.html",
@@ -24,7 +25,7 @@
     "assert": {
       "assertMatrix": [
         {
-          "matchingUrlPattern": "http://[^/]+/index\\.html$",
+          "matchingUrlPattern": "http://[^/]+/(index|dlia-maistriv)\\.html$",
           "aggregationMethod": "median",
           "assertions": {
             "categories:performance": ["error", { "minScore": 0.95 }],

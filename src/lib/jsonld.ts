@@ -64,6 +64,21 @@ export function mobileApplication(o: { name: string; url: string; downloadUrl: s
   };
 }
 
+/** A page of the site that is about the app (`about` references the `#app` node of the home page; nothing is duplicated). */
+export function webPage(o: { siteUrl: string; url: string; name: string; description: string; inLanguage: string }): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${o.url}#webpage`,
+    url: o.url,
+    name: o.name,
+    description: o.description,
+    inLanguage: o.inLanguage,
+    isPartOf: { "@id": `${o.siteUrl}#website` },
+    about: { "@id": `${o.siteUrl}#app` },
+  };
+}
+
 export function breadcrumbList(crumbs: Crumb[]): Record<string, unknown> {
   return {
     "@context": "https://schema.org",

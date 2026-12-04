@@ -8,7 +8,7 @@
 // The lighthouse profile runs 4 pages in parallel; stress runs one at a time (see PROFILES). Full matrix ~2 min, CI subset ~30 s.
 //
 // Usage: node scripts/measure-cls.mjs [--runs 2] [--delay 400] [--routes /,/privacy] [--profiles stress,lighthouse] [--concurrency N]
-//   CI uses a reduced set:  --runs 1 --routes /,/privacy,/delete-account,/l/cancel
+//   CI uses a reduced set:  --runs 1 --routes /,/dlia-maistriv,/privacy,/delete-account,/l/cancel
 import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
@@ -27,7 +27,7 @@ const PROFILES = [
 ].filter((p) => WANTED.includes(p.name));
 let currentDelay = DELAY;
 const DIST = resolve("dist/client");
-const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ico": "image/x-icon" };
+const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".avif": "image/avif", ".js": "text/javascript", ".svg": "image/svg+xml", ".woff2": "font/woff2", ".ico": "image/x-icon" };
 const server = createServer((req, res) => {
   const p0 = new URL(req.url, "http://x").pathname;
   const p = p0 === "/" ? "/index" : p0;

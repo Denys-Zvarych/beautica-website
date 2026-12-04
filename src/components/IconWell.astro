@@ -1,0 +1,25 @@
+---
+// A square pressed-in well (NeuInset, field radius) holding one glyph: the feature / reminder markers of the info pages.
+import NeuInset from "./NeuInset.astro";
+import Icon, { type IconName } from "./Icon.astro";
+
+interface Props {
+  icon: IconName;
+}
+const { icon } = Astro.props;
+---
+
+<NeuInset as="span" radius="field" class="icon-well"><Icon name={icon} /></NeuInset>
+
+<style>
+  :global(.neu-inset.icon-well) {
+    display: grid;
+    place-items: center;
+    flex: none;
+    width: var(--vt-touch-min);
+    height: var(--vt-touch-min);
+    color: var(--vt-color-accent-deep);
+    --icon-size: var(--vt-space-lg);
+    --icon-gap: 0;
+  }
+</style>

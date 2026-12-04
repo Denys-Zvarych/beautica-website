@@ -131,6 +131,7 @@
   --vt-fs-display: 32px;
   --vt-bp-narrow: 400px;
   --vt-bp-tablet: 600px;
+  --vt-bp-mid: 768px;
   --vt-bp-desktop: 1024px;
   --vt-max-width: 1120px;
   --vt-touch-min: 48px;

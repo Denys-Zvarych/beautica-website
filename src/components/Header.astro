@@ -1,13 +1,17 @@
 ---
 import LogoTile from "./LogoTile.astro";
+import Chip from "./Chip.astro";
 import { t } from "../i18n/t";
+import { PLAY_STORE_URL } from "../lib/appLinks";
 
 interface Props {
   /** At most 3 links; the store CTA joins once the app is published. No hamburger, ever. */
-  links?: { href: string; label: string }[];
+  links?: { href: string; label: string; current?: boolean }[];
+  /** Compact Google Play chip at the end of the bar (info pages): «Завантажити» on phones, «Завантажити в Google Play» from 768 px. Default off. */
+  store?: boolean;
 }
 
-const { links = [] } = Astro.props;
+const { links = [], store = false } = Astro.props;
 if (links.length > 3) throw new Error("Header: at most 3 links (footer carries the rest)");
 ---
 
@@ -15,23 +19,32 @@ if (links.length > 3) throw new Error("Header: at most 3 links (footer carries t
   <div class="vt-container bar">
     <a class="brand" href="/" aria-label={t("a11y.home")}>
       <LogoTile size="header" eager />
-      <span class="vt-wordmark">{t("site.name")}</span>
+      <span class:list={["vt-wordmark", { word: store }]}>{t("site.name")}</span>
     </a>
-    {
-      links.length > 0 && (
-        <nav aria-label={t("a11y.primaryNav")}>
-          <ul>
-            {links.map((l) => (
-              <li>
-                <a class="link vt-label" href={l.href}>
-                  <span class="vt-u">{l.label}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-      )
-    }
+    <div class:list={["right", { has: links.length > 0 || store }]}>
+      {
+        links.length > 0 && (
+          <nav aria-label={t("a11y.primaryNav")}>
+            <ul>
+              {links.map((l) => (
+                <li>
+                  <a class="link vt-label" href={l.href} aria-current={l.current ? "page" : undefined}>
+                    <span class="vt-u">{l.label}</span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )
+      }
+      {
+        store && (
+          <Chip class="hdr-cta" icon="google-play" href={PLAY_STORE_URL} rel="noopener" data={{ event: "store_click", store: "google_play", placement: "header" }}>
+            <span>{t("header.download")}<span class="full">{t("header.downloadFull")}</span></span>
+          </Chip>
+        )
+      }
+    </div>
   </div>
 </header>
 
@@ -48,6 +61,7 @@ if (links.length > 3) throw new Error("Header: at most 3 links (footer carries t
     align-items: center;
     gap: var(--vt-space-md);
     min-height: var(--vt-touch-min);
+    min-width: var(--vt-touch-min);
     text-decoration: none;
   }
   ul {
@@ -57,11 +71,69 @@ if (links.length > 3) throw new Error("Header: at most 3 links (footer carries t
     padding: 0;
     list-style: none;
   }
+  .right {
+    display: flex;
+    align-items: center;
+    gap: var(--vt-space-sm);
+    min-width: 0;
+  }
+  .full {
+    display: none;
+  }
+  /* The store chip is the Chip component's own element: reach it with :global under .right. */
+  .right :global(.hdr-cta) {
+    white-space: nowrap;
+    padding-inline: var(--vt-space-sm);
+  }
+  .right :global(.hdr-cta .icon) {
+    display: none;
+    margin-inline-end: var(--vt-space-xs);
+  }
+  .right .link {
+    padding-inline: var(--vt-space-xs);
+    white-space: nowrap;
+    font-size: var(--vt-fs-card-title);
+  }
+  /* Phones: readable 14 px (the app's 11 px pill/label is too small for a web page held at arm's length); desktop keeps the app sizes. */
+  .right :global(.hdr-cta) {
+    font-size: var(--vt-fs-card-title);
+  }
+  /* With the store chip the bar is tight: the wordmark joins from 400 px (the logo tile alone is the brand below that). */
+  .word {
+    display: none;
+  }
+  @media (min-width: 400px) {
+    .right :global(.hdr-cta .icon) {
+      display: inline-flex;
+    }
+    .word {
+      display: inline;
+    }
+  }
   .link {
     display: inline-flex;
     align-items: center;
     min-height: var(--vt-touch-min);
     padding-inline: var(--vt-space-sm);
     text-decoration: none;
+  }
+  @media (min-width: 768px) {
+    .full {
+      display: inline;
+    }
+    .right :global(.hdr-cta) {
+      padding-inline: var(--vt-space-md);
+    }
+    .right .link {
+      padding-inline: var(--vt-space-sm);
+    }
+  }
+  @media (min-width: 1024px) {
+    .right .link {
+      font-size: var(--vt-fs-label);
+    }
+    .right :global(.hdr-cta) {
+      font-size: var(--vt-fs-pill);
+    }
   }
 </style>
