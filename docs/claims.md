@@ -106,3 +106,6 @@ Columns:
 | Privacy 2.2 (W051): guests and walk-ins are rated by phone: a provider can rate a client without an account, keyed to the phone (E.164) the client gave or the provider typed | privacy#data | `../docs/specs/client.md:146` | live |
 | Privacy 2.2 (W051): providers see comments about a client anonymously (no author, visit month only) on the client card; the client sees them only through a support data-access request | privacy#recipients | `../docs/specs/support-legal.md:104` | live |
 | Privacy 2.2 (W051): guest and walk-in ratings are deleted when the guest data is anonymised (12 months after the visit) | privacy#retention | `../docs/specs/reviews.md:61` | live |
+| Landing (phase 056): the app searches masters and salons and shows their prices | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4130` | live |
+| Landing (phase 056): clients see reviews of masters and can book online | index#main | `../beautica-backend/src/main/java/com/beautica/review/controller/ReviewController.java:61` | live |
+| Landing (phase 056): masters and salons get a booking link to share in Instagram | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:7246` | live |

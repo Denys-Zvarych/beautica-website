@@ -13,7 +13,12 @@ export interface OrganizationInput {
   logo: string;
   /** Real public profiles only; omitted when empty. */
   sameAs?: string[];
+  /** Other spellings of the brand name people search for; omitted when empty. */
+  alternateName?: string[];
 }
+
+/** Ukrainian transliterations of "Beautica" (phase 056). Never used as the H1. */
+export const BRAND_ALTERNATE_NAMES = ["Б'ютіка", "Бютіка"];
 
 export function organization(o: OrganizationInput): Record<string, unknown> {
   return {
@@ -23,6 +28,7 @@ export function organization(o: OrganizationInput): Record<string, unknown> {
     name: o.name,
     url: o.url,
     logo: o.logo,
+    ...(o.alternateName && o.alternateName.length > 0 ? { alternateName: o.alternateName } : {}),
     ...(o.sameAs && o.sameAs.length > 0 ? { sameAs: o.sameAs } : {}),
   };
 }

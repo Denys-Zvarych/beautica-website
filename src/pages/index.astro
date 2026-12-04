@@ -4,22 +4,26 @@ import Layout from "../components/Layout.astro";
 import Chip from "../components/Chip.astro";
 import { t } from "../i18n/t";
 import { PLAY_STORE_URL } from "../lib/appLinks";
-import { organization, webSite, mobileApplication } from "../lib/jsonld";
+import { BRAND_ALTERNATE_NAMES, organization, webSite, mobileApplication } from "../lib/jsonld";
 
 const site = new URL("/", Astro.site as URL).href;
 const jsonLd = [
-  organization({ name: t("site.name"), url: site, logo: new URL("/icon-192.png", site).href }),
+  organization({ name: t("site.name"), url: site, logo: new URL("/icon-192.png", site).href, alternateName: BRAND_ALTERNATE_NAMES, sameAs: [PLAY_STORE_URL] }),
   webSite({ name: t("site.name"), url: site, inLanguage: "uk" }),
   mobileApplication({ name: t("site.name"), url: site, downloadUrl: PLAY_STORE_URL, inLanguage: "uk" }),
 ];
 ---
 
-<Layout title={t("index.metaTitle")} description={t("index.metaDescription")} jsonLd={jsonLd} hideHeader>
+<Layout title={t("index.metaTitle")} description={t("index.metaDescription")} jsonLd={jsonLd} image="/og/home.png" imageAlt={t("index.h1")} hideHeader>
   <main id="main" class="hero">
     <div class="vt-container stack">
       <LogoTile priority />
       <h1 class="vt-display">{t("index.h1")}</h1>
       <p class="vt-prose">{t("index.lead")}</p>
+      <div class="about">
+        <p class="vt-prose">{t("index.aboutClients")}</p>
+        <p class="vt-prose">{t("index.aboutMasters")}</p>
+      </div>
       <ul class="chips">
         <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener" data={{ event: "store_click", store: "google_play", placement: "hero" }}>{t("index.getGooglePlay")}</Chip></li>
         <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
@@ -48,6 +52,15 @@ const jsonLd = [
   }
   /* One chip per line on phones. Side by side they fit only in a narrow band of widths (~385-420 px) and the answer flips
      when the webfont swaps in, which reflowed the hero (CLS ~0.06). A fixed stack cannot change row count. */
+  .about {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-sm);
+    max-width: var(--vt-app-col);
+  }
+  .about p {
+    margin: 0;
+  }
   .chips {
     display: flex;
     flex-direction: column;

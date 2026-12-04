@@ -3,7 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { rawRequest, TOKEN, requireBase, MOCK_API, uk } from "./helpers/env.mjs";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { ROOT } from "./helpers/env.mjs";
 import { join } from "node:path";
 
@@ -26,7 +26,7 @@ const strip = (s) => decode(s.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim
 
 /** Indexable pages: exact title / description / canonical / H1. */
 const PAGES = [
-  { path: "/", title: "Beautica — застосунок у Google Play", description: "Beautica — пошук і запис до майстрів краси. Завантажте в Google Play. Скоро в App Store.", canonical: "https://beautica.app/", h1: "Beautica" },
+  { path: "/", title: "Beautica — бюті платформа: майстри краси і запис онлайн", description: "Beautica (Б'ютіка) — застосунок для пошуку бюті майстрів і салонів краси та онлайн-запису на манікюр, стрижку, брови. Безкоштовно в Google Play.", canonical: "https://beautica.app/", h1: "Бюті платформа для пошуку майстрів краси", image: "https://beautica.app/og/home.png" },
   { path: "/privacy", title: "Політика конфіденційності — Beautica", description: "Які дані збирає Beautica, навіщо, кому їх передає, скільки зберігає та як реалізувати права, зокрема для гостьового запису, відгуків і скарг.", canonical: "https://beautica.app/privacy", h1: "Політика конфіденційності" },
   { path: "/terms", title: "Умови користування — Beautica", description: "Правила користування Beautica: акаунти, записи, відгуки, фото, скарги й модерація, заборонені дії, відповідальність і право, що застосовується.", canonical: "https://beautica.app/terms", h1: "Умови користування" },
   { path: "/support", title: "Підтримка Beautica — як з нами зв'язатися", description: "Напишіть у підтримку Beautica: електронна пошта, форма в застосунку, що вказати у листі, а також контакти для питань про персональні дані.", canonical: "https://beautica.app/support", h1: "Підтримка" },
@@ -68,7 +68,7 @@ describe("indexable pages", () => {
       });
       test("carries Open Graph + Twitter tags pointing at the canonical", () => {
         assert.equal(meta(res.body, /<meta property="og:url" content="([^"]*)"/), p.canonical);
-        assert.equal(meta(res.body, /<meta property="og:image" content="([^"]*)"/), "https://beautica.app/og-default.png");
+        assert.equal(meta(res.body, /<meta property="og:image" content="([^"]*)"/), p.image ?? "https://beautica.app/og-default.png");
         assert.equal(meta(res.body, /<meta name="twitter:card" content="([^"]*)"/), "summary_large_image");
       });
     });
@@ -271,7 +271,8 @@ describe("home JSON-LD", () => {
     assert.equal(org.name, "Beautica");
     assert.equal(org.url, "https://beautica.app/");
     assert.equal(org.logo, "https://beautica.app/icon-192.png");
-    assert.equal("sameAs" in org, false);
+    assert.deepEqual(org.alternateName, ["Б'ютіка", "Бютіка"]);
+    assert.deepEqual(org.sameAs, [PLAY_URL]);
     assert.equal(site.url, "https://beautica.app/");
     assert.equal(JSON.stringify(site).includes("SearchAction"), false);
     assert.equal(app.operatingSystem, "ANDROID");
@@ -383,6 +384,47 @@ describe("endpoint and well-known", () => {
   });
 });
 
+describe("phase 056: keyword copy on /", () => {
+  test("title <= 60, description <= 155, «бюті» in title, H1 and description, ≥ 3 times in the first HTML", async () => {
+    const { body } = await rawRequest("/");
+    const title = meta(body, /<title>([^<]*)<\/title>/);
+    const description = meta(body, /<meta name="description" content="([^"]*)"/);
+    const h1 = strip(body.match(/<h1[\s>][\s\S]*?<\/h1>/)[0]);
+    assert.ok(title.length <= 60, `title is ${title.length} chars`);
+    assert.ok(description.length <= 155, `description is ${description.length} chars`);
+    for (const [name, v] of [["title", title], ["description", description], ["h1", h1]]) assert.match(v.toLowerCase(), /бюті/, `${name} lacks «бюті»`);
+    assert.match(title.toLowerCase(), /майстри краси/);
+    assert.ok((body.match(/бюті/gi) ?? []).length >= 3, "«бюті» appears fewer than 3 times in the HTML");
+  });
+
+  test("both about paragraphs (clients, masters/salons) are in the served HTML", async () => {
+    const { body } = await rawRequest("/");
+    const text = strip(body);
+    assert.ok(text.includes(uk.index.aboutClients), "aboutClients missing");
+    assert.ok(text.includes(uk.index.aboutMasters), "aboutMasters missing");
+  });
+
+  test("OG image: public/og/home.png is a 1200x630 PNG", () => {
+    const png = readFileSync(join(ROOT, "public/og/home.png"));
+    assert.equal(png.subarray(1, 4).toString("latin1"), "PNG");
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+  });
+
+  test("brand spelling: never the Russian-looking «Бьют»/«бьют» in src, public or the built HTML", () => {
+    const bad = /бьют|бьюти/i;
+    const hits = [];
+    const walk = (dir) => {
+      for (const e of readdirSync(dir, { withFileTypes: true })) {
+        const f = join(dir, e.name);
+        if (e.isDirectory()) walk(f);
+        else if (/\.(astro|ts|json|md|html|txt|xml|mjs|css)$/.test(e.name) && bad.test(readFileSync(f, "utf8"))) hits.push(f);
+      }
+    };
+    for (const d of ["src", "public", "dist/client"]) walk(join(ROOT, d));
+    assert.deepEqual(hits, []);
+  });
+});
+
 describe("crawlers", () => {
   test("robots.txt allows the site, blocks every token prefix and /api/, points at the sitemap", async () => {
     const res = await rawRequest("/robots.txt");
@@ -402,6 +444,17 @@ describe("crawlers", () => {
     const locs = [...map.body.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]).sort();
     assert.deepEqual(locs, PAGES.map((p) => p.canonical).sort());
     for (const bad of ["/l/", "/404", "/invite", "/bookings", "/book/", "/api/"]) assert.equal(map.body.includes(bad), false, `sitemap lists ${bad}`);
+    // phase 056: a real content date per URL, never the build time.
+    const urls = [...map.body.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
+    assert.equal(urls.length, 5);
+    for (const u of urls) assert.match(u, /<lastmod>\d{4}-\d{2}-\d{2}T00:00:00\.000Z<\/lastmod>/);
+    assert.match(urls.find((u) => u.includes("<loc>https://beautica.app/</loc>")), /<lastmod>2026-12-04/);
+    // legal pages: lastmod = the `updated:` date of their frontmatter, not the build date.
+    for (const slug of ["privacy", "terms", "delete-account", "support"]) {
+      const updated = /^updated:\s*(\d{4}-\d{2}-\d{2})\s*$/m.exec(readFileSync(join(ROOT, `src/content/legal/uk/${slug}.md`), "utf8"))[1];
+      const entry = urls.find((u) => u.includes(`<loc>https://beautica.app/${slug}</loc>`));
+      assert.match(entry, new RegExp(`<lastmod>${updated}T00:00:00\\.000Z</lastmod>`), `${slug} lastmod != frontmatter updated ${updated}`);
+    }
   });
 });
 
