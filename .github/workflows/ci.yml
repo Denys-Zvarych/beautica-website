@@ -328,12 +328,12 @@ jobs:
           LH_PAGES='["/book/rail-8888","/book/oksana-ab12?sort=OLDEST"]' node scripts/lighthouse-ssr.mjs --runs 3
 
   # Lighthouse over every page (3 runs, median): perf >= 95, a11y 100, SEO 100 (0.66 on the noindex pages, where only
-  # is-crawlable fails by design), CLS/LCP/TBT, and resource budgets. Own job: ~4 min of Chrome runs stay off the critical path.
+  # is-crawlable fails by design), CLS/LCP/TBT, and resource budgets. Own job: ~16 min (lhci 15 pages × 3 runs + 2 admin gates); job timeout 20 (phase 064) stay off the critical path.
   lighthouse:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 

@@ -215,7 +215,7 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     test(`${id}: step list pinned (change it on purpose: update the pin in the same PR and say why)`, () => assert.equal(sha(stepText(id)), PINNED[id], `current ${id} step hash: ${sha(stepText(id))}`));
   // Job-level knobs are outside the step hash: pin them too (a shortened timeout or a dropped CHROMIUM_PATH would silently weaken the heavy jobs).
   const jobHead = (id) => (new RegExp(`^  ${id}:\\n([\\s\\S]*?)(?=^  [\\w-]+:\\n|(?![\\s\\S]))`, "m").exec(ci)?.[1] ?? "").split(/^    steps:/m)[0].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
-  const JOB_KNOBS = { e2e: { timeout: 20, chromium: true }, e2e_booking: { timeout: 25, chromium: true }, lighthouse: { timeout: 15, chromium: false } };
+  const JOB_KNOBS = { e2e: { timeout: 20, chromium: true }, e2e_booking: { timeout: 25, chromium: true }, lighthouse: { timeout: 20, chromium: false } };
   const knobOffences = (head, id) => {
     const k = JOB_KNOBS[id];
     const out = [];
