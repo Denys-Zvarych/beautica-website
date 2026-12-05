@@ -3,33 +3,24 @@ import LogoTile from "./LogoTile.astro";
 import { t } from "../i18n/t";
 
 interface Props {
-  /** At most 3 links; the store CTA joins once the app is published. No hamburger, ever. */
-  links?: { href: string; label: string }[];
+  /** The info pages put a HeaderActions (at most 3 links + the store chip) into the default slot and set this, which switches the wordmark to its compact size. No hamburger, ever. Default off. */
+  actions?: boolean;
 }
 
-const { links = [] } = Astro.props;
-if (links.length > 3) throw new Error("Header: at most 3 links (footer carries the rest)");
+const { actions = false } = Astro.props;
 ---
 
-<header class="site-header">
+<header class:list={["site-header", { "has-actions": actions }]}>
   <div class="vt-container bar">
     <a class="brand" href="/" aria-label={t("a11y.home")}>
       <LogoTile size="header" eager />
-      <span class="vt-wordmark">{t("site.name")}</span>
+      <span class:list={["vt-wordmark", { word: actions }]}>{t("site.name")}</span>
     </a>
     {
-      links.length > 0 && (
-        <nav aria-label={t("a11y.primaryNav")}>
-          <ul>
-            {links.map((l) => (
-              <li>
-                <a class="link vt-label" href={l.href}>
-                  <span class="vt-u">{l.label}</span>
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
+      actions && (
+        <div class="right">
+          <slot />
+        </div>
       )
     }
   </div>
@@ -50,18 +41,8 @@ if (links.length > 3) throw new Error("Header: at most 3 links (footer carries t
     min-height: var(--vt-touch-min);
     text-decoration: none;
   }
-  ul {
-    display: flex;
-    gap: var(--vt-space-sm);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .link {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--vt-touch-min);
-    padding-inline: var(--vt-space-sm);
-    text-decoration: none;
+  /* The approved previews show BEAUTICA on every page that uses the header. */
+  .brand .vt-wordmark {
+    text-transform: uppercase;
   }
 </style>

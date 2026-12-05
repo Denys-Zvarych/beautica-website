@@ -65,6 +65,7 @@ a {
   border-radius: var(--vt-radius-button);
   background: var(--vt-color-base);
   color: var(--vt-color-accent-deep);
+  font-size: var(--vt-fs-card-title);
   transform: translateY(-200%);
 }
 

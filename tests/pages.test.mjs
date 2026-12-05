@@ -11,7 +11,8 @@ before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
 const ROUTES = [
-  { path: "/", h1: "Beautica" },
+  { path: "/", h1: "Краса — без дзвінків і очікувань" },
+  { path: "/dlia-maistriv", h1: "Програма для запису клієнтів" },
   { path: "/privacy", h1: "Політика конфіденційності" },
   { path: "/terms", h1: "Умови користування" },
   { path: "/support", h1: "Підтримка" },
@@ -159,7 +160,7 @@ describe("legal contents list (<details>)", () => {
 });
 
 describe("Google Play chip", () => {
-  for (const path of ["/", "/invite/accept?token=abc123"]) {
+  for (const path of ["/", "/dlia-maistriv", "/invite/accept?token=abc123"]) {
     test(`${path.split("?")[0]} @360: the «${uk.index.getGooglePlay}» link is visible, a tap target >= 48 px, and points at Google Play`, async () => {
       const { context, page } = await open(browser, { width: 360 });
       try {

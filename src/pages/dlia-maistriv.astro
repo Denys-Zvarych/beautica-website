@@ -1,0 +1,358 @@
+---
+import Layout from "../components/Layout.astro";
+import HeaderActions from "../components/HeaderActions.astro";
+import ShotPlate from "../components/ShotPlate.astro";
+import "../styles/info.css";
+import Hero from "../components/Hero.astro";
+import NeuCard from "../components/NeuCard.astro";
+import IconWell from "../components/IconWell.astro";
+import ShotFrame from "../components/ShotFrame.astro";
+import Icon, { type IconName } from "../components/Icon.astro";
+import { t } from "../i18n/t";
+import { breadcrumbList, webPage } from "../lib/jsonld";
+import calendar from "../assets/app/master-calendar-3day.png";
+import pickTime from "../assets/app/pick-time.png";
+import salon from "../assets/app/salon-board.png";
+import profile from "../assets/app/master-profile.png";
+
+const siteUrl = new URL("/", Astro.site as URL).href;
+const url = new URL("/dlia-maistriv", Astro.site as URL).href;
+const jsonLd = [
+  webPage({ siteUrl, url, name: t("b2b.h1"), description: t("b2b.metaDescription"), inLanguage: "uk" }),
+  breadcrumbList([
+    { name: t("b2b.crumbHome"), url: siteUrl },
+    { name: t("b2b.crumbHere"), url },
+  ]),
+];
+const features: { icon: IconName; title: string; text: string }[] = [
+  { icon: "calendar", title: t("b2b.f1t"), text: t("b2b.f1") },
+  { icon: "note", title: t("b2b.f2t"), text: t("b2b.f2") },
+  { icon: "link", title: t("b2b.f3t"), text: t("b2b.f3") },
+  { icon: "star", title: t("b2b.f4t"), text: t("b2b.f4") },
+  { icon: "group", title: t("b2b.f5t"), text: t("b2b.f5") },
+  { icon: "bell", title: t("b2b.f6t"), text: t("b2b.f6") },
+];
+const shots = [
+  { img: pickTime, alt: t("shots.pickTime"), cap: t("shots.capPickTime"), text: t("b2b.shot1") },
+  { img: salon, alt: t("shots.salon"), cap: t("shots.capSalon"), text: t("b2b.shot2") },
+  { img: profile, alt: t("shots.profile"), cap: t("shots.capProfile"), text: t("b2b.shot3") },
+];
+const steps = [1, 2, 3].map((n) => ({ title: t(`b2b.s${n}t`), text: t(`b2b.s${n}`) }));
+const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
+---
+
+<Layout
+  title={t("b2b.metaTitle")}
+  description={t("b2b.metaDescription")}
+  jsonLd={jsonLd}
+  image="/og/dlia-maistriv.png"
+  imageAlt={t("b2b.h1")}
+>
+  <ShotPlate slot="head" />
+  <HeaderActions slot="header-actions" store links={[{ href: "/dlia-maistriv", label: t("header.forMasters"), current: true }]} />
+  <main id="main">
+    <div class="vt-container">
+      <nav aria-label={t("b2b.crumbsLabel")}>
+        <ol class="crumbs vt-label">
+          <li><a href="/"><span class="vt-u">{t("b2b.crumbHome")}</span></a></li>
+          <li aria-current="page">{t("b2b.crumbHere")}</li>
+        </ol>
+      </nav>
+
+      <Hero h1={t("b2b.h1")} lead={t("b2b.lead")} shot={calendar} shotAlt={t("shots.calendar")} shotCaption={t("shots.capCalendar")} placement="b2b_hero" caption={t("b2b.heroCaption")} />
+
+      <section class="section" aria-labelledby="h-feat">
+        <h2 class="vt-heading" id="h-feat">{t("b2b.featTitle")}</h2>
+        <ul class="features">
+          {
+            features.map((f) => (
+              <li data-reveal>
+                <NeuCard as="article" class="feature">
+                  <IconWell icon={f.icon} />
+                  <h3 class="vt-card-title">{f.title}</h3>
+                  <p class="vt-prose">{f.text}</p>
+                </NeuCard>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="section" aria-labelledby="h-shots">
+        <h2 class="vt-heading" id="h-shots">{t("b2b.shotsTitle")}</h2>
+        <div class="shots-track" tabindex="0" role="group" aria-label={t("b2b.shotsLabel")}>
+          <ul class="shots-list">
+          {
+            shots.map((s) => (
+              <li class="shot">
+                <ShotFrame src={s.img} alt={s.alt} caption={s.cap} width={280} phoneWidth={168} />
+                <p class="vt-prose">{s.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="h-steps">
+        <h2 class="vt-heading" id="h-steps">{t("b2b.stepsTitle")}</h2>
+        <ol class="steps">
+          {
+            steps.map((s) => (
+              <li data-reveal>
+                <div>
+                  <h3 class="vt-card-title">{s.title}</h3>
+                  <p class="vt-prose">{s.text}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+      </section>
+
+      <section class="section" aria-labelledby="h-faq">
+        <h2 class="vt-heading" id="h-faq">{t("b2b.faqTitle")}</h2>
+        <div class="faq">
+          {
+            faq.map((f) => (
+              <details>
+                <summary class="vt-card-title">
+                  <span>{f.q}</span>
+                  <Icon name="expand-more" />
+                </summary>
+                <p class="vt-prose">{f.a}</p>
+              </details>
+            ))
+          }
+        </div>
+      </section>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  import { initClickEvents } from "../scripts/track";
+  import { initReveal } from "../scripts/reveal";
+  initClickEvents();
+  initReveal();
+</script>
+
+<style>
+  .crumbs {
+    font-size: var(--vt-fs-card-title);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vt-space-xs) var(--vt-space-sm);
+    margin: var(--vt-space-xs) 0 var(--vt-space-md);
+    padding: 0;
+    list-style: none;
+  }
+  .crumbs li {
+    display: flex;
+    align-items: center;
+  }
+  .crumbs li + li::before {
+    content: "/";
+    margin-inline-end: var(--vt-space-sm);
+    color: var(--vt-color-muted);
+  }
+  .crumbs a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--vt-touch-min);
+    min-width: var(--vt-touch-min);
+    color: var(--vt-color-accent-deep);
+  }
+
+  h2,
+  .features h3 {
+    text-wrap: balance;
+  }
+  @media (min-width: 768px) {
+    h2,
+    .features h3 {
+      text-wrap: wrap;
+    }
+  }
+  .features {
+    display: grid;
+    gap: var(--vt-space-lg);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .features li {
+    display: flex;
+  }
+  .features :global(.neu-card.feature) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-sm);
+    width: 100%;
+  }
+  .features p {
+    margin: 0;
+  }
+  @media (min-width: 600px) {
+    .features {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 1024px) {
+    .features {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+
+  /* The swipe track of the approved design below 1024 px (each card 72 vw up to its max, text under it); a grid from 1024. */
+  .shots-track {
+    margin-inline: calc(var(--vt-space-md) * -1);
+    padding: var(--vt-space-md) var(--vt-space-md) var(--vt-space-lg);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--vt-space-md);
+    overscroll-behavior-x: contain;
+  }
+  .shots-track:focus-visible {
+    outline-offset: calc(var(--vt-space-xs) * -1);
+  }
+  .shots-list {
+    display: flex;
+    gap: var(--vt-space-lg);
+    width: max-content;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .shot {
+    flex: none;
+    width: min(72vw, calc(var(--vt-app-col) * 2 / 3));
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+  }
+  .shot p {
+    margin: 0;
+    max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
+  }
+  @media (min-width: 600px) {
+    .shots-track {
+      margin-inline: calc(var(--vt-space-lg) * -1);
+      padding-inline: var(--vt-space-lg);
+      scroll-padding-inline: var(--vt-space-lg);
+    }
+  }
+  @media (min-width: 1024px) {
+    .shots-track {
+      overflow: visible;
+      margin-inline: 0;
+      padding-inline: var(--vt-space-md);
+    }
+    .shots-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      width: auto;
+      gap: var(--vt-space-xl);
+    }
+    .shot {
+      width: 100%;
+      max-width: calc(var(--vt-touch-min) * 20 / 3); /* 320 px */
+      margin-inline: auto;
+    }
+  }
+
+  .steps {
+    display: grid;
+    gap: var(--vt-space-lg);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: s;
+  }
+  .steps li {
+    display: flex;
+    gap: var(--vt-space-md);
+    align-items: flex-start;
+    counter-increment: s;
+  }
+  .steps li::before {
+    content: counter(s);
+    flex: none;
+    display: grid;
+    place-items: center;
+    width: var(--vt-touch-min);
+    height: var(--vt-touch-min);
+    border-radius: var(--vt-radius-pill);
+    background: var(--vt-gradient-accent);
+    box-shadow: var(--vt-shadow-extruded-button-accent);
+    font: var(--vt-fw-heading) var(--vt-fs-heading) / 1 var(--vt-font-display);
+    color: var(--vt-color-cream);
+  }
+  .steps h3 {
+    margin-bottom: var(--vt-space-xs);
+  }
+  .steps p {
+    margin: 0;
+  }
+  @media (min-width: 1024px) {
+    .steps {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .steps li {
+      flex-direction: column;
+    }
+  }
+
+  .faq {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+  }
+  .faq details {
+    border-radius: var(--vt-radius-card);
+    background: var(--vt-color-base);
+    box-shadow: var(--vt-shadow-extruded-card);
+    padding: var(--vt-space-md);
+  }
+  .faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vt-space-md);
+    min-height: var(--vt-touch-min);
+    list-style: none;
+    cursor: pointer;
+  }
+  .faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq summary :global(.icon) {
+    margin-inline-end: 0;
+  }
+  .faq details p {
+    margin: var(--vt-space-sm) 0 var(--vt-space-xs);
+    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
+    color: var(--vt-color-text);
+  }
+  @media (min-width: 768px) {
+    .crumbs {
+      font-size: var(--vt-fs-label);
+    }
+  }
+  @media (min-width: 400px) {
+    .faq details {
+      padding-inline: var(--vt-space-lg);
+    }
+  }
+  @media (min-width: 768px) {
+    main {
+      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+    }
+    .crumbs {
+      margin-top: 0;
+    }
+  }
+</style>

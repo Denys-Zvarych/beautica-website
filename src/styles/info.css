@@ -1,0 +1,69 @@
+/* Info pages only (home, /dlia-maistriv): scroll reveal, section rhythm, phone side-by-side rows. Kept out of base.css so the booking, legal and admin pages do not carry it. */
+/* Scroll reveal (README A3), see scripts/reveal.ts: below-the-fold [data-reveal] elements fade/rise once. */
+.rv {
+  opacity: 0;
+  transform: translateY(var(--vt-space-md));
+  transition:
+    opacity var(--vt-dur-base) var(--vt-ease),
+    transform var(--vt-dur-base) var(--vt-ease);
+}
+.rv.in {
+  opacity: 1;
+  transform: none;
+}
+
+/* Info-page sections (home, /dlia-maistriv): vertical rhythm. */
+.section {
+  margin-top: var(--vt-space-xxl);
+}
+.section > h2 {
+  margin-bottom: var(--vt-space-lg);
+}
+
+/* Display-heading fallback faces of the info pages (their Cyrillic H1 is the only text where the swap reflowed): a later face with the range wins, so this file comes after fonts.css. */
+/* Cyrillic glyphs of Comfortaa 700 are ~2.5% wider than the latin-measured face above (the display H1 "дзвінків і очікувань" is 335 px real vs 327 px
+   fallback at 32 px: 3 lines after the swap, 2 before, a 40 px CLS 0.04 at 360 px). Later face with the Cyrillic range wins for those glyphs;
+   ascent/descent keep the same absolute metrics. */
+@font-face {
+  font-family: "Comfortaa Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0400-04FF,U+2116;
+  size-adjust: 120.5%;
+  ascent-override: 73.1%;
+  descent-override: 19.4%;
+  line-gap-override: 0%;
+}
+/* Word space, as for Nunito above: the display H1 sat between the real Cyrillic letters and Arial-based spaces (0.278em x 117.54% = 0.327em)
+   while the Latin file was still loading, and the 0.293em real Comfortaa space made it 4 lines instead of 3 for a frame (/dlia-maistriv @1024,
+   CLS 0.011 in 2 of 12 runs under a 600 ms font delay). 0.293 / 0.278 = 105.4%; ascent/descent keep the same absolute metrics. */
+@font-face {
+  font-family: "Comfortaa Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0020,U+00A0;
+  size-adjust: 105.4%;
+  ascent-override: 83.6%;
+  descent-override: 22.2%;
+  line-gap-override: 0%;
+}
+
+/* Nunito fallback of the info pages, tuned to their Latin/Cyrillic mix (fonts.css keeps the values the legal and booking pages are tuned for;
+   the bold and space faces stay as there). Later faces win for their range, so this file comes after fonts.css; the Latin face skips U+0020
+   and U+00A0 so the space faces of fonts.css still apply. */
+@font-face {
+  font-family: "Nunito Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0021-009F,U+00A1-FFFF;
+  size-adjust: 99.5%;
+  ascent-override: 101.6%;
+  descent-override: 35.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Nunito Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0400-04FF,U+2116;
+  size-adjust: 103.5%;
+  ascent-override: 97.7%;
+  descent-override: 34.1%;
+  line-gap-override: 0%;
+}

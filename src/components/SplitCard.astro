@@ -1,0 +1,94 @@
+---
+// A NeuCard with text + button on one side and a full app screenshot on the other (home «Для майстрів і салонів»).
+// Copy, then the showcase card centred below; from 768 px text beside the large card.
+import NeuCard from "./NeuCard.astro";
+import CtaButton from "./CtaButton.astro";
+import ShotFrame from "./ShotFrame.astro";
+
+interface Props {
+  id: string;
+  title: string;
+  text: string;
+  ctaLabel: string;
+  href: string;
+  shot: ImageMetadata;
+  shotAlt: string;
+  shotCaption?: string;
+}
+const { id, title, text, ctaLabel, href, shot, shotAlt, shotCaption } = Astro.props;
+---
+
+<NeuCard class="split-card">
+  <div class="split-copy">
+    <h2 class="vt-heading" id={id}>{title}</h2>
+    <p class="vt-prose">{text}</p>
+    <CtaButton href={href} class="split-cta">{ctaLabel}</CtaButton>
+  </div>
+  <figure class="split-shot">
+    <ShotFrame src={shot} alt={shotAlt} caption={shotCaption} width={240} phoneWidth={168} />
+  </figure>
+</NeuCard>
+
+<style>
+  /* As the approved design: copy, then the showcase card centred below (56 vw up to 200 px); text beside the large card from 768 px. */
+  :global(.neu-card.split-card) {
+    padding: var(--vt-space-md);
+    max-width: calc(var(--vt-max-width) * 11 / 14); /* 880 px */
+    margin-inline: auto;
+    display: grid;
+    gap: var(--vt-space-lg);
+    align-items: center;
+    justify-items: start;
+  }
+  .split-copy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+    align-items: flex-start;
+  }
+  .split-copy h2,
+  .split-copy p {
+    margin: 0;
+  }
+  /* Below 400 px the label wraps instead of overflowing the card (320 px phones). */
+  .split-copy :global(.split-cta) {
+    padding-inline: var(--vt-space-sm);
+    text-align: center;
+    text-wrap: balance;
+    font-size: var(--vt-fs-card-title);
+  }
+  .split-shot {
+    margin: 0;
+    width: min(56vw, calc(var(--vt-touch-min) * 25 / 6)); /* 200 px */
+    justify-self: center;
+  }
+  @media (min-width: 400px) {
+    .split-copy :global(.split-cta) {
+      white-space: nowrap;
+      padding-inline: var(--vt-space-md);
+    }
+    :global(.neu-card.split-card) {
+      padding: var(--vt-space-lg);
+    }
+  }
+  @media (min-width: 768px) {
+    .split-copy :global(.split-cta) {
+      font-size: var(--vt-fs-cta);
+      text-wrap: wrap;
+    }
+    :global(.neu-card.split-card) {
+      grid-template-columns: minmax(0, 48ch) auto;
+      justify-content: center;
+      gap: var(--vt-space-xl);
+      padding: var(--vt-space-xl);
+    }
+    .split-shot {
+      width: calc(var(--vt-touch-min) * 5);
+    }
+  }
+  @media (min-width: 1024px) {
+    .split-shot {
+      width: calc(var(--vt-touch-min) * 65 / 12); /* 260 px */
+    }
+  }
+</style>

@@ -76,7 +76,11 @@ const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) mu
   </head>
   <body>
     {!modal && <a class="skip-link" href="#main">{t("a11y.skipToContent")}</a>}
-    {!hideHeader && <Header />}
+    {!hideHeader && (
+      <Header actions={Astro.slots.has("header-actions")}>
+        <slot name="header-actions" />
+      </Header>
+    )}
     <slot />
     {!hideFooter && <Footer />}
   </body>

@@ -1,0 +1,77 @@
+---
+// Hero of the info pages (home + /dlia-maistriv): copy + download group, then the showcase card with one full app screenshot below
+// (side by side from 1024 px). The H1 and the screenshot are the LCP: no reveal animation here.
+import DownloadGroup from "./DownloadGroup.astro";
+import ShotFrame from "./ShotFrame.astro";
+
+interface Props {
+  h1: string;
+  lead: string;
+  shot: ImageMetadata;
+  shotAlt: string;
+  /** Showcase caption above the phone. */
+  shotCaption?: string;
+  /** store_click placement of the hero Google Play chip. */
+  placement?: string;
+  /** Optional line under the screenshot. */
+  caption?: string;
+}
+const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption } = Astro.props;
+---
+
+<section class="hero" aria-labelledby="h1">
+  <div class="hero-copy">
+    <h1 class="vt-display" id="h1">{h1}</h1>
+    <p class="vt-prose lead">{lead}</p>
+    <DownloadGroup placement={placement} />
+  </div>
+  <figure class="hero-shot">
+    <ShotFrame src={shot} alt={shotAlt} caption={shotCaption} width={280} phoneWidth={168} priority />
+    {caption && <figcaption class="vt-prose">{caption}</figcaption>}
+  </figure>
+</section>
+
+<style>
+  /* As the approved designs: the copy full width, then the showcase card below (centred, 72 vw up to 280 px); side by side from 1024 px. */
+  .hero {
+    display: grid;
+    gap: var(--vt-space-xl);
+    align-items: center;
+  }
+  .hero-copy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+    align-items: flex-start;
+  }
+  .lead {
+    margin: 0;
+    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
+    color: var(--vt-color-text);
+  }
+  .hero-shot {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+    margin: 0;
+    width: min(72vw, calc(var(--vt-app-col) * 2 / 3));
+    justify-self: center;
+  }
+  .hero-shot figcaption {
+    max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
+  }
+  @media (min-width: 768px) {
+    .hero {
+      padding-top: 0; /* the page's main carries the 24 px */
+    }
+  }
+  @media (min-width: 1024px) {
+    .hero {
+      grid-template-columns: 1.15fr 1fr;
+      gap: var(--vt-space-xxl);
+    }
+    .lead {
+      max-width: none;
+    }
+  }
+</style>

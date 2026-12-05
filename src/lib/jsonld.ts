@@ -13,7 +13,12 @@ export interface OrganizationInput {
   logo: string;
   /** Real public profiles only; omitted when empty. */
   sameAs?: string[];
+  /** Other spellings of the brand name people search for; omitted when empty. */
+  alternateName?: string[];
 }
+
+/** Ukrainian transliterations of "Beautica" (phase 056). Never used as the H1. */
+export const BRAND_ALTERNATE_NAMES = ["Б'ютіка", "Бютіка"];
 
 export function organization(o: OrganizationInput): Record<string, unknown> {
   return {
@@ -23,6 +28,7 @@ export function organization(o: OrganizationInput): Record<string, unknown> {
     name: o.name,
     url: o.url,
     logo: o.logo,
+    ...(o.alternateName && o.alternateName.length > 0 ? { alternateName: o.alternateName } : {}),
     ...(o.sameAs && o.sameAs.length > 0 ? { sameAs: o.sameAs } : {}),
   };
 }
@@ -55,6 +61,21 @@ export function mobileApplication(o: { name: string; url: string; downloadUrl: s
     inLanguage: o.inLanguage,
     offers: { "@type": "Offer", price: "0", priceCurrency: "UAH" },
     publisher: { "@id": `${o.url}#organization` },
+  };
+}
+
+/** A page of the site that is about the app (`about` references the `#app` node of the home page; nothing is duplicated). */
+export function webPage(o: { siteUrl: string; url: string; name: string; description: string; inLanguage: string }): Record<string, unknown> {
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${o.url}#webpage`,
+    url: o.url,
+    name: o.name,
+    description: o.description,
+    inLanguage: o.inLanguage,
+    isPartOf: { "@id": `${o.siteUrl}#website` },
+    about: { "@id": `${o.siteUrl}#app` },
   };
 }
 

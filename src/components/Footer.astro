@@ -6,6 +6,7 @@ import { t } from "../i18n/t";
   <div class="vt-container bar">
     <nav aria-label={t("footer.nav")}>
       <ul class="links">
+        <li><a class="vt-body link" href="/dlia-maistriv"><span class="vt-u">{t("footer.forMasters")}</span></a></li>
         <li><a class="vt-body link" href="/privacy"><span class="vt-u">{t("footer.privacy")}</span></a></li>
         <li><a class="vt-body link" href="/terms"><span class="vt-u">{t("footer.terms")}</span></a></li>
         <li><a class="vt-body link" href="/delete-account"><span class="vt-u">{t("footer.deleteAccount")}</span></a></li>
@@ -45,6 +46,28 @@ import { t } from "../i18n/t";
       gap: var(--vt-space-sm);
     }
   }
+  /* The last of an odd number of links takes the full row (no orphan in one half). */
+  .links li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .bar > p,
+  .link {
+    font-size: var(--vt-fs-card-title);
+  }
+  .link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--vt-touch-min);
+    color: var(--vt-color-accent-deep);
+  }
+  @media (min-width: 768px) {
+    .link,
+    .bar > p,
+    .bar > a {
+      font-size: var(--vt-fs-body);
+    }
+  }
   @media (min-width: 1024px) {
     .bar {
       flex-direction: row;
@@ -57,12 +80,5 @@ import { t } from "../i18n/t";
       align-items: center;
       column-gap: var(--vt-space-lg);
     }
-  }
-  .link {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--vt-touch-min);
-    color: var(--vt-color-accent-deep);
   }
 </style>

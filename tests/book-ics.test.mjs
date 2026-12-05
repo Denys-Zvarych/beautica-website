@@ -15,6 +15,11 @@ const TOKEN = (u) => new URL(u).pathname.split("/").pop();
 const base = { uid: "u", startsAt: "2026-10-23T12:00:00+03:00", minutes: 30, summary: "Запис до Оксани", description: "Послуги: A, B; C.", location: "Київ, вул. Хрещатик" };
 /** The random test port may contain «380» / «50…»: phone checks look at everything but the page origin. */
 const noOrigin = (v) => v.split(new URL(BASE).origin).join("");
+/** Decodes until stable: the Android intent href double-encodes the fallback URL (the test server's random port can contain "380"). */
+const decodeAll = (v) => { for (let p = v; ; ) { let n; try { n = decodeURIComponent(p); } catch { return p; } if (n === p) return n; p = n; } };
+/** Href with the test server origin removed at any encoding level, ready for the "no phone" regex. */
+const hrefForPhoneCheck = (href, origin = new URL(BASE).origin) => noOrigin(decodeAll(href)).split(origin).join("");
+const PHONE_RE = /\+?380|50\d{7}/;
 const now = new Date("2026-10-22T10:00:00Z");
 
 describe("the strict iCalendar reader itself (so a green check means something)", () => {
@@ -220,7 +225,7 @@ describe("calendar chooser: Google / Apple .ics (works in in-app webviews)", () 
       if (process.env.CAL_SHOT) await env.page.locator("#done-card").screenshot({ path: process.env.CAL_SHOT });
       for (const r of rows) {
         assert.ok(r.r.width > 0 && r.r.height >= 47.99, `${r.k} box ${r.r.height}`);
-        assert.equal(/\+?380|50\d{7}/.test(noOrigin(decodeURIComponent(r.href))), false, r.href);
+        assert.equal(PHONE_RE.test(hrefForPhoneCheck(r.href)), false, r.href);
         assert.equal(r.rel, "noopener noreferrer");
         if (r.k === "google") assert.equal(r.target, "_blank");
       }
@@ -248,7 +253,7 @@ describe("calendar chooser: Google / Apple .ics (works in in-app webviews)", () 
         const google = btns.find((b) => b.k === "google").href;
         assert.equal(google.startsWith(name === "android" ? "intent://calendar.google.com/calendar/render?" : "https://calendar.google.com/calendar/render?"), true, google);
         if (name === "android") assert.match(google, /;package=com\.google\.android\.calendar;S\.browser_fallback_url=https%3A%2F%2Fcalendar\.google\.com%2F[^;]+;end$/);
-        for (const b of btns) assert.equal(/\+?380|50\d{7}/.test(noOrigin(decodeURIComponent(b.href))), false, b.href);
+        for (const b of btns) assert.equal(PHONE_RE.test(hrefForPhoneCheck(b.href)), false, b.href);
       } finally {
         await env.context.close();
       }
@@ -355,5 +360,23 @@ describe("calendarLinks: worst-case Google URL is bounded (W038)", () => {
     const ics = new URL(links.apple, "https://beautica.app").searchParams.get("d").split("\n");
     assert.equal(ics.length, 10);
     assert.equal(ics.join("\n"), lines.join("\n"));
+  });
+});
+
+describe("no-phone href check (flake guard: random test port can start with 380)", () => {
+  const origin = "http://127.0.0.1:38019";
+  const enc2 = (u) => encodeURIComponent(encodeURIComponent(u));
+  test("origin with a 380 port is stripped at one and two encoding levels", () => {
+    for (const href of [`${origin}/book/cancel/x`, `https://a.example/?u=${encodeURIComponent(origin)}%2Fc`, `intent://x;S.browser_fallback_url=${enc2(origin + "/book/cancel/x")};end`])
+      assert.equal(PHONE_RE.test(hrefForPhoneCheck(href, origin)), false, href);
+  });
+  test("a real phone still fails, plain or double-encoded", () => {
+    for (const p of ["+380501234567", "0501234567"])
+      for (const href of [`https://a.example/?t=${p}`, `intent://x;S.browser_fallback_url=${enc2("https://a.example/?t=" + p)};end`])
+        assert.equal(PHONE_RE.test(hrefForPhoneCheck(href, origin)), true, href);
+  });
+  test("old check was red on a 380 port at two encoding levels", () => {
+    const href = `intent://x;S.browser_fallback_url=${enc2(origin + "/book")};end`;
+    assert.equal(PHONE_RE.test(noOrigin(decodeURIComponent(href))), true);
   });
 });
