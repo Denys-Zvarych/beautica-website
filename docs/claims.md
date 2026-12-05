@@ -134,3 +134,185 @@ Columns:
 | B2B: the salon has its own booking link | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:33` | live |
 | B2B: the app's service categories (manicure/pedicure, hair, barber, brows, lashes, makeup, cosmetology, massage, hair removal, permanent makeup, trichology, podology) are the ones the catalog seeds | dlia-maistriv#h-faq | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:124` | live |
 | B2B: iOS version expected in February–March 2027 (user decision 2026-12-04, no code; the page words it as an expectation, Google Play today) | dlia-maistriv#h-faq | `../docs/specs/app-release.md:43` | live |
+| Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/yak-zapysatysia-do-maistra-onlain#search | `../docs/specs/search.md:31` | live |
+| Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/zapys-na-manikiur-onlain#steps | `../docs/specs/search.md:31` | live |
+| Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/oformlennia-briv-zapys-onlain#steps | `../docs/specs/search.md:31` | live |
+| Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/naroshchuvannia-viy-zapys-onlain#steps | `../docs/specs/search.md:31` | live |
+| Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/zapys-do-perukaria-onlain#steps | `../docs/specs/search.md:31` | live |
+| Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/zapys-do-vizazhysta-onlain#steps | `../docs/specs/search.md:31` | live |
+| Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/yak-obraty-maistra-manikiuru#convenient | `../docs/specs/search.md:31` | live |
+| Guide (064): Search sort values: rating, price up/down, number of reviews | porady/yak-zapysatysia-do-maistra-onlain#search | `../docs/specs/search.md:32` | live |
+| Guide (064): Search sort values: rating, price up/down, number of reviews | porady/yak-obraty-maistra-manikiuru#convenient | `../docs/specs/search.md:32` | live |
+| Guide (064): A master card shows the price as «від» (the lowest price among the master's services) | porady/yak-obraty-maistra-manikiuru#compare | `../docs/specs/search.md:40` | live |
+| Guide (064): A master card shows the price as «від» (the lowest price among the master's services) | porady/zapys-na-manikiur-onlain#price | `../docs/specs/search.md:40` | live |
+| Guide (064): A master card shows the price as «від» (the lowest price among the master's services) | porady/oformlennia-briv-zapys-onlain#price | `../docs/specs/search.md:40` | live |
+| Guide (064): A master card shows the price as «від» (the lowest price among the master's services) | porady/naroshchuvannia-viy-zapys-onlain#price | `../docs/specs/search.md:40` | live |
+| Guide (064): A master card shows the price as «від» (the lowest price among the master's services) | porady/zapys-do-perukaria-onlain#color | `../docs/specs/search.md:40` | live |
+| Guide (064): A master card shows the price as «від» (the lowest price among the master's services) | porady/zapys-do-vizazhysta-onlain#steps | `../docs/specs/search.md:40` | live |
+| Guide (064): The app's «Портфоліо» shows a master's or salon's works on the profile | porady/yak-obraty-maistra-manikiuru#works | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Guide (064): The app's «Портфоліо» shows a master's or salon's works on the profile | porady/yak-zapysatysia-do-maistra-onlain#profile | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Guide (064): The app's «Портфоліо» shows a master's or salon's works on the profile | porady/zapys-na-manikiur-onlain#master | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Guide (064): The app's «Портфоліо» shows a master's or salon's works on the profile | porady/oformlennia-briv-zapys-onlain#master | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Guide (064): The app's «Портфоліо» shows a master's or salon's works on the profile | porady/naroshchuvannia-viy-zapys-onlain#master | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Guide (064): The app's «Портфоліо» shows a master's or salon's works on the profile | porady/zapys-do-perukaria-onlain#master | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Guide (064): The app's «Портфоліо» shows a master's or salon's works on the profile | porady/zapys-do-vizazhysta-onlain#master | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/yak-obraty-maistra-manikiuru#reviews | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/yak-zapysatysia-do-maistra-onlain#review | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/zapys-na-manikiur-onlain#master | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/zapys-na-manikiur-onlain#review | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/oformlennia-briv-zapys-onlain#master | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/naroshchuvannia-viy-zapys-onlain#master | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/zapys-do-perukaria-onlain#master | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/zapys-do-vizazhysta-onlain#master | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A client review needs a completed visit (booking COMPLETED, or its end time elapsed) | porady/zapys-do-vizazhysta-onlain#after | `../docs/specs/reviews.md:33` | live |
+| Guide (064): A review rating is 1-5 with an optional comment | porady/yak-obraty-maistra-manikiuru#reviews | `../docs/specs/reviews.md:35` | live |
+| Guide (064): A review rating is 1-5 with an optional comment | porady/yak-zapysatysia-do-maistra-onlain#review | `../docs/specs/reviews.md:35` | live |
+| Guide (064): A review rating is 1-5 with an optional comment | porady/zapys-na-manikiur-onlain#review | `../docs/specs/reviews.md:35` | live |
+| Guide (064): A review rating is 1-5 with an optional comment | porady/oformlennia-briv-zapys-onlain#feedback | `../docs/specs/reviews.md:35` | live |
+| Guide (064): A review rating is 1-5 with an optional comment | porady/zapys-do-perukaria-onlain#feedback | `../docs/specs/reviews.md:35` | live |
+| Guide (064): A review rating is 1-5 with an optional comment | porady/zapys-do-vizazhysta-onlain#after | `../docs/specs/reviews.md:35` | live |
+| Guide (064): Reviews cannot be edited after sending | porady/yak-obraty-maistra-manikiuru#reviews | `../docs/specs/reviews.md:36` | live |
+| Guide (064): Reviews cannot be edited after sending | porady/yak-zapysatysia-do-maistra-onlain#review | `../docs/specs/reviews.md:36` | live |
+| Guide (064): Reviews cannot be edited after sending | porady/zapys-na-manikiur-onlain#review | `../docs/specs/reviews.md:36` | live |
+| Guide (064): Reviews cannot be edited after sending | porady/oformlennia-briv-zapys-onlain#feedback | `../docs/specs/reviews.md:36` | live |
+| Guide (064): Reviews cannot be edited after sending | porady/zapys-do-perukaria-onlain#feedback | `../docs/specs/reviews.md:36` | live |
+| Guide (064): Reviews cannot be edited after sending | porady/zapys-do-vizazhysta-onlain#after | `../docs/specs/reviews.md:36` | live |
+| Guide (064): After the visit the booking shows «Залишити відгук» | porady/yak-zapysatysia-do-maistra-onlain#review | `../beautica-mobile/lib/l10n/app_uk.arb:5110` | live |
+| Guide (064): After the visit the booking shows «Залишити відгук» | porady/zapys-na-manikiur-onlain#review | `../beautica-mobile/lib/l10n/app_uk.arb:5110` | live |
+| Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/yak-zapysatysia-do-maistra-onlain#profile | `../docs/specs/services.md:16` | live |
+| Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/zapys-na-manikiur-onlain#time | `../docs/specs/services.md:16` | live |
+| Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/oformlennia-briv-zapys-onlain#time | `../docs/specs/services.md:16` | live |
+| Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/naroshchuvannia-viy-zapys-onlain#time | `../docs/specs/services.md:16` | live |
+| Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/zapys-do-perukaria-onlain#time | `../docs/specs/services.md:16` | live |
+| Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/zapys-do-vizazhysta-onlain#time | `../docs/specs/services.md:16` | live |
+| Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/yak-vesty-zapys-klientiv#durations | `../docs/specs/services.md:16` | live |
+| Guide (064): Several services picked together become separate bookings (1 booking = 1 service) | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/booking.md:3` | live |
+| Guide (064): Several services picked together become separate bookings (1 booking = 1 service) | porady/zapys-na-manikiur-onlain#time | `../docs/specs/booking.md:3` | live |
+| Guide (064): Several services picked together become separate bookings (1 booking = 1 service) | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/booking.md:3` | live |
+| Guide (064): Several services picked together become separate bookings (1 booking = 1 service) | porady/zapys-do-perukaria-onlain#steps | `../docs/specs/booking.md:3` | live |
+| Guide (064): Two services of one owner can be booked together; durations add up | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/services.md:49` | live |
+| Guide (064): Two services of one owner can be booked together; durations add up | porady/zapys-na-manikiur-onlain#time | `../docs/specs/services.md:49` | live |
+| Guide (064): Two services of one owner can be booked together; durations add up | porady/zapys-do-perukaria-onlain#steps | `../docs/specs/services.md:49` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/yak-zapysatysia-do-maistra-onlain#pick | `../beautica-mobile/lib/l10n/app_uk.arb:4286` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4286` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/oformlennia-briv-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4286` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4286` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-do-perukaria-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4286` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-do-vizazhysta-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4286` | live |
+| Guide (064): «Вільний час» lists the free times of the master for the chosen service | porady/yak-zapysatysia-do-maistra-onlain#pick | `../beautica-mobile/lib/l10n/app_uk.arb:4462` | live |
+| Guide (064): «Вільний час» lists the free times of the master for the chosen service | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4462` | live |
+| Guide (064): «Підтвердити» finishes the booking | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4363` | live |
+| Guide (064): «Підтвердити» finishes the booking | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4363` | live |
+| Guide (064): Every booking is created CONFIRMED at once: no approval step | porady/yak-zapysatysia-do-maistra-onlain#ways | `../docs/specs/booking.md:34` | live |
+| Guide (064): Every booking is created CONFIRMED at once: no approval step | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../docs/specs/booking.md:34` | live |
+| Guide (064): Every booking is created CONFIRMED at once: no approval step | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/booking.md:34` | live |
+| Guide (064): Every booking is created CONFIRMED at once: no approval step | porady/yak-obraty-maistra-manikiuru#plan-b | `../docs/specs/booking.md:34` | live |
+| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4899` | live |
+| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4899` | live |
+| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/zapys-na-manikiur-onlain#prepare | `../beautica-mobile/lib/l10n/app_uk.arb:4899` | live |
+| Guide (064): The «Улюблені» tab keeps favourite masters | porady/yak-zapysatysia-do-maistra-onlain#search | `../beautica-mobile/lib/l10n/app_uk.arb:11` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4562` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/oformlennia-briv-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4562` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4562` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-do-perukaria-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4562` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-do-vizazhysta-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4562` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-na-manikiur-onlain#prepare | `../beautica-mobile/lib/l10n/app_uk.arb:4562` | live |
+| Guide (064): The client's booking comment is visible to the provider | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../docs/specs/booking.md:87` | live |
+| Guide (064): The client's booking comment is visible to the provider | porady/yak-vesty-zapys-klientiv#notes | `../docs/specs/booking.md:87` | live |
+| Guide (064): The client's booking comment is visible to the provider | porady/oformlennia-briv-zapys-onlain#steps | `../docs/specs/booking.md:87` | live |
+| Guide (064): The client's booking comment is visible to the provider | porady/naroshchuvannia-viy-zapys-onlain#steps | `../docs/specs/booking.md:87` | live |
+| Guide (064): The client's booking comment is visible to the provider | porady/zapys-do-perukaria-onlain#steps | `../docs/specs/booking.md:87` | live |
+| Guide (064): The client's booking comment is visible to the provider | porady/zapys-do-vizazhysta-onlain#steps | `../docs/specs/booking.md:87` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/booking.md:44` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/zapys-na-manikiur-onlain#slot | `../docs/specs/booking.md:44` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/oformlennia-briv-zapys-onlain#after | `../docs/specs/booking.md:44` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/naroshchuvannia-viy-zapys-onlain#steps | `../docs/specs/booking.md:44` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/zapys-do-vizazhysta-onlain#steps | `../docs/specs/booking.md:44` | live |
+| Guide (064): Slot list, bookable days and create use the same 15 min / 180 days bounds | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/schedule.md:41` | live |
+| Guide (064): Slot list, bookable days and create use the same 15 min / 180 days bounds | porady/zapys-na-manikiur-onlain#slot | `../docs/specs/schedule.md:41` | live |
+| Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/yak-obraty-maistra-manikiuru#plan-b | `../docs/specs/booking.md:43` | live |
+| Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/yak-zapysatysia-do-maistra-onlain#change | `../docs/specs/booking.md:43` | live |
+| Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/zapys-na-manikiur-onlain#change | `../docs/specs/booking.md:43` | live |
+| Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/naroshchuvannia-viy-zapys-onlain#fill | `../docs/specs/booking.md:43` | live |
+| Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/zapys-do-vizazhysta-onlain#change | `../docs/specs/booking.md:43` | live |
+| Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/zapys-do-perukaria-onlain#feedback | `../docs/specs/booking.md:43` | live |
+| Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/yak-vesty-zapys-klientiv#rules | `../docs/specs/booking.md:43` | live |
+| Guide (064): The other party is notified when a client reschedules | porady/yak-zapysatysia-do-maistra-onlain#change | `../docs/specs/booking.md:46` | live |
+| Guide (064): The other party is notified when a client reschedules | porady/zapys-na-manikiur-onlain#change | `../docs/specs/booking.md:46` | live |
+| Guide (064): The other party is notified when a client reschedules | porady/yak-vesty-zapys-klientiv#rules | `../docs/specs/booking.md:46` | live |
+| Guide (064): The other party is notified when a client reschedules | porady/zapys-do-vizazhysta-onlain#change | `../docs/specs/booking.md:46` | live |
+| Guide (064): The provider is notified when a client cancels (cancel/reschedule rows of the notification matrix) | porady/yak-zapysatysia-do-maistra-onlain#change | `../docs/specs/notifications.md:25` | live |
+| Guide (064): The provider is notified when a client cancels (cancel/reschedule rows of the notification matrix) | porady/zapys-na-manikiur-onlain#change | `../docs/specs/notifications.md:25` | live |
+| Guide (064): The provider is notified when a client cancels (cancel/reschedule rows of the notification matrix) | porady/yak-vesty-zapys-klientiv#rules | `../docs/specs/notifications.md:25` | live |
+| Guide (064): A client gets a reminder 24 hours and 2 hours before the visit | porady/yak-zapysatysia-do-maistra-onlain#reminders | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Guide (064): A client gets a reminder 24 hours and 2 hours before the visit | porady/zapys-na-manikiur-onlain#change | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Guide (064): A client gets a reminder 24 hours and 2 hours before the visit | porady/yak-vesty-zapys-klientiv#reminders | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Guide (064): A client gets a reminder 24 hours and 2 hours before the visit | porady/posylannia-dlia-zapysu-v-instagram#client | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Guide (064): A client gets a reminder 24 hours and 2 hours before the visit | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Guide (064): A client gets a reminder 24 hours and 2 hours before the visit | porady/zapys-do-perukaria-onlain#feedback | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Guide (064): A client gets a reminder 24 hours and 2 hours before the visit | porady/zapys-do-vizazhysta-onlain#change | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Guide (064): The 2 h reminder of the same reminder kinds | porady/yak-zapysatysia-do-maistra-onlain#reminders | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
+| Guide (064): The 2 h reminder of the same reminder kinds | porady/yak-vesty-zapys-klientiv#reminders | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
+| Guide (064): The 2 h reminder of the same reminder kinds | porady/posylannia-dlia-zapysu-v-instagram#client | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
+| Guide (064): The 2 h reminder of the same reminder kinds | porady/zapys-do-vizazhysta-onlain#change | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
+| Guide (064): Guest reminders go by SMS or Telegram 24 h and 2 h before; the 2 h one is not sent 21:00-09:00 or when booked within 3 h | porady/yak-zapysatysia-do-maistra-onlain#reminders | `../docs/specs/guest-booking.md:77` | live |
+| Guide (064): Guest reminders go by SMS or Telegram 24 h and 2 h before; the 2 h one is not sent 21:00-09:00 or when booked within 3 h | porady/yak-vesty-zapys-klientiv#reminders | `../docs/specs/guest-booking.md:77` | live |
+| Guide (064): Guest reminders go by SMS or Telegram 24 h and 2 h before; the 2 h one is not sent 21:00-09:00 or when booked within 3 h | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/guest-booking.md:77` | live |
+| Guide (064): Guest reminders go by SMS or Telegram 24 h and 2 h before; the 2 h one is not sent 21:00-09:00 or when booked within 3 h | porady/zapys-na-manikiur-onlain#change | `../docs/specs/guest-booking.md:77` | live |
+| Guide (064): Registered clients get the 24 h / 2 h reminder in the app and by email | porady/yak-zapysatysia-do-maistra-onlain#reminders | `../docs/specs/notifications.md:29` | live |
+| Guide (064): Registered clients get the 24 h / 2 h reminder in the app and by email | porady/zapys-na-manikiur-onlain#change | `../docs/specs/notifications.md:29` | live |
+| Guide (064): A guest can cancel until 2 hours before the start (link from the confirmation) | porady/yak-zapysatysia-do-maistra-onlain#change | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:33` | live |
+| Guide (064): A guest can cancel until 2 hours before the start (link from the confirmation) | porady/zapys-na-manikiur-onlain#change | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:33` | live |
+| Guide (064): Guest flow on the booking link: services, day, time, name + surname + phone + consent, 6-digit SMS code, confirm | porady/yak-zapysatysia-do-maistra-onlain#link | `../docs/specs/guest-booking.md:45` | live |
+| Guide (064): Guest flow on the booking link: services, day, time, name + surname + phone + consent, 6-digit SMS code, confirm | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/guest-booking.md:45` | live |
+| Guide (064): Guest flow on the booking link: services, day, time, name + surname + phone + consent, 6-digit SMS code, confirm | porady/zapys-na-manikiur-onlain#steps | `../docs/specs/guest-booking.md:45` | live |
+| Guide (064): Guest done screen: recap, add to calendar, cancel link, reminder-channel picker | porady/yak-zapysatysia-do-maistra-onlain#link | `../docs/specs/guest-booking.md:60` | live |
+| Guide (064): Guest done screen: recap, add to calendar, cancel link, reminder-channel picker | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/guest-booking.md:60` | live |
+| Guide (064): A guest booking is created CONFIRMED (auto-approved) | porady/yak-zapysatysia-do-maistra-onlain#link | `../docs/specs/guest-booking.md:53` | live |
+| Guide (064): A guest booking is created CONFIRMED (auto-approved) | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/guest-booking.md:53` | live |
+| Guide (064): Days with no free slots are greyed on the calendar | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/guest-booking.md:47` | live |
+| Guide (064): Days with no free slots are greyed on the calendar | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/guest-booking.md:47` | live |
+| Guide (064): Days with no free slots are greyed on the calendar | porady/zapys-na-manikiur-onlain#steps | `../docs/specs/guest-booking.md:47` | live |
+| Guide (064): Schedule: a day with no schedule has no slots and is greyed | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/schedule.md:93` | live |
+| Guide (064): Schedule: a day with no schedule has no slots and is greyed | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/schedule.md:93` | live |
+| Guide (064): Schedule: a day with no schedule has no slots and is greyed | porady/zapys-na-manikiur-onlain#steps | `../docs/specs/schedule.md:93` | live |
+| Guide (064): Optional guest note on a link booking is shown to the provider | porady/posylannia-dlia-zapysu-v-instagram#you | `../docs/specs/guest-booking.md:52` | live |
+| Guide (064): Master link is beautica.app/book/{slug} (transliterated name + suffix), the salon link beautica.app/book/s/{slug} | porady/posylannia-dlia-zapysu-v-instagram#what | `../docs/specs/guest-booking.md:32` | live |
+| Guide (064): Independent master gets the master link; salon owner/admin get salon links; salon master gets none | porady/posylannia-dlia-zapysu-v-instagram#what | `../docs/specs/guest-booking.md:33` | live |
+| Guide (064): The «Посилання для запису» row lives in own settings (master) or salon settings; copy and share | porady/posylannia-dlia-zapysu-v-instagram#where | `../docs/specs/guest-booking.md:35` | live |
+| Guide (064): Copy and share put the bare link on the clipboard / share sheet | porady/posylannia-dlia-zapysu-v-instagram#where | `../docs/specs/guest-booking.md:36` | live |
+| Guide (064): Regenerate retires the old link at once; a retired link shows «Посилання на запис більше не активне» | porady/posylannia-dlia-zapysu-v-instagram#where | `../docs/specs/guest-booking.md:39` | live |
+| Guide (064): A retired slug answers 410 with the «більше не активне» page | porady/posylannia-dlia-zapysu-v-instagram#where | `../docs/specs/guest-booking.md:41` | live |
+| Guide (064): A link of a provider without services or schedule says it does not accept online bookings yet | porady/posylannia-dlia-zapysu-v-instagram#where | `../docs/specs/guest-booking.md:42` | live |
+| Guide (064): The link screen shows setup hints (no schedule / no service) | porady/posylannia-dlia-zapysu-v-instagram#where | `../docs/specs/guest-booking.md:43` | live |
+| Guide (064): Schedule: weekly template, per-date overrides (custom hours or day off), extra hours; clients see only free time | porady/yak-vesty-zapys-klientiv#schedule | `../docs/specs/schedule.md:30` | live |
+| Guide (064): Schedule: weekly template, per-date overrides (custom hours or day off), extra hours; clients see only free time | porady/posylannia-dlia-zapysu-v-instagram#you | `../docs/specs/schedule.md:30` | live |
+| Guide (064): A day is working windows minus breaks | porady/yak-vesty-zapys-klientiv#schedule | `../docs/specs/schedule.md:33` | live |
+| Guide (064): The master calendar shows a day, 3 days or a week | porady/yak-vesty-zapys-klientiv#journal | `../beautica-mobile/lib/l10n/app_uk.arb:7781` | live |
+| Guide (064): A provider can create a walk-in booking by hand | porady/yak-vesty-zapys-klientiv#journal | `../docs/specs/booking.md:22` | live |
+| Guide (064): Masters and salons add notes to bookings | porady/yak-vesty-zapys-klientiv#notes | `../docs/specs/booking.md:84` | live |
+| Guide (064): The «Клієнти» list shows next visit, visit history and the client's rating from other providers | porady/yak-vesty-zapys-klientiv#notes | `../docs/specs/client.md:61` | live |
+| Guide (064): A provider can reschedule or decline a booking, the client is notified | porady/yak-vesty-zapys-klientiv#rules | `../docs/specs/notifications.md:27` | live |
+| Guide (064): Booking link works for masters and salons without the client installing the app | porady/yak-vesty-zapys-klientiv#intake | `../docs/specs/guest-booking.md:45` | live |
+| Guide (064): Booking link works for masters and salons without the client installing the app | porady/posylannia-dlia-zapysu-v-instagram#what | `../docs/specs/guest-booking.md:45` | live |
+| Guide (064): Categories «Перукарські послуги», «Нігтьовий сервіс», «Нарощення вій», «Оформлення брів», «Макіяж» (app names) | porady/yak-zapysatysia-do-maistra-onlain#search | `../beautica-backend/src/main/resources/db/migration/V74__seed_taxonomy_platform_categories.sql:139` | live |
+| Guide (064): Categories «Перукарські послуги», «Нігтьовий сервіс», «Нарощення вій», «Оформлення брів», «Макіяж» (app names) | porady/zapys-na-manikiur-onlain#steps | `../beautica-backend/src/main/resources/db/migration/V74__seed_taxonomy_platform_categories.sql:139` | live |
+| Guide (064): Categories «Перукарські послуги», «Нігтьовий сервіс», «Нарощення вій», «Оформлення брів», «Макіяж» (app names) | porady/oformlennia-briv-zapys-onlain#steps | `../beautica-backend/src/main/resources/db/migration/V74__seed_taxonomy_platform_categories.sql:139` | live |
+| Guide (064): Categories «Перукарські послуги», «Нігтьовий сервіс», «Нарощення вій», «Оформлення брів», «Макіяж» (app names) | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-backend/src/main/resources/db/migration/V74__seed_taxonomy_platform_categories.sql:139` | live |
+| Guide (064): Categories «Перукарські послуги», «Нігтьовий сервіс», «Нарощення вій», «Оформлення брів», «Макіяж» (app names) | porady/zapys-do-perukaria-onlain#steps | `../beautica-backend/src/main/resources/db/migration/V74__seed_taxonomy_platform_categories.sql:139` | live |
+| Guide (064): Categories «Перукарські послуги», «Нігтьовий сервіс», «Нарощення вій», «Оформлення брів», «Макіяж» (app names) | porady/zapys-do-vizazhysta-onlain#steps | `../beautica-backend/src/main/resources/db/migration/V74__seed_taxonomy_platform_categories.sql:139` | live |
+| Guide (064): Category «Нарощення вій» | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-backend/src/main/resources/db/migration/V74__seed_taxonomy_platform_categories.sql:141` | live |
+| Guide (064): Brow services in the catalog: correction, tint (dye / henna), lamination | porady/oformlennia-briv-zapys-onlain#kinds | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:137` | live |
+| Guide (064): Brow tint with dye and with henna are separate service types | porady/oformlennia-briv-zapys-onlain#kinds | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:138` | live |
+| Guide (064): Brow lamination is a service type | porady/oformlennia-briv-zapys-onlain#kinds | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:140` | live |
+| Guide (064): Lash services in the catalog: classic, 2D, 3D volume, mega volume | porady/naroshchuvannia-viy-zapys-onlain#effects | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:159` | live |
+| Guide (064): Lash extension correction is a separate service type | porady/naroshchuvannia-viy-zapys-onlain#time | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:166` | live |
+| Guide (064): Lash extension correction is a separate service type | porady/naroshchuvannia-viy-zapys-onlain#price | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:166` | live |
+| Guide (064): Lash extension correction is a separate service type | porady/naroshchuvannia-viy-zapys-onlain#fill | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:166` | live |
+| Guide (064): Lash lamination is a separate service type | porady/naroshchuvannia-viy-zapys-onlain#what | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:150` | live |
+| Guide (064): Hair services in the catalog: women's, men's and kids' haircuts | porady/zapys-do-perukaria-onlain#services | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:51` | live |
+| Guide (064): Hair colouring is a service type | porady/zapys-do-perukaria-onlain#services | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:67` | live |
+| Guide (064): Hair lamination / treatment is a service type | porady/zapys-do-perukaria-onlain#services | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:86` | live |
+| Guide (064): Makeup services in the catalog: day, evening, bridal | porady/zapys-do-vizazhysta-onlain#kinds | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:173` | live |
+| Guide (064): Search lists salons as well as masters | porady/yak-zapysatysia-do-maistra-onlain#faq-text | `../docs/specs/search.md:31` | live |
+| Guide (064): A salon has its own booking link / page | porady/yak-zapysatysia-do-maistra-onlain#faq-text | `../docs/specs/guest-booking.md:33` | live |

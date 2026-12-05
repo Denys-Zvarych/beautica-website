@@ -307,7 +307,7 @@ describe("Google Play link", () => {
     assert.equal(links.length, 2);
     for (const l of links) {
       assert.ok(l.includes(`href="${PLAY_URL.replace(/&/g, "&amp;")}"`), l);
-      assert.match(l, /rel="noopener"/);
+      assert.match(l, /rel="noopener noreferrer"/);
       assert.match(l, /data-event="store_click"/);
       assert.match(l, /data-store="google_play"/);
     }
@@ -321,7 +321,7 @@ describe("Google Play link", () => {
       const links = playLinks(body);
       assert.equal(links.length, 1);
       assert.ok(links[0].includes(`href="${PLAY_URL}"`), links[0]);
-      assert.match(links[0], /rel="noopener"/);
+      assert.match(links[0], /rel="noopener noreferrer"/);
       assert.doesNotMatch(links[0], /data-(event|store|placement)/);
       assert.ok(body.includes(uk.index.getGooglePlay));
       assert.doesNotMatch(body, /umami|cloudflareinsights|beautica-analytics|store_click/);
@@ -450,19 +450,25 @@ describe("crawlers", () => {
     }
   });
 
-  test("sitemap lists exactly the 6 indexable pages and no token shell or 404", async () => {
+  test("sitemap lists exactly the indexable pages (+ /porady and its guides, phase 064) and no token shell or 404", async () => {
     const index = await rawRequest("/sitemap-index.xml");
     assert.equal(index.status, 200);
     assert.match(index.body, /<loc>https:\/\/beautica\.app\/sitemap-0\.xml<\/loc>/);
     const map = await rawRequest("/sitemap-0.xml");
     const locs = [...map.body.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1]).sort();
-    assert.deepEqual(locs, PAGES.map((p) => p.canonical).sort());
+    const guides = readdirSync(join(ROOT, "src/content/guides/uk")).filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, ""));
+    const guideLocs = ["https://beautica.app/porady", ...guides.map((g) => `https://beautica.app/porady/${g}`)];
+    assert.deepEqual(locs, [...PAGES.map((p) => p.canonical), ...guideLocs].sort());
     for (const bad of ["/l/", "/404", "/invite", "/bookings", "/book/", "/api/"]) assert.equal(map.body.includes(bad), false, `sitemap lists ${bad}`);
     // phase 056: a real content date per URL, never the build time.
     const urls = [...map.body.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
-    assert.equal(urls.length, 6);
+    assert.equal(urls.length, PAGES.length + guideLocs.length);
     for (const u of urls) assert.match(u, /<lastmod>\d{4}-\d{2}-\d{2}T00:00:00\.000Z<\/lastmod>/);
     assert.match(urls.find((u) => u.includes("<loc>https://beautica.app/</loc>")), /<lastmod>2026-12-04/);
+    // guides (phase 064): lastmod = the `updated:` date of the article; the hub carries the newest one.
+    const upd = (g) => /^updated:\s*(\d{4}-\d{2}-\d{2})\s*$/m.exec(readFileSync(join(ROOT, `src/content/guides/uk/${g}.md`), "utf8"))[1];
+    for (const g of guides) assert.match(urls.find((u) => u.includes(`<loc>https://beautica.app/porady/${g}</loc>`)), new RegExp(`<lastmod>${upd(g)}T00:00:00\\.000Z</lastmod>`), `${g} lastmod != updated`);
+    assert.match(urls.find((u) => u.includes("<loc>https://beautica.app/porady</loc>")), new RegExp(`<lastmod>${guides.map(upd).sort().at(-1)}T`));
     // legal pages: lastmod = the `updated:` date of their frontmatter, not the build date.
     for (const slug of ["privacy", "terms", "delete-account", "support"]) {
       const updated = /^updated:\s*(\d{4}-\d{2}-\d{2})\s*$/m.exec(readFileSync(join(ROOT, `src/content/legal/uk/${slug}.md`), "utf8"))[1];

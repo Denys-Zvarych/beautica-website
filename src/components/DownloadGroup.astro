@@ -13,7 +13,7 @@ const { placement = "hero" } = Astro.props;
 
 <div class="cta-group">
   <ul class="chips">
-    <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
+    <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
     <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
   </ul>
   <p class="vt-card-title caption">{t("download.caption")}</p>

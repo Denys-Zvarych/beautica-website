@@ -7,6 +7,7 @@ import { t } from "../i18n/t";
     <nav aria-label={t("footer.nav")}>
       <ul class="links">
         <li><a class="vt-body link" href="/dlia-maistriv"><span class="vt-u">{t("footer.forMasters")}</span></a></li>
+        <li><a class="vt-body link" href="/porady"><span class="vt-u">{t("footer.guides")}</span></a></li>
         <li><a class="vt-body link" href="/privacy"><span class="vt-u">{t("footer.privacy")}</span></a></li>
         <li><a class="vt-body link" href="/terms"><span class="vt-u">{t("footer.terms")}</span></a></li>
         <li><a class="vt-body link" href="/delete-account"><span class="vt-u">{t("footer.deleteAccount")}</span></a></li>
@@ -59,6 +60,7 @@ import { t } from "../i18n/t";
     align-items: center;
     justify-content: center;
     min-height: var(--vt-touch-min);
+    min-width: var(--vt-touch-min); /* a one-word link («Поради») is still a 48 px target */
     color: var(--vt-color-accent-deep);
   }
   @media (min-width: 768px) {

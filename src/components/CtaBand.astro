@@ -1,0 +1,66 @@
+---
+// Guide pages (phase 064): the closing band with the store chips. Google Play is a link; «Скоро в App Store» is a plain label chip.
+// Reuses NeuCard (emphasis) and Chip; `placement` feeds the store_click event (README § 10, no new event).
+import NeuCard from "./NeuCard.astro";
+import Chip from "./Chip.astro";
+import { PLAY_STORE_URL } from "../lib/appLinks";
+import { t } from "../i18n/t";
+
+interface Props {
+  title: string;
+  text: string;
+  /** Heading id (the page may carry two bands). */
+  id?: string;
+  placement?: string;
+}
+const { title, text, id = "h-cta", placement = "guide" } = Astro.props;
+---
+
+<section class="cta-band" aria-labelledby={id}>
+  <NeuCard emphasis class="band">
+  <h2 class="vt-heading" id={id}>{title}</h2>
+  <p class="vt-prose">{text}</p>
+  <ul class="chips">
+    <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
+    <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
+  </ul>
+  </NeuCard>
+</section>
+
+<style>
+  .cta-band :global(.neu-card.band) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--vt-space-md);
+  }
+  .cta-band p {
+    margin: 0;
+    max-width: 56ch;
+  }
+  .chips {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--vt-space-md);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  @media (min-width: 600px) {
+    .chips {
+      flex-direction: row;
+      align-items: center;
+    }
+  }
+  @media (min-width: 1024px) {
+    .cta-band :global(.neu-card.band) {
+      padding: var(--vt-space-xl);
+    }
+  }
+</style>
+
+<script>
+  import { initClickEvents } from "../scripts/track";
+  initClickEvents();
+</script>

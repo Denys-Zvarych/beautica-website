@@ -113,8 +113,26 @@ describe("every route is under Lighthouse", () => {
       assert.equal(lhci.ci.collect.numberOfRuns, 3);
       assert.ok(lhci.ci.assert.assertMatrix.some((a) => new RegExp(a.matchingUrlPattern).test(`http://localhost${r}.html`) && a.aggregationMethod === "median"), `${r} matches no median assertion block`);
     });
+  // Guide articles (phase 064): /porady/[slug] is prerendered (one file per content-collection entry). A representative set is under Lighthouse
+  // (CI time); every guide must still match a median budget block, and a guide that renders ₴ must match the 6-font / 155 KB block.
+  const GUIDES = readdirSync(join(ROOT, "src/content/guides/uk")).filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, ""));
+  const blockFor = (slug) => lhci.ci.assert.assertMatrix.find((a) => new RegExp(a.matchingUrlPattern).test(`http://localhost/porady/${slug}.html`));
+  test("the guide articles: a representative set (one with ₴, one without) + the hub are in lighthouserc.json", () => {
+    const measured = lhciUrls.filter((u) => u.startsWith("/porady/"));
+    assert.ok(measured.length >= 2);
+    assert.ok(measured.some((u) => /₴/.test(readFileSync(join(ROOT, `src/content/guides/uk/${u.slice(8)}.md`), "utf8"))), "no guide with ₴ is measured");
+    assert.ok(measured.some((u) => !/₴/.test(readFileSync(join(ROOT, `src/content/guides/uk/${u.slice(8)}.md`), "utf8"))), "no guide without ₴ is measured");
+  });
+  for (const g of GUIDES)
+    test(`guide ${g}: matches a median budget block; ₴ guides get the 6-font / 155 KB allowance, the others 4 files / 110 KB`, () => {
+      const a = blockFor(g);
+      assert.ok(a && a.aggregationMethod === "median", `${g} matches no median assertion block`);
+      const hasHryvnia = /₴/.test(readFileSync(join(ROOT, `src/content/guides/uk/${g}.md`), "utf8"));
+      assert.equal(a.assertions["resource-summary:font:count"][1].maxNumericValue, hasHryvnia ? 6 : 4);
+      assert.equal(a.assertions["resource-summary:font:size"][1].maxNumericValue, hasHryvnia ? 158720 : 112640);
+    });
   test("the SSR routes (no built HTML for LHCI) are covered by scripts/lighthouse-ssr.mjs: master, 12-photo rail, salon, sorted view; run in CI with 3 runs", () => {
-    assert.deepEqual(dynamicRoutes.sort(), ["/book/[slug]", "/book/cancel/[token]", "/book/s/[slug]", "/c/[token]", "/r/[token]"]);
+    assert.deepEqual(dynamicRoutes.sort(), ["/book/[slug]", "/book/cancel/[token]", "/book/s/[slug]", "/c/[token]", "/porady/[slug]", "/r/[token]"]);
     const script = read("scripts/lighthouse-ssr.mjs");
     const pages = JSON.parse(/const PAGES = (\[.*?\]);/.exec(script)[1]);
     assert.ok(pages.some((p) => /^\/book\/[a-z0-9-]+$/.test(p)), "a master page");
