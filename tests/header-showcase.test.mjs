@@ -138,11 +138,11 @@ describe("ShotFrame showcase: captions come from uk.json", () => {
 
 describe("ShotFrame showcase: the store backdrop plate", () => {
   for (const path of HEADER_PAGES) {
-    test(`${path}: the plate is ONE inline CSS rule with data: URIs (AVIF + WebP), no <img>, no request, never preloaded`, async () => {
+    test(`${path}: the plate is ONE inline CSS rule with data: URIs (AVIF, a plain url(), no image-set), no <img>, no request, never preloaded`, async () => {
       const { body } = await rawRequest(path);
       const frames = body.split(/<div class="shot-frame showcase/).slice(1);
       assert.ok(frames.length >= 4, `${frames.length} showcase frames`);
-      const rules = body.match(/\.showcase\{background-image:image-set\(url\("data:image\/avif;base64,[^"]+"\) type\("image\/avif"\),url\("data:image\/webp;base64,[^"]+"\) type\("image\/webp"\)\)\}/g) ?? [];
+      const rules = body.match(/\.showcase\{background-image:url\("data:image\/avif;base64,[^"]+"\)\}/g) ?? [];
       assert.equal(rules.length, 1, "one plate rule per page");
       // Chrome ignores low-entropy images (< 0.05 bits per displayed pixel) as LCP candidates: the plate must stay tiny. Smallest hero card 259 x 460 px (360, DPR 1) = 119,140 px.
       for (const [, mime, b64] of rules[0].matchAll(/data:image\/(avif|webp);base64,([^"]+)/g)) {

@@ -32,9 +32,9 @@
 @font-face {
   font-family: "Nunito Fallback";
   src: local("Arial"), local("Liberation Sans"), local("Arimo");
-  size-adjust: 99.5%;
-  ascent-override: 101.6%;
-  descent-override: 35.5%;
+  size-adjust: 97.8%;
+  ascent-override: 103.37%;
+  descent-override: 36.09%;
   line-gap-override: 0%;
 }
 /* Cyrillic runs are ~1.2% wider than Arial in Nunito (latin is ~5.6% narrower), so the one latin-measured face reflowed Ukrainian
@@ -44,9 +44,9 @@
   font-family: "Nunito Fallback";
   src: local("Arial"), local("Liberation Sans"), local("Arimo");
   unicode-range: U+0400-04FF,U+2116;
-  size-adjust: 103.5%;
-  ascent-override: 97.7%;
-  descent-override: 34.1%;
+  size-adjust: 101.2%;
+  ascent-override: 99.9%;
+  descent-override: 34.88%;
   line-gap-override: 0%;
 }
 /* Bold (<strong>, 600-800 snap to this face): without it Chrome synthesises bold from the regular Arial face, which is narrower than

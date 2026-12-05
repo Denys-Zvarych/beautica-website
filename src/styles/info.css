@@ -45,3 +45,25 @@
   descent-override: 22.2%;
   line-gap-override: 0%;
 }
+
+/* Nunito fallback of the info pages, tuned to their Latin/Cyrillic mix (fonts.css keeps the values the legal and booking pages are tuned for;
+   the bold and space faces stay as there). Later faces win for their range, so this file comes after fonts.css; the Latin face skips U+0020
+   and U+00A0 so the space faces of fonts.css still apply. */
+@font-face {
+  font-family: "Nunito Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0021-009F,U+00A1-FFFF;
+  size-adjust: 99.5%;
+  ascent-override: 101.6%;
+  descent-override: 35.5%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Nunito Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0400-04FF,U+2116;
+  size-adjust: 103.5%;
+  ascent-override: 97.7%;
+  descent-override: 34.1%;
+  line-gap-override: 0%;
+}

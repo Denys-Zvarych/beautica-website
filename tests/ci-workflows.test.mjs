@@ -276,3 +276,17 @@ describe("TC-10 every tests/*.test.mjs runs in some job (Q7)", () => {
     assert.deepEqual(runners("zz-new.test.mjs"), ["npm test"]);
   });
 });
+
+describe("measure-cls.mjs: the strict stress probe is scoped to the pages the redesign changed", () => {
+  const src = read("scripts/measure-cls.mjs");
+  const strictOf = (t) => /const STRICT_ROUTES = \[("\/"), ("\/dlia-maistriv")\];[\s\S]*strict: \{ widths: \[\[320, 700\], \[360, 700\], \[390, 800\], \[768, 1000\], \[1024, 800\], \[1280, 800\]\], delay: 600, limit: 0\.005 \},\s*base: \{ widths: \[\[320, 700\], \[360, 700\]\], delay: 400, limit: 0\.02 \}/.test(t);
+  test("/ and /dlia-maistriv: 320-1280 px, 600 ms, 0.005; every other route: origin/dev's 320/360 px, 400 ms, 0.02", () => {
+    assert.ok(strictOf(src));
+  });
+  test("falsified: widening STRICT_ROUTES, a looser strict limit, or a changed base probe is flagged", () => {
+    assert.ok(!strictOf(src.replace('"/dlia-maistriv"]', '"/dlia-maistriv", "/terms"]')));
+    assert.ok(!strictOf(src.replace("delay: 600, limit: 0.005", "delay: 600, limit: 0.02")));
+    assert.ok(!strictOf(src.replace("delay: 400, limit: 0.02", "delay: 600, limit: 0.005")));
+    assert.ok(!strictOf(src.replace("[1280, 800]", "[1024, 800]")));
+  });
+});
