@@ -179,7 +179,8 @@ describe("workflow wiring: heavy jobs, the gate, triggers (Q1-Q4)", () => {
 describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () => {
   test("Lighthouse configs byte-identical (sha256) with 3 runs and the median", () => {
     // Re-pinned on purpose: lighthouserc.json now audits /dlia-maistriv with the home page budget (phase 059 page).
-    assert.equal(sha(read("lighthouserc.json")), "0cdb720c7dd90b3fad023ac64cbf7fcecd19086a25aa15329da90a3c273d8028");
+    // Re-pinned on purpose (phase 064): /porady + 2 guide URLs audited, guides join the legal-page block, a ₴ font-allowance block (6 files / 155 KB) for the 5 per-service guides; runs 3 and median unchanged, no existing budget loosened.
+    assert.equal(sha(read("lighthouserc.json")), "ce1575e52c79ac0b94cab048e9fdad1924ba1548d2a9c7f27bbd09146a7a6505");
     assert.equal(sha(read("scripts/lighthouserc-admin.json")), "34c025bc1af58476a19f13988d308b87e8681a1b088850446584fd4034de7c62");
     for (const f of ["lighthouserc.json", "scripts/lighthouserc-admin.json"]) {
       const c = JSON.parse(read(f)).ci;
