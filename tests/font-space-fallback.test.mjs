@@ -44,27 +44,41 @@ describe("fonts.css: space-only Nunito fallback faces", () => {
 });
 
 // Comfortaa space-only face (U+0020,U+00A0, size-adjust 105.4%): keeps the display H1 from re-wrapping when Latin Comfortaa swaps in (CLS at 1024).
-// Minified output rewrites the range to «U+20,U+A0» and unquotes the family, so the built check matches both forms.
+// It lives in src/styles/info.css (with the Comfortaa Cyrillic face), imported only by the info pages (index, dlia-maistriv), so the admin catalog HTML
+// stays under its budget; fonts.css holds only the full-range 117.54% face. Minified output rewrites the range to «U+20,U+A0» and unquotes the family.
+const infoCss = readFileSync(join(ROOT, "src/styles/info.css"), "utf8");
 const comfortaaSpace = (src) =>
   [...src.matchAll(/@font-face\s*\{([^}]*)\}/g)]
     .map((m) => m[1])
     .filter((f) => /font-family:\s*"?Comfortaa Fallback"?/.test(f) && /unicode-range:\s*U\+0*20,\s*U\+0*A0\s*(;|$)/i.test(f));
-describe("fonts.css: space-only Comfortaa Fallback face", () => {
-  test("source: exactly one, size-adjust 105.4%, local Arial-compatible src, ascent/descent kept absolute, declared after the full-range faces", () => {
-    const hit = comfortaaSpace(css);
+const fullRangeAt = (src) => src.search(/size-adjust:\s*117\.54%/);
+describe("info.css: space-only Comfortaa Fallback face", () => {
+  test("source: exactly one, size-adjust 105.4%, local Arial-compatible src, line-gap 0%, declared after the Cyrillic face in info.css", () => {
+    const hit = comfortaaSpace(infoCss);
     assert.equal(hit.length, 1);
     assert.equal(pct(hit[0]), 105.4);
     assert.match(prop(hit[0], "src"), /^local\("Arial"\), local\("Liberation Sans"\), local\("Arimo"\)$/);
     assert.equal(prop(hit[0], "line-gap-override"), "0%");
-    assert.ok(css.lastIndexOf("unicode-range: U+0020,U+00A0;\n  size-adjust: 105.4%") > css.lastIndexOf("size-adjust: 117.54%"));
+    const cyr = infoCss.indexOf("unicode-range: U+0400-04FF,U+2116");
+    assert.ok(cyr >= 0 && infoCss.indexOf("unicode-range: U+0020,U+00A0") > cyr);
   });
-  for (const page of ["index", "dlia-maistriv", "404"]) {
-    test(`built dist/client/${page}.html ships the space face (U+20,U+A0 at 105.4%)`, () => {
-      const hit = comfortaaSpace(readFileSync(join(ROOT, `dist/client/${page}.html`), "utf8"));
+  test("fonts.css no longer carries the space face (it is scoped to the info pages)", () => {
+    assert.equal(comfortaaSpace(css).length, 0);
+  });
+  for (const page of ["index", "dlia-maistriv"]) {
+    test(`built dist/client/${page}.html ships the space face (U+20,U+A0 at 105.4%) after the full-range 117.54% face`, () => {
+      const html = readFileSync(join(ROOT, `dist/client/${page}.html`), "utf8");
+      const hit = comfortaaSpace(html);
       assert.equal(hit.length, 1, "Comfortaa Fallback space face missing from the built CSS");
       assert.equal(pct(hit[0]), 105.4);
+      const full = fullRangeAt(html);
+      assert.ok(full >= 0, "full-range 117.54% face missing");
+      assert.ok(html.indexOf(/size-adjust:\s*105\.4%/.exec(html)?.[0] ?? "\0") > full, "space face must come after the full-range face");
     });
   }
+  test("built dist/client/404.html does NOT ship the space face (info.css is scoped to the info pages)", () => {
+    assert.equal(comfortaaSpace(readFileSync(join(ROOT, "dist/client/404.html"), "utf8")).length, 0);
+  });
   test("tokens.css still puts «Comfortaa Fallback» right after Comfortaa in the display stack", () => {
     assert.match(readFileSync(join(ROOT, "src/styles/tokens.css"), "utf8"), /"Comfortaa", "Comfortaa Fallback"/);
   });
