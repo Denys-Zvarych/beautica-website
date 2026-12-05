@@ -26,15 +26,15 @@ function withExplicitIds(html: string, headings: { slug: string }[]): string {
 }
 
 /** Minimal frontmatter reader for our own files: `key: value` lines, values either "double-quoted" (JSON string) or bare. */
-function parseFrontmatter(source: string): { data: Record<string, string>; body: string } {
+function parseFrontmatter(source: string): { data: Record<string, unknown>; body: string } {
   const m = source.match(/^---\r?\n([\s\S]*?)\r?\n---\r?\n?([\s\S]*)$/);
   if (!m) throw new Error("legal: file has no frontmatter");
-  const data: Record<string, string> = {};
+  const data: Record<string, unknown> = {};
   for (const line of m[1]!.split(/\r?\n/)) {
     const kv = line.match(/^(\w+):\s*(.*)$/);
     if (!kv) throw new Error(`legal: cannot parse frontmatter line "${line}"`);
     const raw = kv[2]!.trim();
-    data[kv[1]!] = raw.startsWith('"') ? (JSON.parse(raw) as string) : raw;
+    data[kv[1]!] = raw.startsWith('"') || raw.startsWith("[") ? (JSON.parse(raw) as unknown) : raw; // "string" or ["list"] as JSON
   }
   return { data, body: m[2]! };
 }
@@ -74,4 +74,48 @@ const legal = defineCollection({
   }),
 });
 
-export const collections = { legal };
+// Guide articles (phase 064): /porady/{slug}. Same Markdown pipeline (explicit "{#id}" headings for the TOC and claim anchors,
+// .vt-u on text links), no {{tokens}}. The file name is the slug.
+const guides = defineCollection({
+  loader: {
+    name: "guides-markdown",
+    load: async ({ store, parseData, renderMarkdown, generateDigest, config }) => {
+      store.clear();
+      const dir = new URL("./content/guides/", config.srcDir);
+      for (const locale of readdirSync(dir)) {
+        for (const file of readdirSync(new URL(`${locale}/`, dir)).filter((f) => f.endsWith(".md"))) {
+          const id = `${locale}/${file.replace(/\.md$/, "")}`;
+          const source = readFileSync(new URL(`${locale}/${file}`, dir), "utf8");
+          const { data, body } = parseFrontmatter(source);
+          const parsed = await parseData({ id, data });
+          const { markdown, headings } = withHeadingIds(body);
+          const rendered = await renderMarkdown(markdown);
+          rendered.html = withExplicitIds(rendered.html, headings);
+          rendered.metadata = { ...rendered.metadata, headings };
+          store.set({ id, data: parsed, body, digest: generateDigest(source), rendered });
+        }
+      }
+    },
+  },
+  schema: z.object({
+    /** H1 and breadcrumb name. */
+    title: z.string(),
+    /** <title> (Seo enforces <= 60) and meta description (<= 155). */
+    metaTitle: z.string(),
+    description: z.string(),
+    /** Short intro under the H1. */
+    lead: z.string(),
+    /** One line on the hub card. */
+    excerpt: z.string(),
+    /** Hub section: clients (general advice), services (one per category), masters (B2B). */
+    group: z.enum(["clients", "services", "masters"]),
+    /** Hub order inside the group (ascending). */
+    order: z.coerce.number(),
+    published: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).transform((s) => new Date(s)),
+    updated: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).transform((s) => new Date(s)),
+    /** Slugs of 2-4 articles shown under «Читайте також». */
+    related: z.array(z.string()).min(1).max(4),
+  }),
+});
+
+export const collections = { legal, guides };

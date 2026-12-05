@@ -40,7 +40,7 @@ const { title, description, h1, text, openInApp = true } = Astro.props;
               <p class="vt-body">{t("appLink.noApp")}</p>
               {/* add when live: QR code to the Play listing */}
               <ul class="chips">
-                <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener">{t("index.getGooglePlay")}</Chip></li>
+                <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer">{t("index.getGooglePlay")}</Chip></li>
                 <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
               </ul>
             </>

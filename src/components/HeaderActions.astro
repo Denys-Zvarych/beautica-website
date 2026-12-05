@@ -7,7 +7,7 @@ import { PLAY_STORE_URL } from "../lib/appLinks";
 
 interface Props {
   /** At most 3 links; the footer carries the rest. */
-  links?: { href: string; label: string; current?: boolean }[];
+  links?: { href: string; label: string; current?: boolean; wideOnly?: boolean }[];
   /** «Завантажити» on phones, «Завантажити в Google Play» from 768 px. Default off. */
   store?: boolean;
 }
@@ -21,7 +21,7 @@ if (links.length > 3) throw new Error("HeaderActions: at most 3 links (footer ca
     <nav aria-label={t("a11y.primaryNav")}>
       <ul>
         {links.map((l) => (
-          <li>
+          <li class={l.wideOnly ? "wide-only" : undefined}>
             <a class="link vt-label" href={l.href} aria-current={l.current ? "page" : undefined}>
               <span class="vt-u">{l.label}</span>
             </a>
@@ -33,7 +33,7 @@ if (links.length > 3) throw new Error("HeaderActions: at most 3 links (footer ca
 }
 {
   store && (
-    <Chip class="hdr-cta" icon="google-play" href={PLAY_STORE_URL} rel="noopener" data={{ event: "store_click", store: "google_play", placement: "header" }}>
+    <Chip class="hdr-cta" icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement: "header" }}>
       <span>{t("header.download")}<span class="full">{t("header.downloadFull")}</span></span>
     </Chip>
   )
@@ -76,10 +76,21 @@ if (links.length > 3) throw new Error("HeaderActions: at most 3 links (footer ca
   .full {
     display: none;
   }
+  /* A link flagged `wideOnly` (the «Поради» link) is hidden on phones: the 360 px header stays tile + wordmark + «Для майстрів» + chip. */
+  .wide-only {
+    display: none;
+  }
+  @media (min-width: 600px) {
+    .wide-only {
+      display: list-item;
+    }
+  }
   .link {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: var(--vt-touch-min);
+    min-width: var(--vt-touch-min); /* a one-word link («Поради») is still a 48 px target */
     padding-inline: var(--vt-space-xs);
     text-decoration: none;
     color: var(--vt-color-accent-deep);

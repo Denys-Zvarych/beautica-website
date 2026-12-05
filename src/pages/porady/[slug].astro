@@ -1,0 +1,78 @@
+---
+// Guide article (phase 064): /porady/{slug}. Static; the Markdown comes from the `guides` collection and renders inside LegalPage
+// (the same reading layout as the legal pages), then the CTA band and «Читайте також».
+import { getCollection, render } from "astro:content";
+import LegalPage from "../../components/LegalPage.astro";
+import CtaBand from "../../components/CtaBand.astro";
+import NeuCard from "../../components/NeuCard.astro";
+import { t } from "../../i18n/t";
+import { article } from "../../lib/jsonld";
+
+export async function getStaticPaths() {
+  const all = await getCollection("guides");
+  return all.map((entry) => ({ params: { slug: entry.id.replace(/^uk\//, "") }, props: { entry, all } }));
+}
+
+const { entry, all } = Astro.props;
+const slug = entry.id.replace(/^uk\//, "");
+const { Content, headings } = await render(entry);
+const d = entry.data;
+const path = `/porady/${slug}`;
+const site = Astro.site as URL;
+const iso = (x: Date) => x.toISOString().slice(0, 10);
+const related = d.related.map((r: string) => {
+  const e = all.find((a) => a.id === `uk/${r}`);
+  if (!e) throw new Error(`guides: ${slug} relates to unknown article "${r}"`);
+  return { slug: r, title: e.data.title };
+});
+const masters = d.group === "masters";
+---
+
+<LegalPage
+  title={d.title}
+  metaTitle={d.metaTitle}
+  description={d.description}
+  updated={d.updated}
+  published={d.published}
+  dateLabel={t("guides.updated")}
+  lead={d.lead}
+  path={path}
+  headings={headings}
+  crumbs={[
+    { name: t("guides.crumbHome"), href: "/" },
+    { name: t("guides.crumbHub"), href: "/porady" },
+    { name: d.title },
+  ]}
+  extraJsonLd={[article({ siteUrl: new URL("/", site).href, url: new URL(path, site).href, headline: d.title, description: d.description, datePublished: iso(d.published), dateModified: iso(d.updated), inLanguage: "uk", orgName: t("site.name") })]}
+  ogType="article"
+  headerNav
+  back={{ href: "/porady", label: t("guides.backToHub") }}
+>
+  <Content />
+  <Fragment slot="after">
+    <CtaBand title={masters ? t("guides.ctaTitleMasters") : t("guides.ctaTitle")} text={masters ? t("guides.ctaTextMasters") : t("guides.ctaText")} />
+    <NeuCard as="section" pad="md" class="related-card">
+      <h2 class="vt-card-title" id="h-rel">{t("guides.related")}</h2>
+      <ul class="related">
+        {related.map((r) => <li><a class="vt-prose" href={`/porady/${r.slug}`}><span class="vt-u">{r.title}</span></a></li>)}
+      </ul>
+    </NeuCard>
+  </Fragment>
+</LegalPage>
+
+<style>
+  .related {
+    margin: var(--vt-space-sm) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  .related li + li {
+    margin-top: var(--vt-space-sm);
+  }
+  .related a {
+    display: flex;
+    align-items: center;
+    min-height: var(--vt-touch-min);
+    color: var(--vt-color-accent-deep);
+  }
+</style>

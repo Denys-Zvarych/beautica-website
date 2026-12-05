@@ -80,6 +80,51 @@ describe("phone header: one row, nothing wider than the viewport", () => {
   });
 });
 
+describe("«Поради» header link (phase 064): wide screens only", () => {
+  const guidesBox = (page) =>
+    page.evaluate(() => {
+      const h = document.querySelector("header.site-header");
+      const a = [...h.querySelectorAll("nav a")].find((x) => x.getAttribute("href") === "/porady");
+      const box = (el) => {
+        if (!el || el.offsetParent === null) return null;
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height } : null;
+      };
+      return { guides: box(a), masters: box(h.querySelector("nav a")), download: box(h.querySelector("a.hdr-cta")), docWidth: document.documentElement.scrollWidth, vw: window.innerWidth };
+    });
+  for (const path of HEADER_PAGES) {
+    for (const width of [360, 412, 500, 599]) {
+      test(`${path} @${width}: «${uk.guides.navGuides}» is hidden`, async () => {
+        const { context, page } = await open(browser, { width });
+        try {
+          await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
+          await page.locator("header.site-header a.hdr-cta").waitFor();
+          assert.equal((await guidesBox(page)).guides, null);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+    for (const width of [600, 768, 1280]) {
+      test(`${path} @${width}: «${uk.guides.navGuides}» is visible after «${uk.header.forMasters}», before the chip, one row, >= 48 px`, async () => {
+        const { context, page } = await open(browser, { width });
+        try {
+          await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
+          await page.locator("header.site-header a.hdr-cta").waitFor();
+          const b = await guidesBox(page);
+          assert.ok(b.guides, "«Поради» is not visible");
+          assert.ok(b.guides.h >= 48 && b.guides.w >= 48, `target ${b.guides.w}x${b.guides.h} < 48`);
+          assert.ok(sameRow([b.masters, b.guides, b.download]), `header wraps: ${JSON.stringify(b)}`);
+          assert.ok(b.masters.right <= b.guides.left + 0.5 && b.guides.right <= b.download.left + 0.5, "order/overlap: masters, guides, chip");
+          assert.ok(b.docWidth <= b.vw, "horizontal scroll");
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+});
+
 describe("wordmark is uppercase on every page", () => {
   for (const [path, width] of [["/", 360], ["/dlia-maistriv", 1280], ["/404", 360], ["/404", 1280]]) {
     test(`${path} @${width}: the header wordmark renders «${uk.site.name.toUpperCase()}» (text-transform: uppercase)`, async () => {

@@ -26,8 +26,13 @@ const name = (p) => "/" + relative(DIST, p);
 const gz = (buf) => gzipSync(buf, { level: 9 }).length;
 const KB = 1024;
 
-test("the build produced the 12 expected pages", () => {
-  assert.deepEqual(htmlFiles.map(name).sort(), ["/404.html", "/delete-account.html", "/dlia-maistriv.html", "/index.html", "/l/booking.html", "/l/cancel-confirmed.html", "/l/cancel.html", "/l/invite.html", "/l/review.html", "/privacy.html", "/support.html", "/terms.html"]);
+// Guide articles (phase 064): one page per file in the content collection, plus the /porady hub.
+const GUIDE_PAGES = readdirSync(join(ROOT, "src", "content", "guides", "uk")).filter((f) => f.endsWith(".md")).map((f) => `/porady/${f.replace(/\.md$/, "")}.html`);
+
+test("the build produced the 12 static pages + the /porady hub + one page per guide", () => {
+  assert.ok(GUIDE_PAGES.length >= 9, `${GUIDE_PAGES.length} guide sources`);
+  const expected = ["/404.html", "/delete-account.html", "/dlia-maistriv.html", "/index.html", "/l/booking.html", "/l/cancel-confirmed.html", "/l/cancel.html", "/l/invite.html", "/l/review.html", "/porady.html", "/privacy.html", "/support.html", "/terms.html", ...GUIDE_PAGES];
+  assert.deepEqual(htmlFiles.map(name).sort(), expected.sort());
 });
 
 describe("the salon wizard fragment (phase 016)", () => {
@@ -103,7 +108,8 @@ describe("size budgets (README § 4: JS <= 5 KB gz static, CSS <= 25 KB gz, font
       // A lost preload makes the webfont arrive after first paint and reflow wrapped text (CLS 0.06 on / when the Nunito preload was dropped).
       // Token pages also preload Comfortaa Latin: a lazily fetched font would send the token URL as Referer.
       // The legal pages preload the small "latin basic" files instead of the full Latin faces (fonts-legal.css); the other pages preload the full ones.
-      const legal = ["/privacy.html", "/terms.html", "/support.html", "/delete-account.html"].includes(name(file));
+      // Guide articles (/porady/*) use the LegalPage layout too; the /porady hub loads the basic faces as well (basicLatin).
+      const legal = ["/privacy.html", "/terms.html", "/support.html", "/delete-account.html"].includes(name(file)) || name(file).startsWith("/porady/") || name(file) === "/porady.html";
       const required = ["nunito-cyrillic-wght", legal ? "nunito-latin-basic-wght" : "nunito-latin-wght", "comfortaa-cyrillic-wght", ...(name(file).startsWith("/l/") ? ["comfortaa-latin-wght"] : legal ? ["comfortaa-latin-basic-wght"] : [])];
       for (const r of required) assert.ok(fonts.some((f) => f.includes(r)), `${r} is no longer preloaded (${fonts.join(", ")})`);
     });
@@ -172,4 +178,57 @@ describe("token shells carry <meta name=\"referrer\" content=\"no-referrer\"> (p
       assert.equal(metas.length, 1, `${shell}: ${metas.length} referrer metas`);
       assert.match(metas[0], /\bcontent="no-referrer"/);
     });
+});
+
+describe("guide articles and the /porady hub in the built HTML (phase 064)", () => {
+  const ld = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const front = (slug) => {
+    const src = readFileSync(join(ROOT, "src", "content", "guides", "uk", `${slug}.md`), "utf8");
+    const get = (k) => new RegExp(`^${k}:\\s*"?(.*?)"?\\s*$`, "m").exec(src)[1];
+    return { title: get("title"), published: get("published"), updated: get("updated") };
+  };
+  const decode = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+  for (const page of GUIDE_PAGES) {
+    const slug = page.replace(/^\/porady\//, "").replace(/\.html$/, "");
+    const html = readFileSync(join(DIST, page), "utf8");
+    const fm = front(slug);
+    test(`${page}: one H1 (= title), a TOC, the CTA band with the Google Play link and «Скоро в App Store»`, () => {
+      const h1 = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => decode(m[1].replace(/<[^>]+>/g, "")));
+      assert.deepEqual(h1, [fm.title]);
+      assert.match(html, /<nav aria-label="Зміст"[^>]*><ol class="toc"/, "no TOC");
+      assert.ok((html.match(/<ol class="toc"[\s\S]*?<\/ol>/)[0].match(/<li\b/g) ?? []).length >= 2, "TOC has < 2 entries");
+      assert.match(html, /<a href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.beautica\.app"[^>]*data-placement="guide"/, "no Google Play link in the CTA band");
+      assert.match(html, /id="h-cta"/, "no CTA band");
+      assert.ok(html.includes("Скоро в App Store"));
+    });
+    test(`${page}: JSON-LD Article (headline = title, dates = frontmatter, author Organization) + BreadcrumbList with 3 items`, () => {
+      const blocks = ld(html);
+      const article = blocks.find((b) => b["@type"] === "Article");
+      assert.ok(article, "no Article");
+      assert.equal(article.headline, fm.title);
+      assert.equal(article.datePublished, fm.published);
+      assert.equal(article.dateModified, fm.updated);
+      assert.equal(article.author["@type"], "Organization");
+      assert.equal(article.mainEntityOfPage, `https://beautica.app/porady/${slug}`);
+      const crumbs = blocks.find((b) => b["@type"] === "BreadcrumbList");
+      assert.ok(crumbs, "no BreadcrumbList");
+      assert.deepEqual(crumbs.itemListElement.map((i) => [i.position, i.item]), [[1, "https://beautica.app/"], [2, "https://beautica.app/porady"], [3, `https://beautica.app/porady/${slug}`]]);
+      assert.equal(crumbs.itemListElement[2].name, fm.title);
+    });
+    test(`${page}: self canonical, indexable`, () => {
+      assert.ok(html.includes(`<link rel="canonical" href="https://beautica.app/porady/${slug}"`));
+      assert.equal(/<meta name="robots" content="[^"]*noindex/.test(html), false);
+    });
+  }
+
+  test("/porady hub: one H1, links to all guides, BreadcrumbList with 2 items", () => {
+    const html = readFileSync(join(DIST, "porady.html"), "utf8");
+    assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
+    const hrefs = new Set([...html.matchAll(/<a\b[^>]*\shref="(\/porady\/[^"#]+)"/g)].map((m) => m[1]));
+    assert.deepEqual([...hrefs].sort(), GUIDE_PAGES.map((p) => p.replace(/\.html$/, "")).sort());
+    const crumbs = ld(html).find((b) => b["@type"] === "BreadcrumbList");
+    assert.deepEqual(crumbs.itemListElement.map((i) => [i.position, i.item]), [[1, "https://beautica.app/"], [2, "https://beautica.app/porady"]]);
+    assert.ok(html.includes('<link rel="canonical" href="https://beautica.app/porady"'));
+  });
 });

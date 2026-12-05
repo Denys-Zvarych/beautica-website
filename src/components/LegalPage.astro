@@ -8,13 +8,15 @@ import Icon from "./Icon.astro";
 import CtaButton from "./CtaButton.astro";
 import type { IconName } from "./Icon.astro";
 import { t } from "../i18n/t";
+import HeaderActions from "./HeaderActions.astro";
 import { breadcrumbList } from "../lib/jsonld";
 
 interface Props {
   title: string;
   metaTitle: string;
   description: string;
-  version: string;
+  /** Policy version line; guide articles omit it. */
+  version?: string;
   updated: Date;
   /** Public path, e.g. "/privacy" (canonical + breadcrumb). */
   path: string;
@@ -24,26 +26,61 @@ interface Props {
   /** Label for the date line; defaults to the policy wording «Дата набрання чинності». */
   dateLabel?: string;
   cta?: { href: string; label: string; icon?: IconName; id?: string };
+  /** Guide articles (phase 064). All optional; unset = the legal page, unchanged. */
+  /** Publication date: adds an «Опубліковано» line before the `updated` line. */
+  published?: Date;
+  /** Intro paragraph under the H1. */
+  lead?: string;
+  /** Visible breadcrumb + BreadcrumbList; the last item is the page. Unset = the two-item JSON-LD only, no visible nav. */
+  crumbs?: { name: string; href?: string }[];
+  /** Extra JSON-LD nodes (e.g. Article) next to the BreadcrumbList. */
+  extraJsonLd?: Record<string, unknown>[];
+  ogType?: string;
+  /** Header with the «Майстрам» / «Поради» links. */
+  headerNav?: boolean;
+  /** Link under the content; default «На головну» to `/`. */
+  back?: { href: string; label: string };
 }
 
-const { title, metaTitle, description, version, updated, path, headings, cta, dateLabel = t("legal.effective") } = Astro.props;
+const { title, metaTitle, description, version, updated, path, headings, cta, dateLabel = t("legal.effective"), published, lead, crumbs, extraJsonLd = [], ogType, headerNav = false, back } = Astro.props;
+const fmt = (d: Date) => d.toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+const iso = (d: Date) => d.toISOString().slice(0, 10);
 const toc = headings.filter((h) => h.depth === 2);
 const site = Astro.site as URL;
 const effective = updated.toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
-const jsonLd = breadcrumbList([
-  { name: t("site.name"), url: new URL("/", site).href },
-  { name: title, url: new URL(path, site).href },
-]);
+const jsonLd = [
+  breadcrumbList(
+    crumbs
+      ? crumbs.map((c, i) => ({ name: c.name, url: new URL(c.href ?? path, site).href }))
+      : [
+          { name: t("site.name"), url: new URL("/", site).href },
+          { name: title, url: new URL(path, site).href },
+        ],
+  ),
+  ...extraJsonLd,
+];
 ---
 
-<Layout title={metaTitle} description={description} canonicalPath={path} jsonLd={jsonLd} basicLatin>
+<Layout title={metaTitle} description={description} canonicalPath={path} jsonLd={jsonLd} ogType={ogType} basicLatin>
+  {headerNav && <HeaderActions slot="header-actions" links={[{ href: "/dlia-maistriv", label: t("guides.navMasters") }, { href: "/porady", label: t("guides.navGuides"), current: path === "/porady" }]} />}
   <main id="main" class="legal">
     <div class="vt-container column">
+      {
+        crumbs && (
+          <nav aria-label={t("guides.crumbsLabel")}>
+            <ol class="crumbs vt-label">
+              {crumbs.map((c, i) => (i < crumbs.length - 1 ? <li><a href={c.href}><span class="vt-u">{c.name}</span></a></li> : <li aria-current="page">{c.name}</li>))}
+            </ol>
+          </nav>
+        )
+      }
       <header class="intro">
         <h1 class="vt-display">{title}</h1>
+        {lead && <p class="vt-prose lead">{lead}</p>}
         <p class="vt-label meta">
-          <span>{t("legal.version", { version })}</span>
-          <span>{dateLabel}: <time datetime={updated.toISOString().slice(0, 10)}>{effective}</time></span>
+          {version && <span>{t("legal.version", { version })}</span>}
+          {published && <span>{t("guides.published")}: <time datetime={iso(published)}>{fmt(published)}</time></span>}
+          <span>{dateLabel}: <time datetime={iso(updated)}>{effective}</time></span>
         </p>
         {cta && <CtaButton class="intro-cta" href={cta.href} icon={cta.icon} id={cta.id}>{cta.label}</CtaButton>}
       </header>
@@ -71,7 +108,9 @@ const jsonLd = breadcrumbList([
         <div class="prose vt-prose"><slot /></div>
       </NeuCard>
 
-      <p class="vt-label back"><a href="/"><Icon name="arrow-back" /><span class="vt-u">{t("legal.home")}</span></a></p>
+      <slot name="after" />
+
+      <p class="vt-label back"><a href={back?.href ?? "/"}><Icon name="arrow-back" /><span class="vt-u">{back?.label ?? t("legal.home")}</span></a></p>
     </div>
   </main>
 </Layout>
@@ -94,6 +133,36 @@ const jsonLd = breadcrumbList([
   .meta {
     display: flex;
     flex-direction: column;
+  }
+  .lead {
+    max-width: 56ch;
+    margin: 0;
+    color: var(--vt-color-text);
+  }
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vt-space-xs) var(--vt-space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .crumbs li + li::before {
+    content: "/";
+    margin-inline-end: var(--vt-space-sm);
+    color: var(--vt-color-muted);
+  }
+  .crumbs li {
+    display: flex;
+    align-items: center;
+  }
+  .crumbs a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--vt-touch-min);
+    min-width: var(--vt-touch-min);
+    color: var(--vt-color-accent-deep);
   }
   .intro :global(.intro-cta) {
     align-self: flex-start;

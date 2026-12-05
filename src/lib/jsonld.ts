@@ -92,6 +92,24 @@ export function breadcrumbList(crumbs: Crumb[]): Record<string, unknown> {
   };
 }
 
+/** A guide article (phase 064). Author and publisher are the Beautica Organization (never a person). Dates are ISO `YYYY-MM-DD`. */
+export function article(o: { siteUrl: string; url: string; headline: string; description: string; datePublished: string; dateModified: string; inLanguage: string; orgName: string }): Record<string, unknown> {
+  const org = { "@type": "Organization", "@id": `${o.siteUrl}#organization`, name: o.orgName, url: o.siteUrl };
+  return {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "@id": `${o.url}#article`,
+    headline: o.headline,
+    description: o.description,
+    datePublished: o.datePublished,
+    dateModified: o.dateModified,
+    inLanguage: o.inLanguage,
+    mainEntityOfPage: o.url,
+    author: org,
+    publisher: org,
+  };
+}
+
 // ---- Booking-link pages (phases 008/009). Ratings and reviews only when they are visibly rendered on the page. ----
 export interface ProfileOffer {
   name: string;
