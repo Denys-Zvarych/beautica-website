@@ -1,0 +1,138 @@
+---
+// The header's links (at most 3) and the compact Google Play chip: info pages only (home, /dlia-maistriv). It lives outside Header so the Chip and
+// these rules are not shipped, inline, to the booking, legal and admin pages that use Layout without them. Put it in Layout's `header-actions` slot.
+import Chip from "./Chip.astro";
+import { t } from "../i18n/t";
+import { PLAY_STORE_URL } from "../lib/appLinks";
+
+interface Props {
+  /** At most 3 links; the footer carries the rest. */
+  links?: { href: string; label: string; current?: boolean }[];
+  /** «Завантажити» on phones, «Завантажити в Google Play» from 768 px. Default off. */
+  store?: boolean;
+}
+
+const { links = [], store = false } = Astro.props;
+if (links.length > 3) throw new Error("HeaderActions: at most 3 links (footer carries the rest)");
+---
+
+{
+  links.length > 0 && (
+    <nav aria-label={t("a11y.primaryNav")}>
+      <ul>
+        {links.map((l) => (
+          <li>
+            <a class="link vt-label" href={l.href} aria-current={l.current ? "page" : undefined}>
+              <span class="vt-u">{l.label}</span>
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+{
+  store && (
+    <Chip class="hdr-cta" icon="google-play" href={PLAY_STORE_URL} rel="noopener" data={{ event: "store_click", store: "google_play", placement: "header" }}>
+      <span>{t("header.download")}<span class="full">{t("header.downloadFull")}</span></span>
+    </Chip>
+  )
+}
+
+<style>
+  /* The bar's right group and the compact wordmark exist only with actions (Header's `actions` prop adds `.right` and `.word`), so their rules live here. */
+  :global(.site-header.has-actions .bar) {
+    gap: var(--vt-space-sm);
+  }
+  :global(.site-header.has-actions .brand) {
+    gap: var(--vt-space-xs);
+    min-width: var(--vt-touch-min);
+  }
+  :global(.site-header .right) {
+    display: flex;
+    align-items: center;
+    gap: var(--vt-space-sm);
+    min-width: 0;
+  }
+  :global(.site-header .word) {
+    display: none; /* below 360 px the wordmark gives way, the B tile stays */
+    flex: none;
+    white-space: nowrap;
+    font-size: var(--vt-fs-cta);
+    letter-spacing: 0;
+  }
+  @media (min-width: 360px) {
+    :global(.site-header .word) {
+      display: inline;
+    }
+  }
+  ul {
+    display: flex;
+    gap: var(--vt-space-sm);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .full {
+    display: none;
+  }
+  .link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--vt-touch-min);
+    padding-inline: var(--vt-space-xs);
+    text-decoration: none;
+    color: var(--vt-color-accent-deep);
+    white-space: nowrap;
+    font-size: var(--vt-fs-body);
+  }
+  .link[aria-current="page"] :global(.vt-u::after) {
+    transform: scaleX(1);
+  }
+  /* The store chip is the Chip component's own element: reach it with :global under the header. */
+  :global(.site-header .hdr-cta) {
+    white-space: nowrap;
+    padding-inline: calc(var(--vt-space-md) * 0.625);
+    font-size: var(--vt-fs-body);
+  }
+  :global(.site-header .hdr-cta .icon) {
+    display: none;
+    margin-inline-end: var(--vt-space-xs);
+  }
+  /* Phones (< 500 px): the whole header in one row, so only its items shrink (12 px text, tighter padding);
+     from 500 px (where the full sizes fit with >= 16 px spare) the readable 14 px (the app's 11 px pill/label is too small for a web page held at arm's length); desktop keeps the app sizes. */
+  @media (min-width: 500px) {
+    :global(.site-header.has-actions .bar),
+    :global(.site-header.has-actions .brand) {
+      gap: var(--vt-space-md);
+    }
+    :global(.site-header .word) {
+      font-size: var(--vt-fs-wordmark);
+      letter-spacing: var(--vt-ls-wordmark);
+    }
+    :global(.site-header .hdr-cta) {
+      font-size: var(--vt-fs-card-title);
+      padding-inline: var(--vt-space-sm);
+    }
+    :global(.site-header .hdr-cta .icon) {
+      display: inline-flex;
+    }
+    .link {
+      font-size: var(--vt-fs-card-title);
+    }
+  }
+  @media (min-width: 768px) {
+    .full {
+      display: inline;
+    }
+    /* From 768 px the app's own 11 px label / pill sizes, as in the approved previews. */
+    :global(.site-header .hdr-cta) {
+      --icon-size: 1.25em;
+      font-size: var(--vt-fs-pill);
+    }
+    .link {
+      padding-inline: var(--vt-space-sm);
+      font-size: var(--vt-fs-label);
+    }
+  }
+</style>

@@ -1,5 +1,5 @@
 // Phase 059 (+ 056 home redesign) QA: /dlia-maistriv structured data, FAQ, links to it, phone layout of the small shots, 14 px text floor,
-// no horizontal scroll at 320, shot-track tabindex only from 768 px. HTTP checks read the served HTML; layout checks run Chromium on localhost.
+// no horizontal scroll at 320, shot track = keyboard stop. HTTP checks read the served HTML; layout checks run Chromium on localhost.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { launch, open } from "./helpers/browser.mjs";
@@ -102,20 +102,18 @@ describe("links to /dlia-maistriv", () => {
   });
 });
 
-describe("shot track tabindex (keyboard stop only when the track scrolls, >= 768 px)", () => {
-  test("360: no tabindex; 1280: tabindex=0; back to 360: removed again (same page, live resize)", async () => {
-    const { context, page } = await open(browser, { width: 360 });
-    try {
-      await page.goto(BASE + B2B);
-      const track = page.getByRole("group", { name: uk.b2b.shotsLabel });
-      await track.waitFor({ state: "attached" });
-      await page.waitForFunction(() => document.querySelector(".shots-track") && !document.querySelector(".shots-track").hasAttribute("tabindex"));
-      await page.setViewportSize({ width: 1280, height: 900 });
-      await page.waitForFunction(() => document.querySelector(".shots-track").getAttribute("tabindex") === "0");
-      await page.setViewportSize({ width: 360, height: 800 });
-      await page.waitForFunction(() => !document.querySelector(".shots-track").hasAttribute("tabindex"));
-    } finally {
-      await context.close();
+describe("shot track tabindex (the track swipes below 1024 px, so it is a keyboard stop at every width)", () => {
+  test("tabindex=0 at 360 and at 1280", async () => {
+    for (const width of [360, 1280]) {
+      const { context, page } = await open(browser, { width });
+      try {
+        await page.goto(BASE + B2B);
+        const track = page.getByRole("group", { name: uk.b2b.shotsLabel });
+        await track.waitFor({ state: "attached" });
+        assert.equal(await track.getAttribute("tabindex"), "0", `@${width}`);
+      } finally {
+        await context.close();
+      }
     }
   });
 });
@@ -135,7 +133,7 @@ describe("phone layout", () => {
         }
       });
 
-      test(`${path} @${width}: every visible text element is >= 14 px (header items >= 12 px, one-row header below 400)`, async () => {
+      test(`${path} @${width}: every visible text element is >= 14 px (exceptions: header items >= 12 px; the decorative aria-hidden caption inside a showcase card, as in the design)`, async () => {
         const { context, page } = await open(browser, { width });
         try {
           await page.goto(BASE + path, { waitUntil: "load" });
@@ -149,6 +147,7 @@ describe("phone layout", () => {
               const r = el.getBoundingClientRect();
               if (r.width === 0 || r.height === 0) continue; // closed <details>, sr-only
               const fs = parseFloat(getComputedStyle(el).fontSize);
+              if (el.matches(".showcase > .shot-cap[aria-hidden='true']")) continue; // NAMED EXCEPTION: the mockup caption is decorative (the text beside it says the same)
               if (fs < (el.closest(".site-header") ? 12 : 14)) out.add(`${el.tagName.toLowerCase()}.${el.className} ${fs}px «${n.nodeValue.trim().slice(0, 30)}»`);
             }
             return [...out];
@@ -159,22 +158,32 @@ describe("phone layout", () => {
         }
       });
 
-      test(`${path} @${width}: side-by-side phone shots are <= 168 px wide, beside their text`, async () => {
+      test(`${path} @${width}: showcase cards follow the design (${path === "/" ? "step cards on the left of their text, one column, no alternating" : "a swipe track of 72 vw cards"})`, async () => {
         const { context, page } = await open(browser, { width });
         try {
           await page.goto(BASE + path, { waitUntil: "load" });
-          const rows = await page.locator(".vt-side").evaluateAll((els) =>
-            els.map((row) => {
-              const frame = row.querySelector(".vt-side-media").getBoundingClientRect();
-              const body = [...row.children].find((c) => !c.classList.contains("vt-side-media")) ?? row;
-              const rb = body.getBoundingClientRect();
-              return { w: frame.width, sideBySide: Math.abs(frame.top - rb.top) < frame.height && (frame.right <= rb.left + 1 || rb.right <= frame.left + 1) };
-            }),
-          );
-          assert.ok(rows.length >= 3, `${rows.length} .vt-side rows`);
-          for (const r of rows) {
-            assert.ok(r.w > 0 && r.w <= 168.5, `shot ${r.w}px wide`);
-            assert.ok(r.sideBySide, "shot is not beside its text");
+          if (path === "/") {
+            const rows = await page.locator(".steps-grid .showcase").evaluateAll((els) =>
+              els.map((card) => {
+                const c = card.getBoundingClientRect();
+                const t = card.closest("li").querySelector("h3").getBoundingClientRect();
+                return { left: Math.round(c.left), w: c.width, beside: Math.abs(c.top - t.top) < c.height && c.right <= t.left + 1 };
+              }),
+            );
+            assert.equal(rows.length, 3);
+            assert.equal(new Set(rows.map((r) => r.left)).size, 1, "the cards alternate sides");
+            for (const r of rows) {
+              assert.ok(r.w > 0 && r.w <= 168.5, `card ${r.w}px wide`);
+              assert.ok(r.beside, "the card is not left of its text");
+            }
+          } else {
+            const m = await page.evaluate(() => {
+              const t = document.querySelector(".shots-track");
+              return { sw: t.scrollWidth, cw: t.clientWidth, cards: [...t.querySelectorAll(".showcase")].map((c) => c.getBoundingClientRect().width) };
+            });
+            assert.ok(m.sw > m.cw, "the track does not swipe");
+            assert.equal(m.cards.length, 3);
+            for (const w of m.cards) assert.ok(w > 0 && w <= width * 0.72 + 0.5, `card ${w}px wide`);
           }
         } finally {
           await context.close();

@@ -1,5 +1,8 @@
 ---
 import Layout from "../components/Layout.astro";
+import HeaderActions from "../components/HeaderActions.astro";
+import ShotPlate from "../components/ShotPlate.astro";
+import "../styles/info.css";
 import Hero from "../components/Hero.astro";
 import NeuCard from "../components/NeuCard.astro";
 import IconWell from "../components/IconWell.astro";
@@ -44,9 +47,9 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
   jsonLd={jsonLd}
   image="/og/dlia-maistriv.png"
   imageAlt={t("b2b.h1")}
-  headerStore
-  headerLinks={[{ href: "/dlia-maistriv", label: t("header.forMasters"), current: true }]}
 >
+  <ShotPlate slot="head" />
+  <HeaderActions slot="header-actions" store links={[{ href: "/dlia-maistriv", label: t("header.forMasters"), current: true }]} />
   <main id="main">
     <div class="vt-container">
       <nav aria-label={t("b2b.crumbsLabel")}>
@@ -80,9 +83,9 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
         <div class="shots-track" tabindex="0" role="group" aria-label={t("b2b.shotsLabel")}>
           <ul class="shots-list">
           {
-            shots.map((s, i) => (
-              <li class:list={["shot", "vt-side", i % 2 === 1 && "vt-side-flip"]}>
-                <ShotFrame class="vt-side-media" src={s.img} alt={s.alt} caption={s.cap} width={280} phoneWidth={168} />
+            shots.map((s) => (
+              <li class="shot">
+                <ShotFrame src={s.img} alt={s.alt} caption={s.cap} width={280} phoneWidth={168} />
                 <p class="vt-prose">{s.text}</p>
               </li>
             ))
@@ -132,13 +135,6 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
   import { initReveal } from "../scripts/reveal";
   initClickEvents();
   initReveal();
-
-  // The shot track only scrolls from 768 px: there it is a keyboard stop, on phones (stacked rows) it is not.
-  const track = document.querySelector<HTMLElement>(".shots-track");
-  const wide = window.matchMedia("(min-width: 768px)");
-  const syncTrack = () => (wide.matches ? track?.setAttribute("tabindex", "0") : track?.removeAttribute("tabindex"));
-  syncTrack();
-  wide.addEventListener("change", syncTrack);
 </script>
 
 <style>
@@ -210,48 +206,43 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
     }
   }
 
-  /* Phones: the three screenshots stack as small-shot + text rows (alternating sides). From 768 px they are the swipe track again, a grid from 1024. */
+  /* The swipe track of the approved design below 1024 px (each card 72 vw up to its max, text under it); a grid from 1024. */
   .shots-track {
-    margin: 0;
+    margin-inline: calc(var(--vt-space-md) * -1);
+    padding: var(--vt-space-md) var(--vt-space-md) var(--vt-space-lg);
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--vt-space-md);
+    overscroll-behavior-x: contain;
   }
   .shots-track:focus-visible {
     outline-offset: calc(var(--vt-space-xs) * -1);
   }
   .shots-list {
-    display: grid;
-    gap: var(--vt-space-xl);
+    display: flex;
+    gap: var(--vt-space-lg);
+    width: max-content;
     margin: 0;
     padding: 0;
     list-style: none;
   }
+  .shot {
+    flex: none;
+    width: min(72vw, calc(var(--vt-app-col) * 2 / 3));
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+  }
   .shot p {
     margin: 0;
+    max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
   }
-  @media (min-width: 768px) {
+  @media (min-width: 600px) {
     .shots-track {
       margin-inline: calc(var(--vt-space-lg) * -1);
-      padding: var(--vt-space-md) var(--vt-space-lg) var(--vt-space-lg);
-      overflow-x: auto;
-      scroll-snap-type: x mandatory;
+      padding-inline: var(--vt-space-lg);
       scroll-padding-inline: var(--vt-space-lg);
-      overscroll-behavior-x: contain;
-    }
-    .shots-list {
-      display: flex;
-      gap: var(--vt-space-lg);
-      width: max-content;
-    }
-    .shot {
-      flex: none;
-      width: min(72vw, calc(var(--vt-app-col) * 2 / 3));
-      scroll-snap-align: start;
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: var(--vt-space-md);
-    }
-    .shot p {
-      max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
     }
   }
   @media (min-width: 1024px) {

@@ -1,5 +1,8 @@
 ---
 import Layout from "../components/Layout.astro";
+import HeaderActions from "../components/HeaderActions.astro";
+import ShotPlate from "../components/ShotPlate.astro";
+import "../styles/info.css";
 import Hero from "../components/Hero.astro";
 import IconWell from "../components/IconWell.astro";
 import NeuCard from "../components/NeuCard.astro";
@@ -32,9 +35,9 @@ const steps = [
   jsonLd={jsonLd}
   image="/og/home.png"
   imageAlt={t("index.h1")}
-  headerStore
-  headerLinks={[{ href: "/dlia-maistriv", label: t("header.forMasters") }]}
 >
+  <ShotPlate slot="head" />
+  <HeaderActions slot="header-actions" store links={[{ href: "/dlia-maistriv", label: t("header.forMasters") }]} />
   <main id="main">
     <div class="vt-container">
       <Hero h1={t("index.h1")} lead={t("index.lead")} shot={search} shotAlt={t("shots.search")} shotCaption={t("shots.capSearch")} />
@@ -50,10 +53,10 @@ const steps = [
         <h2 class="vt-heading" id="h-how">{t("index.howTitle")}</h2>
         <ol class="steps-grid">
           {
-            steps.map((s, i) => (
+            steps.map((s) => (
               <li data-reveal>
-                <NeuCard class:list={["step", "vt-side", i % 2 === 1 && "vt-side-flip"]}>
-                  <ShotFrame class="vt-side-media" src={s.img} alt={s.alt} caption={s.cap} width={240} phoneWidth={168} />
+                <NeuCard class="step">
+                  <ShotFrame src={s.img} alt={s.alt} caption={s.cap} width={240} phoneWidth={168} />
                   <h3 class="vt-card-title">{s.title}</h3>
                 </NeuCard>
               </li>
@@ -104,7 +107,12 @@ const steps = [
   .steps-grid li {
     counter-increment: s;
   }
+  /* The showcase card on the left (2.5 touch targets wide), number + title on the right; no alternating. */
   :global(.neu-card.step) {
+    display: grid;
+    grid-template-columns: calc(var(--vt-touch-min) * 2.5) minmax(0, 1fr);
+    gap: var(--vt-space-md);
+    align-items: center;
     padding: var(--vt-space-md);
   }
   .steps-grid h3 {
@@ -142,6 +150,7 @@ const steps = [
   }
   @media (min-width: 600px) {
     :global(.neu-card.step) {
+      grid-template-columns: calc(var(--vt-touch-min) * 3.5) minmax(0, 1fr);
       padding: var(--vt-space-lg);
       gap: var(--vt-space-lg);
     }

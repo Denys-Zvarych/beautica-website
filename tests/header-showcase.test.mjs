@@ -1,5 +1,5 @@
 // Pixel-match pass QA: the phone header in one row (< 500 px, wordmark gone < 360 px), the uppercase wordmark on every page (/404 included),
-// and the ShotFrame showcase (caption copy from uk.json, blurred background = a second lazy <picture> hidden below 768 that reuses the foreground srcset).
+// and the ShotFrame showcase (caption copy from uk.json, store backdrop plate = one inline CSS background rule with data: URIs).
 // HTTP checks read the served HTML; layout checks run Chromium on localhost (no external network, waits on conditions only).
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -136,66 +136,46 @@ describe("ShotFrame showcase: captions come from uk.json", () => {
   });
 });
 
-describe("ShotFrame showcase: blurred background reuses the foreground image", () => {
+describe("ShotFrame showcase: the store backdrop plate", () => {
   for (const path of HEADER_PAGES) {
-    test(`${path}: each .shot-bg is aria-hidden, lazy, low priority, with the SAME srcset + sizes as the foreground <picture>`, async () => {
+    test(`${path}: the plate is ONE inline CSS rule with data: URIs (AVIF + WebP), no <img>, no request, never preloaded`, async () => {
       const { body } = await rawRequest(path);
       const frames = body.split(/<div class="shot-frame showcase/).slice(1);
       assert.ok(frames.length >= 4, `${frames.length} showcase frames`);
-      for (const f of frames) {
-        const pics = [...f.matchAll(/<picture[^>]*>([\s\S]*?)<\/picture>/g)].slice(0, 2).map((m) => m[1]);
-        assert.equal(pics.length, 2, "background + foreground <picture>");
-        const sig = (p) => [...p.matchAll(/(srcset|sizes)="([^"]*)"/g)].map((m) => `${m[1]}=${m[2]}`).join("|");
-        assert.equal(sig(pics[0]), sig(pics[1]), "background srcset/sizes differ from the foreground (an extra download)");
-        const bgImg = pics[0].match(/<img[^>]*>/)[0];
-        assert.match(bgImg, /loading="lazy"/);
-        assert.match(bgImg, /fetchpriority="low"/);
-        assert.match(bgImg, /class="shot-bg"/);
-        assert.match(bgImg, /aria-hidden="true"/);
-        assert.match(bgImg, /alt(="")?[ >]/);
+      const rules = body.match(/\.showcase\{background-image:image-set\(url\("data:image\/avif;base64,[^"]+"\) type\("image\/avif"\),url\("data:image\/webp;base64,[^"]+"\) type\("image\/webp"\)\)\}/g) ?? [];
+      assert.equal(rules.length, 1, "one plate rule per page");
+      // Chrome ignores low-entropy images (< 0.05 bits per displayed pixel) as LCP candidates: the plate must stay tiny. Smallest hero card 259 x 460 px (360, DPR 1) = 119,140 px.
+      for (const [, mime, b64] of rules[0].matchAll(/data:image\/(avif|webp);base64,([^"]+)/g)) {
+        const bytes = Buffer.from(b64, "base64").length;
+        assert.ok(bytes <= 1024, `${mime} plate ${bytes} B (> 1 KB)`);
+        assert.ok((bytes * 8) / (259 * 460) < 0.05, `${mime} plate ${((bytes * 8) / (259 * 460)).toFixed(3)} bits per pixel (LCP threshold 0.05)`);
       }
+      assert.ok(rules[0].length < 2_000, `plate rule ${rules[0].length} B`);
+      assert.equal(/shot-bg/.test(body), false, "the plate is no <img> any more (a file would be the page's LCP candidate)");
+      assert.doesNotMatch(body, /<link[^>]*rel="preload"[^>]*store-background/);
+      assert.doesNotMatch(body, /store-background[^"]*\.(avif|webp)/, "no plate file is referenced");
     });
   }
 
-  for (const width of [360, 767]) {
-    test(`/ @${width}: every .shot-bg is display:none and never downloads`, async () => {
-      const { context, page } = await open(browser, { width, height: 800 });
+  for (const width of [360, 767, 1280]) {
+    test(`/ @${width}: every showcase card paints the plate (a background image) and no plate file is requested`, async () => {
+      const { context, page } = await open(browser, { width, height: 900 });
       try {
+        const urls = [];
+        page.on("request", (r) => /store-background/.test(r.url()) && urls.push(r.url()));
         await page.goto(BASE + "/", { waitUntil: "load" });
         const info = await page.evaluate(() =>
-          [...document.querySelectorAll("img.shot-bg")].map((i) => ({ display: getComputedStyle(i).display, loaded: i.complete && i.naturalWidth > 0 })),
+          [...document.querySelectorAll(".showcase")].map((f) => {
+            const cs = getComputedStyle(f);
+            return { img: /^image-set|^url\(|data:image/.test(cs.backgroundImage), size: cs.backgroundSize, w: f.getBoundingClientRect().width > 0 };
+          }),
         );
-        assert.ok(info.length >= 4, "no .shot-bg found");
-        for (const i of info) assert.deepEqual(i, { display: "none", loaded: false });
+        assert.ok(info.length >= 4, "no showcase cards found");
+        for (const i of info) assert.deepEqual(i, { img: true, size: "100% 100%", w: true });
+        assert.deepEqual(urls, []);
       } finally {
         await context.close();
       }
     });
   }
-
-  test("/ @1280: .shot-bg is shown and resolves to the very same file as the foreground (one request per shot)", async () => {
-    const { context, page } = await open(browser, { width: 1280, height: 900 });
-    try {
-      const urls = [];
-      page.on("request", (r) => /\/_astro\/.*\.(avif|webp)/.test(r.url()) && urls.push(r.url()));
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await page.evaluate(() => document.querySelectorAll(".shot-frame img").forEach((i) => i.scrollIntoView()));
-      await page.waitForFunction(() => [...document.querySelectorAll(".shot-frame img")].every((i) => i.complete && i.naturalWidth > 0), null, { timeout: 30_000 });
-      const pairs = await page.evaluate(() =>
-        [...document.querySelectorAll(".showcase")].map((f) => ({
-          display: getComputedStyle(f.querySelector("img.shot-bg")).display,
-          bg: f.querySelector("img.shot-bg").currentSrc,
-          fg: f.querySelector(".screen img").currentSrc,
-        })),
-      );
-      assert.ok(pairs.length >= 4);
-      for (const p of pairs) {
-        assert.equal(p.display, "block");
-        assert.ok(p.bg && p.bg === p.fg, `bg ${p.bg} != fg ${p.fg}`);
-      }
-      assert.equal(new Set(urls).size, urls.length, "a shot file was requested twice");
-    } finally {
-      await context.close();
-    }
-  });
 });

@@ -178,7 +178,8 @@ describe("workflow wiring: heavy jobs, the gate, triggers (Q1-Q4)", () => {
 
 describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () => {
   test("Lighthouse configs byte-identical (sha256) with 3 runs and the median", () => {
-    assert.equal(sha(read("lighthouserc.json")), "4cad418610826c081464d65c265f39ebc950442bc5d84863ad15d23be1ddc160");
+    // Re-pinned on purpose: lighthouserc.json now audits /dlia-maistriv with the home page budget (phase 059 page).
+    assert.equal(sha(read("lighthouserc.json")), "0cdb720c7dd90b3fad023ac64cbf7fcecd19086a25aa15329da90a3c273d8028");
     assert.equal(sha(read("scripts/lighthouserc-admin.json")), "34c025bc1af58476a19f13988d308b87e8681a1b088850446584fd4034de7c62");
     for (const f of ["lighthouserc.json", "scripts/lighthouserc-admin.json"]) {
       const c = JSON.parse(read(f)).ci;
@@ -204,7 +205,8 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
   };
   // Pinned from the pre-phase-055 ci.yml (identical hashes before and after the phase: no step was added, removed, reordered or edited).
   const PINNED = {
-    e2e: "c87c757b7e50484ed7d41c62aa88b6c8120cc990db271efeb02987c698449bad",
+    // e2e re-pinned on purpose: both CLS probe steps now include /dlia-maistriv (phase 059 page).
+    e2e: "3d4444e99d3999ed1740204968782cc366419cb14a36cca679ad092257094756",
     e2e_booking: "cd7748bf41ac1fbd04a353822f801cf1c57ec1447366b12be5f384895a137751",
     lighthouse: "cf2b4b827cd13fe7560f8493682c4aa5deaa112f0b8a660e4d60a366857f8039",
   };
