@@ -53,16 +53,20 @@ if (links.length > 3) throw new Error("Header: at most 3 links (footer carries t
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: var(--vt-space-md);
+    gap: var(--vt-space-sm);
     min-height: calc(var(--vt-touch-min) + var(--vt-space-md));
   }
   .brand {
     display: inline-flex;
     align-items: center;
-    gap: var(--vt-space-md);
+    gap: var(--vt-space-xs);
     min-height: var(--vt-touch-min);
     min-width: var(--vt-touch-min);
     text-decoration: none;
+  }
+  /* The approved previews show BEAUTICA on every page that uses the header. */
+  .brand .vt-wordmark {
+    text-transform: uppercase;
   }
   ul {
     display: flex;
@@ -83,31 +87,58 @@ if (links.length > 3) throw new Error("Header: at most 3 links (footer carries t
   /* The store chip is the Chip component's own element: reach it with :global under .right. */
   .right :global(.hdr-cta) {
     white-space: nowrap;
-    padding-inline: var(--vt-space-sm);
+    padding-inline: calc(var(--vt-space-md) * 0.625);
   }
   .right :global(.hdr-cta .icon) {
     display: none;
     margin-inline-end: var(--vt-space-xs);
   }
+  .right .link[aria-current="page"] :global(.vt-u::after) {
+    transform: scaleX(1);
+  }
   .right .link {
+    color: var(--vt-color-accent-deep);
     padding-inline: var(--vt-space-xs);
     white-space: nowrap;
-    font-size: var(--vt-fs-card-title);
+    font-size: var(--vt-fs-body);
   }
-  /* Phones: readable 14 px (the app's 11 px pill/label is too small for a web page held at arm's length); desktop keeps the app sizes. */
+  /* Phones (< 500 px): the whole header in one row, so only its items shrink (12 px text, 13 px wordmark, tighter tracking and padding);
+     from 500 px (where the full sizes fit with >= 16 px spare) the readable 14 px (the app's 11 px pill/label is too small for a web page held at arm's length); desktop keeps the app sizes. */
   .right :global(.hdr-cta) {
-    font-size: var(--vt-fs-card-title);
+    font-size: var(--vt-fs-body);
   }
-  /* With the store chip the bar is tight: the wordmark joins from 400 px (the logo tile alone is the brand below that). */
   .word {
-    display: none;
+    display: none; /* below 360 px the wordmark gives way, the B tile stays */
+    flex: none;
+    white-space: nowrap;
+    font-size: var(--vt-fs-cta);
+    letter-spacing: 0;
   }
-  @media (min-width: 400px) {
+  @media (min-width: 360px) {
+    .word {
+      display: inline;
+    }
+  }
+  @media (min-width: 500px) {
+    .bar {
+      gap: var(--vt-space-md);
+    }
+    .brand {
+      gap: var(--vt-space-md);
+    }
+    .right :global(.hdr-cta) {
+      font-size: var(--vt-fs-card-title);
+      padding-inline: var(--vt-space-sm);
+    }
     .right :global(.hdr-cta .icon) {
       display: inline-flex;
     }
+    .right .link {
+      font-size: var(--vt-fs-card-title);
+    }
     .word {
-      display: inline;
+      font-size: var(--vt-fs-wordmark);
+      letter-spacing: var(--vt-ls-wordmark);
     }
   }
   .link {
@@ -121,19 +152,14 @@ if (links.length > 3) throw new Error("Header: at most 3 links (footer carries t
     .full {
       display: inline;
     }
+    /* From 768 px the app's own 11 px label / pill sizes, as in the approved previews. */
     .right :global(.hdr-cta) {
-      padding-inline: var(--vt-space-md);
+      --icon-size: 1.25em;
+      font-size: var(--vt-fs-pill);
     }
     .right .link {
       padding-inline: var(--vt-space-sm);
-    }
-  }
-  @media (min-width: 1024px) {
-    .right .link {
       font-size: var(--vt-fs-label);
-    }
-    .right :global(.hdr-cta) {
-      font-size: var(--vt-fs-pill);
     }
   }
 </style>

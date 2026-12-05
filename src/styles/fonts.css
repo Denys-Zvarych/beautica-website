@@ -137,3 +137,15 @@
   descent-override: 19.4%;
   line-gap-override: 0%;
 }
+/* Word space, as for Nunito above: the display H1 sat between the real Cyrillic letters and Arial-based spaces (0.278em x 117.54% = 0.327em)
+   while the Latin file was still loading, and the 0.293em real Comfortaa space made it 4 lines instead of 3 for a frame (/dlia-maistriv @1024,
+   CLS 0.011 in 2 of 12 runs under a 600 ms font delay). 0.293 / 0.278 = 105.4%; ascent/descent keep the same absolute metrics. */
+@font-face {
+  font-family: "Comfortaa Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0020,U+00A0;
+  size-adjust: 105.4%;
+  ascent-override: 83.6%;
+  descent-override: 22.2%;
+  line-gap-override: 0%;
+}

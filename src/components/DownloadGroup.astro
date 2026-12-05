@@ -55,9 +55,16 @@ const { placement = "hero" } = Astro.props;
     .chips {
       flex-direction: row;
     }
-  }
-  @media (min-width: 1024px) {
+    .chips li {
+      align-self: auto;
+    }
     .chips :global(.chip) {
+      flex: none; /* preview: each chip as wide as its label */
+    }
+  }
+  @media (min-width: 768px) {
+    .chips :global(.chip) {
+      --icon-size: 1.25em; /* the previews' 1.25em glyph */
       font-size: var(--vt-fs-pill);
     }
   }

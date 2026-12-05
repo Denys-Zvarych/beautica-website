@@ -129,6 +129,8 @@
   --vt-fw-prose: 400;
   --vt-lh-prose: 1.6;
   --vt-fs-display: 32px;
+  --vt-bp-compact: 360px;
+  --vt-bp-header: 500px;
   --vt-bp-narrow: 400px;
   --vt-bp-tablet: 600px;
   --vt-bp-mid: 768px;
@@ -260,4 +262,10 @@
   --vt-app-grad-cover: linear-gradient(to bottom right, #8A6840, #6A4A28, #4A3322);
   --vt-app-color-cover-btn: rgba(245, 237, 224, 0.86);
   --vt-app-cta-overlay: linear-gradient(135deg, rgba(255, 255, 255, 0.28), transparent 45%, rgba(0, 0, 0, 0.14));
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --vt-fs-display: 40px;
+  }
 }

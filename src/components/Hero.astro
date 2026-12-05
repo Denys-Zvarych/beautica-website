@@ -9,12 +9,14 @@ interface Props {
   lead: string;
   shot: ImageMetadata;
   shotAlt: string;
+  /** Showcase caption above the phone (from 768 px). */
+  shotCaption?: string;
   /** store_click placement of the hero Google Play chip. */
   placement?: string;
   /** Optional line under the screenshot. */
   caption?: string;
 }
-const { h1, lead, shot, shotAlt, placement = "hero", caption } = Astro.props;
+const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption } = Astro.props;
 ---
 
 <section class:list={["hero", caption && "has-cap"]} aria-labelledby="h1">
@@ -24,7 +26,7 @@ const { h1, lead, shot, shotAlt, placement = "hero", caption } = Astro.props;
     <DownloadGroup placement={placement} />
   </div>
   <figure class="hero-shot">
-    <ShotFrame src={shot} alt={shotAlt} width={280} phoneWidth={168} priority />
+    <ShotFrame src={shot} alt={shotAlt} caption={shotCaption} width={280} phoneWidth={168} priority />
     {caption && <figcaption class="vt-prose">{caption}</figcaption>}
   </figure>
 </section>
@@ -86,6 +88,13 @@ const { h1, lead, shot, shotAlt, placement = "hero", caption } = Astro.props;
     margin-top: var(--vt-space-lg);
   }
   @media (min-width: 768px) {
+    .hero {
+      padding-top: 0; /* the page's main carries the 24 px */
+    }
+    .hero-copy h1,
+    .lead {
+      text-wrap: wrap; /* the approved previews do not balance */
+    }
     .hero,
     .hero.has-cap {
       display: grid;
@@ -109,7 +118,7 @@ const { h1, lead, shot, shotAlt, placement = "hero", caption } = Astro.props;
     .has-cap .lead {
       grid-area: auto;
       align-self: auto;
-      max-width: 56ch;
+      max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
     }
     .hero-shot {
       display: flex;
@@ -125,7 +134,7 @@ const { h1, lead, shot, shotAlt, placement = "hero", caption } = Astro.props;
       grid-area: auto;
       align-self: auto;
       margin-top: 0;
-      max-width: 32ch;
+      max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
     }
     .hero-copy :global(.cta-group) {
       grid-area: auto;

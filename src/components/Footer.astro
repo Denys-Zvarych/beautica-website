@@ -46,24 +46,6 @@ import { t } from "../i18n/t";
       gap: var(--vt-space-sm);
     }
   }
-  @media (min-width: 1024px) {
-    .link,
-    .bar > p,
-    .bar > a {
-      font-size: var(--vt-fs-body);
-    }
-    .bar {
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: var(--vt-space-lg);
-    }
-    .links {
-      flex-direction: row;
-      align-items: center;
-      column-gap: var(--vt-space-lg);
-    }
-  }
   /* The last of an odd number of links takes the full row (no orphan in one half). */
   .links li:last-child:nth-child(odd) {
     grid-column: 1 / -1;
@@ -78,5 +60,25 @@ import { t } from "../i18n/t";
     justify-content: center;
     min-height: var(--vt-touch-min);
     color: var(--vt-color-accent-deep);
+  }
+  @media (min-width: 768px) {
+    .link,
+    .bar > p,
+    .bar > a {
+      font-size: var(--vt-fs-body);
+    }
+  }
+  @media (min-width: 1024px) {
+    .bar {
+      flex-direction: row;
+      flex-wrap: wrap;
+      align-items: center;
+      column-gap: var(--vt-space-lg);
+    }
+    .links {
+      flex-direction: row;
+      align-items: center;
+      column-gap: var(--vt-space-lg);
+    }
   }
 </style>

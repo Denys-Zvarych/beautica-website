@@ -135,7 +135,7 @@ describe("phone layout", () => {
         }
       });
 
-      test(`${path} @${width}: every visible text element is >= 14 px`, async () => {
+      test(`${path} @${width}: every visible text element is >= 14 px (header items >= 12 px, one-row header below 400)`, async () => {
         const { context, page } = await open(browser, { width });
         try {
           await page.goto(BASE + path, { waitUntil: "load" });
@@ -149,7 +149,7 @@ describe("phone layout", () => {
               const r = el.getBoundingClientRect();
               if (r.width === 0 || r.height === 0) continue; // closed <details>, sr-only
               const fs = parseFloat(getComputedStyle(el).fontSize);
-              if (fs < 14) out.add(`${el.tagName.toLowerCase()}.${el.className} ${fs}px «${n.nodeValue.trim().slice(0, 30)}»`);
+              if (fs < (el.closest(".site-header") ? 12 : 14)) out.add(`${el.tagName.toLowerCase()}.${el.className} ${fs}px «${n.nodeValue.trim().slice(0, 30)}»`);
             }
             return [...out];
           });

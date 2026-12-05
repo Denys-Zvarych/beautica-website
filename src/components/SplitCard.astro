@@ -13,8 +13,9 @@ interface Props {
   href: string;
   shot: ImageMetadata;
   shotAlt: string;
+  shotCaption?: string;
 }
-const { id, title, text, ctaLabel, href, shot, shotAlt } = Astro.props;
+const { id, title, text, ctaLabel, href, shot, shotAlt, shotCaption } = Astro.props;
 ---
 
 <NeuCard class="split-card">
@@ -24,7 +25,7 @@ const { id, title, text, ctaLabel, href, shot, shotAlt } = Astro.props;
     <CtaButton href={href} class="split-cta">{ctaLabel}</CtaButton>
   </div>
   <figure class="split-shot">
-    <ShotFrame src={shot} alt={shotAlt} width={240} phoneWidth={168} />
+    <ShotFrame src={shot} alt={shotAlt} caption={shotCaption} width={240} phoneWidth={168} />
   </figure>
 </NeuCard>
 
@@ -32,7 +33,7 @@ const { id, title, text, ctaLabel, href, shot, shotAlt } = Astro.props;
   /* Phones: title / paragraph + small shot (right) / full-width button. .split-copy dissolves so its children join the card grid. */
   :global(.neu-card.split-card) {
     padding: var(--vt-space-md);
-    max-width: calc(var(--vt-max-width) * 0.8);
+    max-width: calc(var(--vt-max-width) * 11 / 14); /* 880 px */
     margin-inline: auto;
     display: grid;
     grid-template-columns: minmax(0, 1fr) var(--vt-side-shot);
@@ -76,6 +77,12 @@ const { id, title, text, ctaLabel, href, shot, shotAlt } = Astro.props;
     }
   }
   @media (min-width: 768px) {
+    .split-copy h2 {
+      text-wrap: wrap;
+    }
+    .split-copy :global(.split-cta) {
+      font-size: var(--vt-fs-cta);
+    }
     :global(.neu-card.split-card) {
       grid-template-columns: minmax(0, 48ch) auto;
       grid-template-areas: none;
@@ -109,11 +116,8 @@ const { id, title, text, ctaLabel, href, shot, shotAlt } = Astro.props;
     }
   }
   @media (min-width: 1024px) {
-    .split-copy :global(.split-cta) {
-      font-size: var(--vt-fs-cta);
-    }
     .split-shot {
-      width: calc(var(--vt-touch-min) * 5.5);
+      width: calc(var(--vt-touch-min) * 65 / 12); /* 260 px */
     }
   }
 </style>

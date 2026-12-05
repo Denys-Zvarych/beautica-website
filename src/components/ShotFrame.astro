@@ -1,5 +1,7 @@
 ---
-// A real app screenshot, shown whole (the 9:20 phone capture is never cropped), in the app's extruded card surface.
+// A real app screenshot inside a phone frame (dark bezel, rounded corners, extruded shadow), the same on every page and width.
+// The raw 9:20 Android capture carries the system status bar (top) and navigation bar (bottom): the screen window crops them
+// in CSS (image untouched), so only the app itself shows, as in the approved previews.
 // AVIF + WebP via astro:assets with explicit dimensions; lazy unless `priority` (the hero image: eager + fetchpriority high).
 import { Picture } from "astro:assets";
 
@@ -8,23 +10,48 @@ interface Props {
   alt: string;
   /** The LCP image of the page: eager, high priority. Default false (lazy). */
   priority?: boolean;
-  /** CSS width the frame is shown at, in px (sets srcset 1x / 2x and `sizes`). */
+  /** Showcase caption: from 768 px the phone sits inside a raised card with this line above it (as in the approved previews); phones show the bare phone. */
+  caption?: string;
+  /** CSS width the frame is shown at, in px (the card width from 768 px; sets srcset 1x / 2x and `sizes`). */
   width: number;
   /** Phones (< 768 px) show the shot small beside its text: its rendered CSS width in px. Adds the matching srcset widths and a `sizes` switch. */
   phoneWidth?: number;
   class?: string;
 }
-const { src, alt, priority = false, width, phoneWidth, class: className } = Astro.props;
-const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), width, width * 2])].sort((a, b) => a - b);
+const { src, alt, priority = false, caption, width, phoneWidth, class: className } = Astro.props;
+// From 768 px with a caption the phone is 66% of the card wide.
+const imgW = caption ? Math.round(width * 0.66) : width;
+const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), imgW, imgW * 2])].sort((a, b) => a - b);
 // Phones: the shot is min(42% of the content column, phoneWidth) wide; the column is the viewport minus two 16 px gutters (--vt-side-shot).
-const sizes = phoneWidth ? `(max-width: 767px) min(calc((100vw - 32px) * 0.42), ${phoneWidth}px), ${width}px` : `${width}px`;
+const sizes = phoneWidth ? `(max-width: 767px) min(calc((100vw - 32px) * 0.42), ${phoneWidth}px), ${imgW}px` : `${imgW}px`;
 ---
 
-<div class:list={["shot-frame", className]}>
+<div class:list={["shot-frame", caption && "showcase", className]}>
+  {
+    caption && (
+      <Picture
+        class="shot-bg"
+        src={src}
+        alt=""
+        aria-hidden="true"
+        width={imgW * 2}
+        widths={widths}
+        sizes={sizes}
+        formats={["avif", "webp"]}
+        fallbackFormat="webp"
+        loading="lazy"
+        fetchpriority="low"
+        decoding="async"
+      />
+    )
+  }
+  {caption && <p class="shot-cap">{caption}</p>}
+  <div class="phone">
+  <div class="screen">
   <Picture
     src={src}
     alt={alt}
-    width={width * 2}
+    width={imgW * 2}
     widths={widths}
     sizes={sizes}
     formats={["avif", "webp"]}
@@ -33,19 +60,94 @@ const sizes = phoneWidth ? `(max-width: 767px) min(calc((100vw - 32px) * 0.42), 
     fetchpriority={priority ? "high" : undefined}
     decoding="async"
   />
+  </div>
+  </div>
 </div>
 
 <style>
   .shot-frame {
+    --shot-h: 1600; /* capture height, px of the 720 x 1600 source */
+    --shot-top: 56; /* status bar cropped */
+    --shot-bottom: 112; /* navigation bar cropped */
     margin: 0;
+  }
+  .phone {
+    padding: 3.4%; /* bezel, scales with the phone */
     border-radius: var(--vt-radius-card);
     box-shadow: var(--vt-shadow-extruded-card);
-    overflow: hidden;
-    background: var(--vt-color-base-emphasis);
+    background: var(--vt-color-text);
   }
-  .shot-frame :global(img) {
-    display: block;
+  .shot-cap,
+  .shot-frame :global(.shot-bg) {
+    display: none;
+  }
+  .screen {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 720 / calc(var(--shot-h) - var(--shot-top) - var(--shot-bottom));
+    border-radius: var(--vt-radius-button);
+    background: var(--vt-color-base);
+  }
+  .screen :global(img) {
+    position: absolute;
+    left: 0;
     width: 100%;
-    height: auto;
+    height: calc(var(--shot-h) / (var(--shot-h) - var(--shot-top) - var(--shot-bottom)) * 100%);
+    top: calc(var(--shot-top) / (var(--shot-h) - var(--shot-top) - var(--shot-bottom)) * -100%);
+    display: block;
+    max-width: none;
+  }
+  /* From 768 px: the raised showcase card of the approved previews (9:16, caption above, phone below). */
+  @media (min-width: 768px) {
+    .showcase {
+      container-type: inline-size;
+      display: flex;
+      flex-direction: column;
+      aspect-ratio: 9 / 16;
+      padding-bottom: 4cqw;
+      border-radius: var(--vt-radius-card);
+      box-shadow: var(--vt-shadow-extruded-card);
+      background: var(--vt-color-base-emphasis);
+    }
+    /* The same screenshot (same srcset / sizes, so the browser reuses the downloaded file) blurred behind the phone, as the previews' showcase. */
+    .showcase {
+      position: relative;
+      overflow: hidden;
+    }
+    .showcase :global(.shot-bg) {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      transform: scale(1.4);
+      filter: blur(var(--vt-space-xl));
+      opacity: 0.3;
+      pointer-events: none;
+    }
+    .showcase > .shot-cap,
+    .showcase > .phone {
+      position: relative;
+    }
+    .showcase .shot-cap {
+      flex: 1;
+      display: grid;
+      place-items: center;
+      margin: 0;
+      padding-inline: 14cqw;
+      text-align: center;
+      text-wrap: balance;
+      font-family: var(--vt-font-display);
+      font-size: 6.1cqw;
+      font-weight: var(--vt-fw-heading);
+      line-height: var(--vt-lh-heading);
+      color: var(--vt-color-text);
+    }
+    .showcase .phone {
+      width: 66%;
+      margin-inline: auto;
+      box-shadow: var(--vt-shadow-extruded-small);
+    }
   }
 </style>

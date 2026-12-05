@@ -1,13 +1,13 @@
 #!/usr/bin/env node
 // Cold-cache CLS probe: serves dist/client, delays font responses (so the fallback -> webfont swap really happens
 // after first paint) and sums layout-shift entries. Two profiles:
-//   stress     - fonts delayed by --delay ms, 320/360 px, budget 0.02 (the swap must stay shift-free even when late);
+//   stress     - fonts delayed by --delay ms, 320/360/390/768/1024 px, budget 0.005 (the swap must stay shift-free even when late);
 //   lighthouse - Lighthouse-mobile-like (412x823, fonts undelayed), budget 0.005: catches a lost font preload, which makes the
 //                webfont arrive after first paint and reflows wrapped text (CLS 0.06 on / when the Nunito preload was dropped).
 // No fixed sleeps: a run ends when the load event, fonts, finite animations and a 300 ms layout-shift quiet window are done.
 // The lighthouse profile runs 4 pages in parallel; stress runs one at a time (see PROFILES). Full matrix ~2 min, CI subset ~30 s.
 //
-// Usage: node scripts/measure-cls.mjs [--runs 2] [--delay 400] [--routes /,/privacy] [--profiles stress,lighthouse] [--concurrency N]
+// Usage: node scripts/measure-cls.mjs [--runs 2] [--delay 600] [--routes /,/privacy] [--profiles stress,lighthouse] [--concurrency N]
 //   CI uses a reduced set:  --runs 1 --routes /,/dlia-maistriv,/privacy,/delete-account,/l/cancel
 import { createServer } from "node:http";
 import { readFileSync, existsSync } from "node:fs";
@@ -16,13 +16,13 @@ import { chromium } from "playwright-core";
 
 const arg = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
 const RUNS = Number(arg("--runs", 2));
-const DELAY = Number(arg("--delay", 400));
+const DELAY = Number(arg("--delay", 600));
 const ROUTES = arg("--routes", "/,/404,/privacy,/terms,/support,/delete-account,/l/invite,/l/cancel").split(",");
 const WANTED = arg("--profiles", "stress,lighthouse").split(",");
 const PROFILES = [
   // stress runs one page at a time: with parallel pages a slow first paint lets the (delayed) font win the race and the swap shift is
   // never observed (/terms @360: 0.0174 alone, 0.0000 with 4 in parallel). The undelayed lighthouse profile is timing-independent.
-  { name: "stress", widths: [[320, 700], [360, 700]], delay: DELAY, limit: 0.02, concurrency: 1 },
+  { name: "stress", widths: [[320, 700], [360, 700], [390, 800], [768, 1000], [1024, 800], [1280, 800]], delay: DELAY, limit: 0.005, concurrency: 1 },
   { name: "lighthouse", widths: [[412, 823]], delay: 0, limit: 0.005, concurrency: 4 },
 ].filter((p) => WANTED.includes(p.name));
 let currentDelay = DELAY;
@@ -82,5 +82,5 @@ for (const prof of PROFILES) {
 }
 await browser.close();
 server.close();
-console.log(`worst CLS ${worst.toFixed(4)} ${failed ? "FAIL (stress > 0.02 or lighthouse > 0.005)" : "OK"}`);
+console.log(`worst CLS ${worst.toFixed(4)} ${failed ? "FAIL (stress or lighthouse > 0.005)" : "OK"}`);
 process.exit(failed ? 1 : 0);

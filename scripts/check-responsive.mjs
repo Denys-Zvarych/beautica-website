@@ -14,7 +14,7 @@ import { chromium } from "playwright-core";
 const arg = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
 const ROUTES = arg("--routes", "/,/404").split(",");
 const SHOTS = arg("--shots", "");
-const WIDTHS = [320, 360, 768, 1280];
+const WIDTHS = [320, 360, 375, 400, 412, 430, 480, 768, 1280];
 const DIST = resolve("dist/client");
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ico": "image/x-icon", ".xml": "application/xml", ".txt": "text/plain" };
 

@@ -30,9 +30,9 @@ const features: { icon: IconName; title: string; text: string }[] = [
   { icon: "bell", title: t("b2b.f6t"), text: t("b2b.f6") },
 ];
 const shots = [
-  { img: pickTime, alt: t("shots.pickTime"), text: t("b2b.shot1") },
-  { img: salon, alt: t("shots.salon"), text: t("b2b.shot2") },
-  { img: profile, alt: t("shots.profile"), text: t("b2b.shot3") },
+  { img: pickTime, alt: t("shots.pickTime"), cap: t("shots.capPickTime"), text: t("b2b.shot1") },
+  { img: salon, alt: t("shots.salon"), cap: t("shots.capSalon"), text: t("b2b.shot2") },
+  { img: profile, alt: t("shots.profile"), cap: t("shots.capProfile"), text: t("b2b.shot3") },
 ];
 const steps = [1, 2, 3].map((n) => ({ title: t(`b2b.s${n}t`), text: t(`b2b.s${n}`) }));
 const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
@@ -56,7 +56,7 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
         </ol>
       </nav>
 
-      <Hero h1={t("b2b.h1")} lead={t("b2b.lead")} shot={calendar} shotAlt={t("shots.calendar")} placement="b2b_hero" caption={t("b2b.heroCaption")} />
+      <Hero h1={t("b2b.h1")} lead={t("b2b.lead")} shot={calendar} shotAlt={t("shots.calendar")} shotCaption={t("shots.capCalendar")} placement="b2b_hero" caption={t("b2b.heroCaption")} />
 
       <section class="section" aria-labelledby="h-feat">
         <h2 class="vt-heading" id="h-feat">{t("b2b.featTitle")}</h2>
@@ -82,7 +82,7 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
           {
             shots.map((s, i) => (
               <li class:list={["shot", "vt-side", i % 2 === 1 && "vt-side-flip"]}>
-                <ShotFrame class="vt-side-media" src={s.img} alt={s.alt} width={280} phoneWidth={168} />
+                <ShotFrame class="vt-side-media" src={s.img} alt={s.alt} caption={s.cap} width={280} phoneWidth={168} />
                 <p class="vt-prose">{s.text}</p>
               </li>
             ))
@@ -174,6 +174,12 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
   .features h3 {
     text-wrap: balance;
   }
+  @media (min-width: 768px) {
+    h2,
+    .features h3 {
+      text-wrap: wrap;
+    }
+  }
   .features {
     display: grid;
     gap: var(--vt-space-lg);
@@ -245,7 +251,7 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
       gap: var(--vt-space-md);
     }
     .shot p {
-      max-width: 32ch;
+      max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
     }
   }
   @media (min-width: 1024px) {
@@ -261,8 +267,8 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
       gap: var(--vt-space-xl);
     }
     .shot {
-      width: auto;
-      max-width: calc(var(--vt-app-col) * 0.75);
+      width: 100%;
+      max-width: calc(var(--vt-touch-min) * 20 / 3); /* 320 px */
       margin-inline: auto;
     }
   }
@@ -337,10 +343,10 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
   }
   .faq details p {
     margin: var(--vt-space-sm) 0 var(--vt-space-xs);
-    max-width: 56ch;
+    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
     color: var(--vt-color-text);
   }
-  @media (min-width: 1024px) {
+  @media (min-width: 768px) {
     .crumbs {
       font-size: var(--vt-fs-label);
     }
@@ -348,6 +354,14 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
   @media (min-width: 400px) {
     .faq details {
       padding-inline: var(--vt-space-lg);
+    }
+  }
+  @media (min-width: 768px) {
+    main {
+      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+    }
+    .crumbs {
+      margin-top: 0;
     }
   }
 </style>

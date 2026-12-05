@@ -20,9 +20,9 @@ const jsonLd = [
   mobileApplication({ name: t("site.name"), url: site, downloadUrl: PLAY_STORE_URL, inLanguage: "uk" }),
 ];
 const steps = [
-  { img: search, alt: t("shots.search"), title: t("index.step1") },
-  { img: profile, alt: t("shots.profile"), title: t("index.step2") },
-  { img: pickTime, alt: t("shots.pickTime"), title: t("index.step3") },
+  { img: search, alt: t("shots.search"), cap: t("shots.capSearch"), title: t("index.step1") },
+  { img: profile, alt: t("shots.profile"), cap: t("shots.capProfile"), title: t("index.step2") },
+  { img: pickTime, alt: t("shots.pickTime"), cap: t("shots.capPickTime"), title: t("index.step3") },
 ];
 ---
 
@@ -37,7 +37,7 @@ const steps = [
 >
   <main id="main">
     <div class="vt-container">
-      <Hero h1={t("index.h1")} lead={t("index.lead")} shot={search} shotAlt={t("shots.search")} />
+      <Hero h1={t("index.h1")} lead={t("index.lead")} shot={search} shotAlt={t("shots.search")} shotCaption={t("shots.capSearch")} />
 
       <section class="section" aria-labelledby="h-find">
         <div class="find">
@@ -53,7 +53,7 @@ const steps = [
             steps.map((s, i) => (
               <li data-reveal>
                 <NeuCard class:list={["step", "vt-side", i % 2 === 1 && "vt-side-flip"]}>
-                  <ShotFrame class="vt-side-media" src={s.img} alt={s.alt} width={240} phoneWidth={168} />
+                  <ShotFrame class="vt-side-media" src={s.img} alt={s.alt} caption={s.cap} width={240} phoneWidth={168} />
                   <h3 class="vt-card-title">{s.title}</h3>
                 </NeuCard>
               </li>
@@ -67,7 +67,7 @@ const steps = [
       </section>
 
       <section class="section" aria-labelledby="h-biz">
-        <SplitCard id="h-biz" title={t("index.bizTitle")} text={t("index.bizText")} ctaLabel={t("index.bizCta")} href="/dlia-maistriv" shot={calendar} shotAlt={t("shots.calendar")} />
+        <SplitCard id="h-biz" title={t("index.bizTitle")} text={t("index.bizText")} ctaLabel={t("index.bizCta")} href="/dlia-maistriv" shot={calendar} shotAlt={t("shots.calendar")} shotCaption={t("shots.capCalendar")} />
       </section>
     </div>
   </main>
@@ -88,7 +88,7 @@ const steps = [
     display: flex;
     flex-direction: column;
     gap: var(--vt-space-md);
-    max-width: 56ch;
+    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
   }
   .find p {
     margin: 0;
@@ -133,7 +133,12 @@ const steps = [
   }
   .remind p {
     margin: 0;
-    max-width: 56ch;
+    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
+  }
+  @media (min-width: 768px) {
+    h2 {
+      text-wrap: wrap;
+    }
   }
   @media (min-width: 600px) {
     :global(.neu-card.step) {
@@ -156,6 +161,11 @@ const steps = [
     }
     .steps-grid h3 {
       align-items: center;
+    }
+  }
+  @media (min-width: 768px) {
+    main {
+      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
     }
   }
 </style>
