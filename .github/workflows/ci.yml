@@ -155,7 +155,7 @@ jobs:
           REQUIRE_MOBILE: ${{ steps.mobile.outcome == 'success' && '1' || '0' }}
 
       # Site <-> backend contract (phases 008/009): the mock backend, the parsers and every request body are compared with the backend's
-      # Java records, and the numbers the pages state (2 h cancel, 60 days, 10 services) with the backend constants. The backend repo is
+      # Java records, and the numbers the pages state (2 h cancel, 730 days, 10 services) with the backend constants. The backend repo is
       # public until release; its ref is the PR's same-named branch when it exists, else dev (repo variable BACKEND_CONTRACT_REF overrides).
       # No server, no browser: ~1 s. When the checkout fails the backend-dependent specs skip and a warning is printed.
       - name: Checkout backend sources (contract source)

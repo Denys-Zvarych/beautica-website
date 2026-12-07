@@ -51,7 +51,7 @@ export function getAvailability(api: string, slug: string, day: string, serviceI
   );
 }
 
-/** GET /book/{slug}/bookable-days (backend 387): per day of [from, to] (inside today ... today+60, Kyiv), whether the chosen services fit. */
+/** GET /book/{slug}/bookable-days (backend 387): per day of [from, to] (inside today ... today+730, Kyiv), whether the chosen services fit. */
 export function getBookableDays(api: string, slug: string, from: string, to: string, serviceIds: string[], masterId?: string): Promise<Result<BookableDay[]>> {
   const q = new URLSearchParams({ from, to });
   for (const id of serviceIds) q.append("serviceId", id);

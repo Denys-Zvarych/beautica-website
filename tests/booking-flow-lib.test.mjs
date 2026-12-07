@@ -23,7 +23,7 @@ describe("calendar (Europe/Kyiv)", () => {
     assert.equal(addDays("2026-03-28", 2), "2026-03-30");
     assert.equal(addDays("2026-12-31", 1), "2027-01-01");
   });
-  test("window = today ... today + 60", () => {
+  test("window = today ... today + 730", () => {
     assert.equal(inWindow("2026-10-22", "2026-10-22"), true);
     assert.equal(inWindow("2026-10-21", "2026-10-22"), false);
     assert.equal(inWindow(addDays("2026-10-22", WINDOW_DAYS), "2026-10-22"), true);
@@ -39,7 +39,7 @@ describe("calendar (Europe/Kyiv)", () => {
     assert.equal(monthView("2026-10-22", 1).first, "2026-11-01");
     assert.equal(monthView("2026-12-15", 1).first, "2027-01-01");
   });
-  test("months with bookable days: 22 Oct + 60 d = 21 Dec -> offset 2", () => assert.equal(maxMonthOffset("2026-10-22"), 2));
+  test("months with bookable days: 22 Oct 2026 + 730 d = 22 Oct 2028 -> offset 24", () => assert.equal(maxMonthOffset("2026-10-22"), 24));
   test("slot times are shown in Kyiv whatever the offset in the string", () => {
     assert.equal(kyivTime("2026-10-23T12:00:00+03:00"), "12:00");
     assert.equal(kyivTime("2026-10-23T09:00:00Z"), "12:00");

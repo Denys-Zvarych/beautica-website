@@ -48,7 +48,7 @@ export async function pickableDay(page, { sunday = false, nth = 0 } = {}) {
       const ok = days.filter((d) => d !== today && (dow(d) === 0) === sun && dow(d) !== 6);
       return ok[n];
     }, [sunday, nth]);
-  // Near the end of a month (e.g. today is the month's last Sunday) the visible month has no such day left: go to the next month (inside the 60-day window).
+  // Near the end of a month (e.g. today is the month's last Sunday) the visible month has no such day left: go to the next month (inside the 730-day window).
   let day = await find();
   for (let i = 0; day === undefined && i < 2 && (await page.locator("#next").isEnabled()); i++) {
     await page.click("#next");

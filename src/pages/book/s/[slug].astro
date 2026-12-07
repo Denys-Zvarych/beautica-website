@@ -87,6 +87,7 @@ const jsonLd = info
         data-unsure={canBook ? t("book.unsure.notice", { label: "{label}" }) : undefined}
         data-unsure-ok={canBook ? t("book.unsure.dismiss") : undefined}
         data-api={cfg.apiOrigin}
+        data-img-origins={imgOriginsFor(cfg).join(" ")}
         data-site-key={cfg.turnstileSiteKey}
         data-policy={cfg.policyVersion}
         data-slug={slug}

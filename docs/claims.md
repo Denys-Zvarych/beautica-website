@@ -22,7 +22,7 @@ Columns:
 | Client with more than 50 future bookings must cancel some first | delete-account#app | `../beautica-backend/src/main/java/com/beautica/user/ClientAccountDeletionService.java:78` | live |
 | Master with more than 500 future bookings must cancel some first | delete-account#app | `../beautica-backend/src/main/java/com/beautica/user/StaffAccountSelfDeletionService.java:73` | live |
 | Reply to a deletion request within 30 calendar days (policy commitment, no code behind it) | delete-account#request | `src/content/legal/uk/privacy.md:225` | live |
-| Guest can cancel a booking until 2 hours before it starts | l/cancel#st-closed | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:33` | live |
+| Guest can cancel a booking until 2 hours before it starts | l/cancel#st-closed | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:46` | live |
 | After that window the cancel is refused (422) and the guest is told to contact the master | l/cancel#st-closed | `../beautica-backend/src/main/java/com/beautica/booking/service/BookingCancellationService.java:150` | live |
 | A used or unknown cancel link answers 404 («вже використано або недійсне») | l/cancel#st-notfound | `../beautica-backend/src/main/java/com/beautica/booking/controller/PublicBookingController.java:234` | live |
 | SMS invite link to /invite/accept?token= (opens in the app) | l/invite#main | `../beautica-backend/src/main/java/com/beautica/auth/InviteService.java:371` | live |
@@ -31,12 +31,12 @@ Columns:
 | Guest cancel SMS/email links to /c/{token} (short alias; the old /book/cancel/{token} links keep working) | l/cancel#main | `../beautica-backend/src/main/java/com/beautica/booking/service/GuestCancelUrlBuilder.java:21` | live |
 | Guest booking: consent + policy version are stored with the booking | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/domain/GuestConsent.java:13` | live |
 | Guest booking: Turnstile bot check before the SMS code is sent | privacy#guest | `../beautica-backend/src/main/java/com/beautica/auth/turnstile/TurnstileVerifier.java:66` | live |
-| Guest booking: up to 10 services in one visit | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:96` | live |
+| Guest booking: up to 10 services in one visit | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:101` | live |
 | Guest booking: the booked master / salon sees the guest's name, surname AND phone (USER DECISION 2026-10-22; the backend DTO still omits the phone, see BookingDetailResponse:89 — backend change owed) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/dto/BookingDetailResponse.java:89` | not-live |
-| Guest booking: the calendar offers today up to 60 days ahead (the API refuses later dates) | src:src/scripts/booking/calendar.ts#WINDOW_DAYS = 60 | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:26` | live |
-| Guest booking: at most 10 services can be ticked for one visit (the 11th tap is ignored) | src:src/scripts/booking/app.ts#st.picked.size >= 10 | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:96` | live |
+| Guest booking: the calendar offers today up to 730 days (2 years) ahead (the API refuses later dates) | src:src/scripts/booking/calendar.ts#WINDOW_DAYS = 730 | `../beautica-backend/src/main/java/com/beautica/common/BookingWindow.java:44` | live |
+| Guest booking: at most 10 services can be ticked for one visit (the 11th tap is ignored) | src:src/scripts/booking/app.ts#st.picked.size >= 10 | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:101` | live |
 | Guest booking: the optional comment for the master holds at most 500 characters (the app's limit; the API accepts 1000) | src:src/components/book/BookingFlow.astro#maxlength="500" | `../beautica-mobile/lib/features/booking/presentation/booking_confirm_screen.dart:147` | live |
-| Guest booking: privacy page states the same 2-hour cancel rule | privacy#guest | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:33` | live |
+| Guest booking: privacy page states the same 2-hour cancel rule | privacy#guest | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:46` | live |
 | Analytics (privacy § 4): the site sets no cookie, also after interactions (guarded by tests/analytics.test.mjs «no cookies, ever») | privacy#analytics | `tests/analytics.test.mjs:182` | live |
 | Analytics (privacy § 4): page addresses are sent without parameters after «?» and without the fragment (Umami `data-exclude-search` / `-hash`; guarded by tests/analytics.test.mjs «loader timing and attributes») | privacy#analytics | `src/scripts/analytics.ts:27` | live |
 | Analytics (privacy § 4): on personal-link pages (invite, booking, cancel) no analytics script is loaded (guarded by tests/analytics.test.mjs «token routes and malformed token paths» and tests/headers-seo.test.mjs «deeper token paths») | privacy#analytics | `tests/analytics.test.mjs:62` | live |
@@ -56,7 +56,7 @@ Columns:
 | Reports (terms §7): the button in the app is «Поскаржитися» (on a photo «Поскаржитися на фото», on a client «Поскаржитися на клієнта») | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7280` | live |
 | Reports (terms §7): the report is anonymous, the author is not told who reported | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7448` | live |
 | Reports (privacy §2): the team e-mail carries only report number, target type and id, reason and reporter id, never the comment or the review text | privacy#data | `../docs/backend-phases/phase-395-ugc-content-reports.md:35` | live |
-| Moderation (terms §4): 3 different clients with a completed visit at that master or salon hide a review automatically (staff do not count) | terms#reviews | `../beautica-backend/src/main/resources/application.yml:748` | live |
+| Moderation (terms §4): 3 different clients with a completed visit at that master or salon hide a review automatically (staff do not count) | terms#reviews | `../beautica-backend/src/main/resources/application.yml:747` | live |
 | Moderation (terms §4): a hidden or removed review leaves public lists and the rating; the author still sees it in their own list; support can restore or remove | terms#reviews | `../docs/backend-phases/phase-396-ugc-moderation-takedown.md:28` | live |
 | Moderation (terms §7): support can hide/remove, leave unchanged or restore; the author and the reporter are not told the outcome | terms#prohibited | `../docs/backend-phases/phase-396-ugc-moderation-takedown.md:40` | live |
 | Moderation (privacy §8): resolved reports are kept while the target exists, then 1 year after it is gone | privacy#retention | `../beautica-backend/src/main/java/com/beautica/moderation/service/ContentReportRetentionService.java:39` | live |
@@ -65,7 +65,7 @@ Columns:
 | Blocks (terms §6, privacy §2): registered client = blocked by account only; link guest = by keyed phone hash + last 4 digits; no raw phone stored | privacy#data | `../docs/backend-phases/phase-397-user-blocks-api.md:37` | live |
 | Blocks (privacy §2): the block keeps a short label «Ім'я П.» (first name + surname initial) | privacy#data | `../beautica-backend/src/main/java/com/beautica/moderation/dto/BlockDisplayNames.java:28` | live |
 | Blocks (terms §6): the blocked client is not told; the booking attempt answers «Запис до цього майстра/салону зараз недоступний» (409 BOOKING_UNAVAILABLE) | terms#providers | `../beautica-backend/src/main/java/com/beautica/common/exception/BookingUnavailableException.java:17` | live |
-| Blocks (terms §3, §6): a new block declines every future confirmed visit of that client in scope (status «Скасовано»), neutral notice, no reason; past visits and reviews stay | terms#bookings | `../beautica-backend/src/main/java/com/beautica/booking/service/BookingService.java:2315` | live |
+| Blocks (terms §3, §6): a new block declines every future confirmed visit of that client in scope (status «Скасовано»), neutral notice, no reason; past visits and reviews stay | terms#bookings | `../beautica-backend/src/main/java/com/beautica/booking/service/BookingService.java:2318` | live |
 | Blocks (privacy §3, §8): a guest erase request renames the block to «Гість» and keeps the hash; the 12-month anonymisation does not touch blocks | privacy#retention | `../beautica-backend/src/main/java/com/beautica/booking/retention/GuestPiiAnonymisationService.java:288` | live |
 | Blocks (privacy §8): a block disappears on unblock, on deletion of the blocking master/salon or of the blocked account (cascade) | privacy#retention | `../beautica-backend/src/main/resources/db/migration/V210__client_blocks.sql:17` | live |
 | Guest review (terms §4, privacy §2): published name is first name + surname initial, «Гість» when nothing usable is left | privacy#data | `../beautica-backend/src/main/java/com/beautica/booking/retention/GuestPii.java:13` | live |
@@ -87,7 +87,7 @@ Columns:
 | Telegram (opt-in, guests): the confirmation of a booking the master / salon made for the guest can go to Telegram (2026-11-04) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/notification/channel/GuestMessageKind.java:14` | live |
 | Telegram link is keyed by an HMAC-SHA-256 of the phone | privacy#guest | `../beautica-backend/src/main/java/com/beautica/common/security/PhoneHasher.java:29` | live |
 | Telegram link row holds the phone hash and no raw phone (the number shared in the bot is compared once and discarded) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/notification/telegram/link/TelegramLink.java:42` | live |
-| Telegram link is deleted with the guest data 12 months after the last visit | privacy#retention | `../beautica-backend/src/main/resources/application.yml:741` | live |
+| Telegram link is deleted with the guest data 12 months after the last visit | privacy#retention | `../beautica-backend/src/main/resources/application.yml:740` | live |
 | Telegram link is deleted 12 months after the bot was blocked (phase 409 D2, NOT SHIPPED: release gate) | privacy#retention | `../docs/backend-phases/phase-409-telegram-retention-erasure.md:20` | not-live |
 | Telegram link codes are deleted at most 2 days after they expire: 1 day past expiry, daily job (phase 409 D4, NOT SHIPPED: release gate) | privacy#retention | `../docs/backend-phases/phase-409-telegram-retention-erasure.md:25` | not-live |
 | In-app crash reports are on by default (opt-out switch) | privacy#data | `../beautica-mobile/lib/core/diagnostics/install_id.dart:93` | live |
@@ -223,13 +223,13 @@ Columns:
 | Guide (064): The client's booking comment is visible to the provider | porady/naroshchuvannia-viy-zapys-onlain#steps | `../docs/specs/booking.md:87` | live |
 | Guide (064): The client's booking comment is visible to the provider | porady/zapys-do-perukaria-onlain#steps | `../docs/specs/booking.md:87` | live |
 | Guide (064): The client's booking comment is visible to the provider | porady/zapys-do-vizazhysta-onlain#steps | `../docs/specs/booking.md:87` | live |
-| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/booking.md:44` | live |
-| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/zapys-na-manikiur-onlain#slot | `../docs/specs/booking.md:44` | live |
-| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/oformlennia-briv-zapys-onlain#after | `../docs/specs/booking.md:44` | live |
-| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/naroshchuvannia-viy-zapys-onlain#steps | `../docs/specs/booking.md:44` | live |
-| Guide (064): A booking starts at least 15 minutes ahead and at most 180 days ahead | porady/zapys-do-vizazhysta-onlain#steps | `../docs/specs/booking.md:44` | live |
-| Guide (064): Slot list, bookable days and create use the same 15 min / 180 days bounds | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/schedule.md:41` | live |
-| Guide (064): Slot list, bookable days and create use the same 15 min / 180 days bounds | porady/zapys-na-manikiur-onlain#slot | `../docs/specs/schedule.md:41` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 730 days (2 years) ahead | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/booking.md:44` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 730 days (2 years) ahead | porady/zapys-na-manikiur-onlain#slot | `../docs/specs/booking.md:44` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 730 days (2 years) ahead | porady/oformlennia-briv-zapys-onlain#after | `../docs/specs/booking.md:44` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 730 days (2 years) ahead | porady/naroshchuvannia-viy-zapys-onlain#steps | `../docs/specs/booking.md:44` | live |
+| Guide (064): A booking starts at least 15 minutes ahead and at most 730 days (2 years) ahead | porady/zapys-do-vizazhysta-onlain#steps | `../docs/specs/booking.md:44` | live |
+| Guide (064): Slot list, bookable days and create use the same 15 min / 730 days bounds | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/schedule.md:43` | live |
+| Guide (064): Slot list, bookable days and create use the same 15 min / 730 days bounds | porady/zapys-na-manikiur-onlain#slot | `../docs/specs/schedule.md:43` | live |
 | Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/yak-obraty-maistra-manikiuru#plan-b | `../docs/specs/booking.md:43` | live |
 | Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/yak-zapysatysia-do-maistra-onlain#change | `../docs/specs/booking.md:43` | live |
 | Guide (064): A client can cancel or reschedule a booking until it has elapsed | porady/zapys-na-manikiur-onlain#change | `../docs/specs/booking.md:43` | live |
@@ -261,8 +261,8 @@ Columns:
 | Guide (064): Guest reminders go by SMS or Telegram 24 h and 2 h before; the 2 h one is not sent 21:00-09:00 or when booked within 3 h | porady/zapys-na-manikiur-onlain#change | `../docs/specs/guest-booking.md:77` | live |
 | Guide (064): Registered clients get the 24 h / 2 h reminder in the app and by email | porady/yak-zapysatysia-do-maistra-onlain#reminders | `../docs/specs/notifications.md:29` | live |
 | Guide (064): Registered clients get the 24 h / 2 h reminder in the app and by email | porady/zapys-na-manikiur-onlain#change | `../docs/specs/notifications.md:29` | live |
-| Guide (064): A guest can cancel until 2 hours before the start (link from the confirmation) | porady/yak-zapysatysia-do-maistra-onlain#change | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:33` | live |
-| Guide (064): A guest can cancel until 2 hours before the start (link from the confirmation) | porady/zapys-na-manikiur-onlain#change | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:33` | live |
+| Guide (064): A guest can cancel until 2 hours before the start (link from the confirmation) | porady/yak-zapysatysia-do-maistra-onlain#change | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:46` | live |
+| Guide (064): A guest can cancel until 2 hours before the start (link from the confirmation) | porady/zapys-na-manikiur-onlain#change | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:46` | live |
 | Guide (064): Guest flow on the booking link: services, day, time, name + surname + phone + consent, 6-digit SMS code, confirm | porady/yak-zapysatysia-do-maistra-onlain#link | `../docs/specs/guest-booking.md:45` | live |
 | Guide (064): Guest flow on the booking link: services, day, time, name + surname + phone + consent, 6-digit SMS code, confirm | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/guest-booking.md:45` | live |
 | Guide (064): Guest flow on the booking link: services, day, time, name + surname + phone + consent, 6-digit SMS code, confirm | porady/zapys-na-manikiur-onlain#steps | `../docs/specs/guest-booking.md:45` | live |

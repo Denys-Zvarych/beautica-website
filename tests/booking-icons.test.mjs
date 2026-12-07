@@ -36,6 +36,14 @@ describe("categoryIconSrc order", () => {
 });
 
 describe("parseCategoryIcons", () => {
+  test("UNSAFE_IN_CSS_URL: a remote icon with ) ( quote, space, backslash or control chars is rejected (CategoryGroup puts it in data-remote / a CSS url())", () => {
+    const M = "https://media.beautica.test/category-icons/";
+    const bad = [`${M}a).svg`, `${M}a(b.svg`, `${M}a"b.svg`, `${M}a'b.svg`, `${M}a\\b.svg`, `${M}a b.svg`, `${M}a\tb.svg`, `${M}a);background:url(https://evil.test/x.svg`];
+    // URL parsing percent-encodes " space \\ tab (safe); ( ) ' survive parsing and must be rejected: nothing unsafe may come out either way.
+    const parsed = parseCategoryIcons(api(bad.map((iconUrl, i) => ({ name: `N${i}`, displayName: `D${i}`, iconUrl }))));
+    for (const u of Object.values({ ...parsed })) assert.doesNotMatch(u, /[\s"'()\\]/, u);
+    for (const i of [0, 1, 3, 7]) assert.equal(parsed?.[`N${i}`] ?? null, null, bad[i]);
+  });
   test("only https URLs that are safe in an unquoted css url()", () => assert.deepEqual(Object.values(icons), [R2, R2]));
   test("a payload without iconUrl or with a bad shape gives an empty / null result", () => {
     assert.deepEqual({ ...parseCategoryIcons(api([{ name: "A", displayName: "B" }])) }, {});
