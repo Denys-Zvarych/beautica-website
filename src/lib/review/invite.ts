@@ -10,8 +10,8 @@
 //   429 / 5xx                                                                        retry notice
 // Rate limit (backend, per visitor IP): GET 30 / 10 min; the two POSTs share 5 / 10 min.
 import { isIP } from "node:net";
-import type { BookingConfig } from "../booking/config";
-import { safeImageUrl } from "../booking/types";
+import type { BookingConfig } from "../booking/config.ts";
+import { safeImageUrl } from "../booking/types.ts";
 
 export interface ReviewItemInfo {
   bookingId: string;

@@ -43,7 +43,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(): void }> 
   let salonMod: typeof import("./salon") | null = null;
   if (salonMode) {
     const si = await import("./salon-info");
-    const [html, info, mod] = await Promise.all([si.loadSteps(), si.loadSalonInfo(api, slug), import("./salon")]);
+    const [html, info, mod] = await Promise.all([si.loadSteps(), si.loadSalonInfo(api, slug, si.imgOriginsOf(root)), import("./salon")]);
     if (!html || !info) throw new Error("salon wizard: steps or info unavailable");
     const tmp = document.createElement("template");
     tmp.innerHTML = html; // our own static asset (same origin), never user data
