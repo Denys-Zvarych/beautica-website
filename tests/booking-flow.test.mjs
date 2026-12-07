@@ -191,9 +191,8 @@ describe("happy path: one service", () => {
       assert.ok(calls.length >= 1);
       assert.match(calls.at(-1).path, new RegExp(`from=\\d{4}-\\d{2}-\\d{2}&to=\\d{4}-\\d{2}-\\d{2}&serviceId=${SVC_ID.classic}$`));
       assert.equal(await page.locator("#prev").isDisabled(), true);
-      await page.click("#next");
-      await page.click("#next");
-      assert.equal(await page.locator("#next").isDisabled(), true, "three months cover today ... +60 days");
+      for (let i = 0; i < 24; i++) await page.click("#next");
+      assert.equal(await page.locator("#next").isDisabled(), true, "the last month with bookable days is 24 months ahead (today ... +730 days)");
       const last = await page.evaluate(() => [...document.querySelectorAll(".dbtn.ok")].map((b) => b.dataset.day).at(-1));
       assert.ok(last, "the last month still has selectable days");
     });

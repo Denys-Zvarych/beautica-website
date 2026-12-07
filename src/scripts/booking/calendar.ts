@@ -2,8 +2,8 @@
 // shifts a day. No DOM here: unit-tested in tests/booking-lib.test.mjs.
 import { KYIV } from "../../lib/booking/format.ts";
 
-/** Backend window: today ... today + 60 days (GuestBookingService.availableSlots). */
-export const WINDOW_DAYS = 60;
+/** Backend window: today ... today + 730 days (BookingWindow.DEFAULT_MAX_DAYS_AHEAD, app.booking.max-days-ahead). */
+export const WINDOW_DAYS = 730;
 
 export const kyivToday = (now: Date = new Date()): string => new Intl.DateTimeFormat("en-CA", { timeZone: KYIV, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
 

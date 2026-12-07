@@ -272,7 +272,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(): void }> 
   const daysKey = () => `${salon?.masterId() ?? ""}|${apiIds().join(",")}`;
   /** One request per (services, month window) for the whole session: in flight, answered or failed (a failure is forgotten so the next visit to the month asks again; meanwhile the UI stays all-enabled). */
   const daysRequests = new Map<string, Promise<void>>();
-  /** Fetches the visible month's bookable days (window clamped to today ... today+60). Any failure leaves every date enabled. */
+  /** Fetches the visible month's bookable days (window clamped to today ... today+730). Any failure leaves every date enabled. */
   /** Forget every cached answer about free times (after any booking attempt, a 409 says they were wrong). */
   function invalidateAvailability(): void {
     slotCache.clear();
@@ -310,7 +310,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(): void }> 
     daysRequests.set(id, request);
     return request;
   }
-  /** Fetches the visible month's bookable days (window clamped to today ... today+60). Any failure leaves every date enabled. */
+  /** Fetches the visible month's bookable days (window clamped to today ... today+730). Any failure leaves every date enabled. */
   function loadWorkingDays(): Promise<void> {
     if (!chosen().length) return Promise.resolve();
     return fetchDays(salon?.masterId(), apiIds(), st.month);
