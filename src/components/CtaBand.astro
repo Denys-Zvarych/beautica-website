@@ -174,31 +174,8 @@ const deep = tone === "deep";
     }
   }
 
-  /* The deep band's download row = DownloadGroup `cta` + CtaButton `tone="light"` (preview D .dl / .soon / .cta.light). Their rules live here, the only user, so the
-     other pages do not inline them. */
-  .deep :global(.dl-group) {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--vt-space-sm);
-  }
-  .deep :global(.dl) {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--vt-space-md);
-    margin-top: var(--vt-space-sm);
-  }
-  .deep :global(.soon) {
-    display: inline-flex;
-    align-items: center;
-    min-height: var(--vt-touch-min);
-    font: 700 var(--vt-fs-card-title) / 1.2 var(--vt-font-display);
-    color: var(--vt-color-text-secondary);
-  }
-  .deep :global(.soon .icon) {
-    --icon-gap: var(--vt-space-xs);
-  }
+  /* The deep band's download row = DownloadGroup `cta` (base .dl / .soon rules live there) + CtaButton `tone="light"` (preview D .soon.light / .cta.light). The light-tone rules live
+     here, the only user, so the other pages do not inline them. */
   .deep :global(.soon.light) {
     color: var(--vt-color-cream);
   }

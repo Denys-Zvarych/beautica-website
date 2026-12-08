@@ -80,6 +80,16 @@ for (const route of ROUTES) {
       if (a.row && b.row && a.h >= 48 && b.h >= 48 && Math.max(gapX, gapY) >= 0) continue;
       if (Math.max(gapX, gapY) < 8) problems.push(`${tag}: targets ${a.tag} and ${b.tag} are < 8 px apart`);
     }
+    if (SHOTS && width !== 320) {
+      // Lazy images (anatomy crops, CtaBand phones) never load without scrolling and a full-page shot would show them blank: walk to the bottom, wait for every image, go back to the top.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
+        scrollTo(0, document.documentElement.scrollHeight);
+        await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 3000); }))));
+        scrollTo(0, 0);
+        await new Promise((r) => setTimeout(r, 150));
+      });
+    }
     if (SHOTS && width !== 320) await page.screenshot({ path: join(SHOTS, `${route === "/" ? "index" : route.slice(1).replace(/\//g, "-")}-${width}.png`), fullPage: true });
     console.log(`${tag}: scrollWidth ${r.scrollWidth} <= ${r.innerWidth}, ${r.targets.length} targets`);
     await page.close();

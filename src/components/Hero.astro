@@ -15,18 +15,22 @@ interface Props {
   placement?: string;
   /** Optional line under the screenshot. */
   caption?: string;
+  /** The shot is a finished 1080 x 1920 store poster (ShotFrame `poster`): a rounded 9:16 card, no phone frame, no showcase caption. The page imports `styles/poster.css`. Default false. */
+  poster?: boolean;
+  /** The download row is DownloadGroup `cta` (Google Play CtaButton + «Скоро в App Store» label, no caption) instead of the two chips. Default false. */
+  cta?: boolean;
 }
-const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption } = Astro.props;
+const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption, poster = false, cta = false } = Astro.props;
 ---
 
 <section class="hero" aria-labelledby="h1">
   <div class="hero-copy">
     <h1 class="vt-display" id="h1">{h1}</h1>
     <p class="vt-prose lead">{lead}</p>
-    <DownloadGroup placement={placement} />
+    {cta ? <DownloadGroup placement={placement} cta caption={false} /> : <DownloadGroup placement={placement} />}
   </div>
-  <figure class="hero-shot">
-    <ShotFrame src={shot} alt={shotAlt} caption={shotCaption} width={280} phoneWidth={168} priority />
+  <figure class:list={["hero-shot", { poster }]}>
+    <ShotFrame src={shot} alt={shotAlt} caption={poster ? undefined : shotCaption} width={280} phoneWidth={168} poster={poster} sizes={poster ? "(max-width: 1023px) min(72vw, 280px), 240px" : undefined} priority />
     {caption && <figcaption class="vt-prose">{caption}</figcaption>}
   </figure>
 </section>
@@ -69,6 +73,10 @@ const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption } = As
     .hero {
       grid-template-columns: 1.15fr 1fr;
       gap: var(--vt-space-xxl);
+    }
+    /* Preview D: the poster column was ~2x the text; 5 touch targets wide keeps the copy dominant. */
+    .hero-shot.poster {
+      width: calc(var(--vt-touch-min) * 5);
     }
     .lead {
       max-width: none;

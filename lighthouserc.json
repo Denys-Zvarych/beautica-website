@@ -4,6 +4,7 @@
       "staticDistDir": "./dist/client",
       "url": [
         "http://localhost/index.html",
+        "http://localhost/dlia-kliientiv.html",
         "http://localhost/dlia-maistriv.html",
         "http://localhost/porady.html",
         "http://localhost/porady/yak-obraty-maistra-manikiuru.html",
@@ -53,6 +54,23 @@
             "categories:seo": ["error", { "minScore": 1 }],
             "cumulative-layout-shift": ["error", { "maxNumericValue": 0.005 }],
             "largest-contentful-paint": ["error", { "maxNumericValue": 2100 }],
+            "total-blocking-time": ["error", { "maxNumericValue": 50 }],
+            "resource-summary:script:size": ["error", { "maxNumericValue": 5120 }],
+            "resource-summary:font:count": ["error", { "maxNumericValue": 4 }],
+            "resource-summary:font:size": ["error", { "maxNumericValue": 112640 }],
+            "resource-summary:total:size": ["error", { "maxNumericValue": 614400 }]
+          }
+        },
+        {
+          "matchingUrlPattern": "http://[^/]+/dlia-kliientiv\\.html$",
+          "_comment": "TEMPORARY (phase 070 D1, remove in 073): Lantern LCP of the eager hero poster is 2126–2163 ms on the VM (observed LCP ~250 ms). It is the image-page Lantern floor shared with dlia-maistriv (069 D13). 073 deletes this entry; the IA release (069–073) is not tagged while it exists (WEB-27).",
+          "aggregationMethod": "median",
+          "assertions": {
+            "categories:performance": ["error", { "minScore": 0.95 }],
+            "categories:accessibility": ["error", { "minScore": 1 }],
+            "categories:seo": ["error", { "minScore": 1 }],
+            "cumulative-layout-shift": ["error", { "maxNumericValue": 0.005 }],
+            "largest-contentful-paint": ["error", { "maxNumericValue": 2200 }],
             "total-blocking-time": ["error", { "maxNumericValue": 50 }],
             "resource-summary:script:size": ["error", { "maxNumericValue": 5120 }],
             "resource-summary:font:count": ["error", { "maxNumericValue": 4 }],

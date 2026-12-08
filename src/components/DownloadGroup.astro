@@ -39,6 +39,33 @@ const { placement = "hero", cta = false, caption = true, tone } = Astro.props;
 }
 
 <style>
+  /* cta mode (preview D .dl / .soon): the row of the Google Play CtaButton and the «Скоро в App Store» label; the closing band (CtaBand deep) recolours it. */
+  .dl-group {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--vt-space-sm);
+  }
+  .dl {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vt-space-md);
+    margin-top: var(--vt-space-sm);
+  }
+  .dl :global(.cta .icon) {
+    margin-inline-end: var(--vt-space-sm);
+  }
+  .soon {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--vt-touch-min);
+    font: 700 var(--vt-fs-card-title) / 1.2 var(--vt-font-display);
+    color: var(--vt-color-text-secondary);
+  }
+  .soon :global(.icon) {
+    --icon-gap: var(--vt-space-xs);
+  }
   .cta-group {
     display: flex;
     flex-direction: column;

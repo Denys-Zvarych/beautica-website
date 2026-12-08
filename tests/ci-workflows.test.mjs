@@ -181,7 +181,8 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // Re-pinned on purpose: lighthouserc.json now audits /dlia-maistriv with the home page budget (phase 059 page).
     // Re-pinned on purpose (phase 064): /porady + 2 guide URLs audited, guides join the legal-page block, a ₴ font-allowance block (6 files / 155 KB) for the 5 per-service guides; runs 3 and median unchanged, no existing budget loosened.
     // Re-pinned on purpose (phase 069 D13): /dlia-maistriv gets its own block with LCP 2100 ms, TEMPORARY until phase 072 restores 2000; / keeps 2000, nothing else changed.
-    assert.equal(sha(read("lighthouserc.json")), "ecae68ee2b21e2960d535a52b0cb9292e999520fec0b07437f24eb4cfb358e10");
+    // Re-pinned on purpose (phase 070 D1): /dlia-kliientiv audited with its own block, LCP 2200 ms, TEMPORARY until phase 073; the index block is now /index only, nothing else changed.
+    assert.equal(sha(read("lighthouserc.json")), "9c4a86b52cd2147a31c8fd9cecfab608d46599592eb1e0685982cacd0b71d99e");
     assert.equal(sha(read("scripts/lighthouserc-admin.json")), "34c025bc1af58476a19f13988d308b87e8681a1b088850446584fd4034de7c62");
     for (const f of ["lighthouserc.json", "scripts/lighthouserc-admin.json"]) {
       const c = JSON.parse(read(f)).ci;

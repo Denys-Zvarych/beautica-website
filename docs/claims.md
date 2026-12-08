@@ -316,3 +316,17 @@ Columns:
 | Guide (064): Makeup services in the catalog: day, evening, bridal | porady/zapys-do-vizazhysta-onlain#kinds | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:173` | live |
 | Guide (064): Search lists salons as well as masters | porady/yak-zapysatysia-do-maistra-onlain#faq-text | `../docs/specs/search.md:31` | live |
 | Guide (064): A salon has its own booking link / page | porady/yak-zapysatysia-do-maistra-onlain#faq-text | `../docs/specs/guest-booking.md:33` | live |
+| Clients page (070): search filters masters by place (city, district), category and price | dlia-kliientiv#h-why | `../docs/specs/search.md:29` | live |
+| Clients page (070): search filters by price range and category | dlia-kliientiv#h-why | `../docs/specs/search.md:31` | live |
+| Clients page (070): a client adds masters to Favourites («Улюблені») and rebooks them quickly | dlia-kliientiv#h-why | `../docs/specs/favorites.md:16` | live |
+| Clients page (070): a wish-list row («Записатись») starts the booking flow on that master and service (FAV-20) | dlia-kliientiv#h-why | `../docs/specs/favorites.md:46` | live |
+| Clients page (070): the master profile shows the rating and the number of reviews | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/widgets/master_reviews_body.dart:160` | live |
+| Clients page (070): the master profile shows the number of services per category | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/widgets/service_category_cards.dart:154` | live |
+| Clients page (070): the master profile shows the portfolio («Портфоліо») | dlia-kliientiv#h-anat | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
+| Clients page (070): the master profile button is «Записатись до майстра» (leads to the service and time choice) | dlia-kliientiv#h-anat | `../beautica-mobile/lib/l10n/app_uk.arb:4286` | live |
+| Clients page (070): the profile button is wired in the public master profile screen | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/public_master_profile_screen.dart:1040` | live |
+| Clients page (070): the profile screen is titled «Профіль майстра» | dlia-kliientiv#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:4246` | live |
+| Clients page (070): a client gets a reminder 24 hours and again 2 hours before the visit | dlia-kliientiv#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Clients page (070): the 2 h reminder of the same reminder kinds | dlia-kliientiv#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
+| Clients page (070): booking through a master or salon link needs no app: service, time, name, phone, 6-digit SMS code | dlia-kliientiv#h-link | `../docs/specs/guest-booking.md:45` | live |
+| Clients page (070): the link is the master's or the salon's own booking link | dlia-kliientiv#h-link | `../docs/specs/guest-booking.md:32` | live |

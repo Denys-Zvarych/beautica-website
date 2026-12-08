@@ -1,0 +1,298 @@
+---
+// /dlia-kliientiv (phase 070, WEB-88; preview D `ia-redesign-d/clients.html`): the static client page, primary query «запис до майстра онлайн».
+// Hero (poster) -> «Як це працює» -> profile anatomy -> «Чому клієнтам зручно» -> booking by link -> the deep closing band. Its only call to action is the app store.
+import { siteTabs } from "../lib/nav";
+import Layout from "../components/Layout.astro";
+import HeaderActions from "../components/HeaderActions.astro";
+import ShotPlate from "../components/ShotPlate.astro";
+import "../styles/info.css";
+import "../styles/poster.css";
+import Hero from "../components/Hero.astro";
+import NeuCard from "../components/NeuCard.astro";
+import IconWell from "../components/IconWell.astro";
+import ShotFrame from "../components/ShotFrame.astro";
+import ProfileAnatomy from "../components/ProfileAnatomy.astro";
+import CtaBand from "../components/CtaBand.astro";
+import { type IconName } from "../components/Icon.astro";
+import { t } from "../i18n/t";
+import { breadcrumbList, webPage } from "../lib/jsonld";
+import search from "../assets/app/play/client-02-search.png";
+import profilePoster from "../assets/app/play/client-04-master-profile.png";
+import pickTimePoster from "../assets/app/play/client-01-pick-time.png";
+import profile from "../assets/app/master-profile.png";
+import searchResults from "../assets/app/search-results.png";
+import pickTime from "../assets/app/pick-time.png";
+
+const siteUrl = new URL("/", Astro.site as URL).href;
+const url = new URL("/dlia-kliientiv", Astro.site as URL).href;
+const jsonLd = [
+  webPage({ siteUrl, url, name: t("clients.h1"), description: t("clients.metaDescription"), inLanguage: "uk" }),
+  breadcrumbList([
+    { name: t("nav.home"), url: siteUrl },
+    { name: t("clients.crumb"), url },
+  ]),
+];
+const steps = [
+  { img: search, alt: t("shots.search"), title: t("index.step1") },
+  { img: profilePoster, alt: t("clients.profileAlt"), title: t("index.step2") },
+  { img: pickTimePoster, alt: t("shots.pickTime"), title: t("index.step3") },
+];
+// Regions of the profile capture in raw px (720 x 1600): stats, portfolio, booking button. Swap the capture -> update these numbers.
+const anat = [
+  { title: t("clients.anat1t"), text: t("clients.anat1"), y0: 226, h: 172 },
+  { title: t("clients.anat2t"), text: t("clients.anat2"), y0: 1020, h: 220 },
+  { title: t("clients.anat3t"), text: t("clients.anat3"), y0: 1362, h: 122 },
+];
+const features: { icon: IconName; title: string; text: string }[] = [
+  { icon: "search", title: t("clients.w1t"), text: t("clients.w1") },
+  { icon: "star", title: t("clients.w2t"), text: t("clients.w2") },
+  { icon: "heart", title: t("clients.w3t"), text: t("clients.w3") },
+];
+const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
+---
+
+<Layout
+  headerSticky
+  footerCurrent="clients"
+  title={t("clients.metaTitle")}
+  description={t("clients.metaDescription")}
+  jsonLd={jsonLd}
+  image="/og/home.png"
+  imageAlt={t("clients.h1")}
+>
+  <ShotPlate slot="head" />
+  <HeaderActions slot="header-actions" store links={siteTabs("clients")} />
+  <main id="main">
+    <div class="vt-container">
+      <Hero h1={t("clients.h1")} lead={t("clients.lead")} shot={search} shotAlt={t("shots.search")} caption={t("shots.capSearch")} placement="clients_hero" poster cta />
+
+      <section class="section" aria-labelledby="h-how">
+        <h2 class="vt-heading" id="h-how">{t("index.howTitle")}</h2>
+        <ol class="how-steps">
+          {
+            steps.map((s) => (
+              <li data-reveal>
+                <NeuCard class="step">
+                  <ShotFrame src={s.img} alt={s.alt} width={240} phoneWidth={168} poster sizes="(max-width: 599px) 120px, (max-width: 1023px) 168px, 240px" />
+                  <h3 class="vt-card-title">{s.title}</h3>
+                </NeuCard>
+              </li>
+            ))
+          }
+        </ol>
+        <div class="remind">
+          <IconWell icon="bell" />
+          <p class="vt-prose">{t("index.remind")}</p>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="h-anat">
+        <h2 class="vt-heading" id="h-anat">{t("clients.anatTitle")}</h2>
+        <ProfileAnatomy image={profile} alt={t("clients.profileAlt")} items={anat} />
+      </section>
+
+      <section class="section" aria-labelledby="h-why">
+        <h2 class="vt-heading" id="h-why">{t("clients.whyTitle")}</h2>
+        <ul class="features">
+          {
+            features.map((f) => (
+              <li data-reveal>
+                <NeuCard as="article" class="feature">
+                  <IconWell icon={f.icon} />
+                  <h3 class="vt-card-title">{f.title}</h3>
+                  <p class="vt-prose">{f.text}</p>
+                </NeuCard>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="section" aria-labelledby="h-link">
+        <NeuCard emphasis class="link-card">
+          <IconWell icon="link" />
+          <h2 class="vt-heading" id="h-link">{t("clients.linkTitle")}</h2>
+          <p class="vt-prose">{t("clients.linkLead")}</p>
+          <ol class="vt-prose">
+            {linkSteps.map((s) => <li>{s}</li>)}
+          </ol>
+        </NeuCard>
+      </section>
+
+      <CtaBand tone="deep" cta title={t("band.title")} text={t("clients.bandText")} placement="clients_band" shots={[searchResults, pickTime]} />
+    </div>
+  </main>
+</Layout>
+
+<script>
+  import { initClickEvents } from "../scripts/track";
+  import { initReveal } from "../scripts/reveal";
+  initClickEvents();
+  initReveal();
+</script>
+
+<style>
+  h2,
+  .feature h3 {
+    text-wrap: balance;
+  }
+  @media (min-width: 768px) {
+    h2,
+    .feature h3 {
+      text-wrap: wrap;
+    }
+  }
+
+  /* «Як це працює»: preview D .how-steps = index.astro .steps-grid (showcase card left, number + title right; three columns from 1024). */
+  .how-steps {
+    display: grid;
+    gap: var(--vt-space-lg);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    counter-reset: s;
+  }
+  .how-steps li {
+    counter-increment: s;
+  }
+  :global(.neu-card.step) {
+    display: grid;
+    grid-template-columns: calc(var(--vt-touch-min) * 2.5) minmax(0, 1fr);
+    gap: var(--vt-space-md);
+    align-items: center;
+    padding: var(--vt-space-md);
+  }
+  .how-steps h3 {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-sm);
+    align-items: flex-start;
+  }
+  .how-steps h3::before {
+    content: counter(s);
+    display: grid;
+    place-items: center;
+    width: var(--vt-touch-min);
+    height: var(--vt-touch-min);
+    border-radius: var(--vt-radius-pill);
+    background: var(--vt-gradient-accent);
+    box-shadow: var(--vt-shadow-extruded-button-accent);
+    font: var(--vt-fw-heading) var(--vt-fs-heading) / 1 var(--vt-font-display);
+    color: var(--vt-color-cream);
+  }
+  .remind {
+    display: flex;
+    align-items: center;
+    gap: var(--vt-space-md);
+    margin: var(--vt-space-xl) 0 0;
+  }
+  .remind p {
+    margin: 0;
+    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
+  }
+  @media (min-width: 600px) {
+    :global(.neu-card.step) {
+      grid-template-columns: calc(var(--vt-touch-min) * 3.5) minmax(0, 1fr);
+      padding: var(--vt-space-lg);
+      gap: var(--vt-space-lg);
+    }
+  }
+  @media (min-width: 1024px) {
+    .how-steps {
+      grid-template-columns: repeat(3, 1fr);
+      gap: var(--vt-space-xl);
+    }
+    :global(.neu-card.step) {
+      grid-template-columns: 1fr;
+      justify-items: center;
+      text-align: center;
+    }
+    :global(.neu-card.step .shot-frame) {
+      width: min(100%, calc(var(--vt-touch-min) * 5));
+    }
+    .how-steps h3 {
+      align-items: center;
+    }
+  }
+
+  /* «Чому клієнтам зручно»: the .features cards of /dlia-maistriv; from 600 to 1023 the last of an odd count spans the row (no orphan half). */
+  .features {
+    display: grid;
+    gap: var(--vt-space-lg);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .features li {
+    display: flex;
+  }
+  .features :global(.neu-card.feature) {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-sm);
+    width: 100%;
+  }
+  .features p {
+    margin: 0;
+  }
+  @media (min-width: 600px) {
+    .features {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 600px) {
+    .features > li:last-child:nth-child(odd) {
+      grid-column: 1 / -1;
+    }
+  }
+  @media (min-width: 1024px) {
+    .features {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .features > li:last-child:nth-child(odd) {
+      grid-column: auto;
+    }
+  }
+
+  /* «Запис за посиланням — без застосунку»: NeuCard emphasis + IconWell, no screenshot (no real capture of the web link page exists). */
+  :global(.neu-card.link-card) {
+    display: grid;
+    gap: var(--vt-space-md);
+    align-items: start;
+  }
+  :global(.neu-card.link-card) :global(h2),
+  :global(.neu-card.link-card) :global(p) {
+    margin: 0;
+  }
+  :global(.neu-card.link-card) :global(ol) {
+    display: grid;
+    gap: var(--vt-space-sm);
+    margin: 0;
+    padding-inline-start: var(--vt-space-lg);
+    max-width: 33.6em;
+  }
+  :global(.neu-card.link-card) :global(li::marker) {
+    color: var(--vt-color-accent-deep);
+    font-weight: 700;
+  }
+  @media (min-width: 768px) {
+    :global(.neu-card.link-card) {
+      grid-template-columns: auto minmax(0, 1fr);
+      column-gap: var(--vt-space-lg);
+      padding: var(--vt-space-xl);
+    }
+    :global(.neu-card.link-card) > :global(:not(.icon-well)) {
+      grid-column: 2;
+    }
+    :global(.neu-card.link-card) > :global(.icon-well) {
+      grid-row: 1 / span 3;
+    }
+  }
+
+  @media (min-width: 768px) {
+    main {
+      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+    }
+  }
+</style>
