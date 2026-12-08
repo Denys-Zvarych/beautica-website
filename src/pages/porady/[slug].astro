@@ -3,6 +3,7 @@
 // (the same reading layout as the legal pages), then the CTA band and «Читайте також».
 import { getCollection, render } from "astro:content";
 import LegalPage from "../../components/LegalPage.astro";
+import "../../styles/guides-display.css"; // after LegalPage (its fonts.css): fallback for the long guide H1s
 import CtaBand from "../../components/CtaBand.astro";
 import NeuCard from "../../components/NeuCard.astro";
 import { t } from "../../i18n/t";
@@ -46,6 +47,7 @@ const masters = d.group === "masters";
   extraJsonLd={[article({ siteUrl: new URL("/", site).href, url: new URL(path, site).href, headline: d.title, description: d.description, datePublished: iso(d.published), dateModified: iso(d.updated), inLanguage: "uk", orgName: t("site.name") })]}
   ogType="article"
   headerNav
+  footerCurrent="guides"
   back={{ href: "/porady", label: t("guides.backToHub") }}
 >
   <Content />

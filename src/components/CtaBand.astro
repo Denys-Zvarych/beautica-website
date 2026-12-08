@@ -1,8 +1,12 @@
 ---
 // Guide pages (phase 064): the closing band with the store chips. Google Play is a link; «Скоро в App Store» is a plain label chip.
+// `tone="deep"` (phase 069, WEB-87; preview D `.band`): the dark closing band of the audience pages: deep gradient face, cream text, `shots` = 2 decorative raw
+// captures in ShotFrame (from 768 px), `cta` = DownloadGroup's CtaButton row. No props = the guide band, unchanged.
 // Reuses NeuCard (emphasis) and Chip; `placement` feeds the store_click event (README § 10, no new event).
 import NeuCard from "./NeuCard.astro";
 import Chip from "./Chip.astro";
+import DownloadGroup from "./DownloadGroup.astro";
+import ShotFrame from "./ShotFrame.astro";
 import { PLAY_STORE_URL } from "../lib/appLinks";
 import { t } from "../i18n/t";
 
@@ -12,22 +16,206 @@ interface Props {
   /** Heading id (the page may carry two bands). */
   id?: string;
   placement?: string;
+  tone?: "deep";
+  /** Two decorative raw 720 x 1600 captures (deep tone only): `alt=""`, `aria-hidden`, lazy. */
+  shots?: ImageMetadata[];
+  /** The download row = DownloadGroup `cta` (Google Play button + «Скоро в App Store» label) instead of the two chips. Default off. */
+  cta?: boolean;
 }
-const { title, text, id = "h-cta", placement = "guide" } = Astro.props;
+const { title, text, id = "h-cta", placement = "guide", tone, shots, cta = false } = Astro.props;
+const deep = tone === "deep";
 ---
 
+{
+  deep ? (
+    <section class="cta-band deep" aria-labelledby={id}>
+      <div class="band">
+        <div class="copy">
+          <h2 class="t-h2" id={id}>{title}</h2>
+          <p>{text}</p>
+          <DownloadGroup cta tone="light" caption={false} placement={placement} />
+        </div>
+        {shots && shots.length > 0 && (
+          <div class="phones" aria-hidden="true">
+            {shots.slice(0, 2).map((src) => <div class="pf"><ShotFrame src={src} alt="" width={220} /></div>)}
+          </div>
+        )}
+      </div>
+    </section>
+  ) : (
 <section class="cta-band" aria-labelledby={id}>
   <NeuCard emphasis class="band">
   <h2 class="vt-heading" id={id}>{title}</h2>
   <p class="vt-prose">{text}</p>
-  <ul class="chips">
-    <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
-    <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
-  </ul>
+  {
+    cta ? (
+      <DownloadGroup cta caption={false} placement={placement} />
+    ) : (
+      <ul class="chips">
+        <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
+        <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
+      </ul>
+    )
+  }
   </NeuCard>
 </section>
+  )
+}
 
 <style>
+  /* ---- deep tone (preview D preview.css:140-175, mobile-first) ---- */
+  .deep {
+    margin-top: var(--vt-space-xxl);
+    --band-h2: calc(var(--vt-fs-heading) * 1.333);
+    --band-lead: var(--vt-fs-prose);
+  }
+  .band {
+    position: relative;
+    display: grid;
+    gap: var(--vt-space-xl);
+    overflow: hidden;
+    padding: var(--vt-space-xl) var(--vt-space-md);
+    border-radius: calc(var(--vt-radius-card) * 1.5);
+    background: linear-gradient(to bottom right, var(--vt-color-accent-deep), var(--vt-color-text));
+    box-shadow: var(--vt-shadow-extruded-card);
+    color: var(--vt-color-cream);
+  }
+  .band .copy {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+    align-items: flex-start;
+    max-width: calc(var(--band-lead) * 24); /* ~45-50 characters at the lead size */
+  }
+  .t-h2 {
+    margin: 0;
+    font: var(--vt-fw-heading) var(--band-h2) / 1.12 var(--vt-font-display);
+    letter-spacing: -0.005em;
+    color: var(--vt-color-cream);
+    text-wrap: balance;
+    overflow-wrap: normal; /* body sets overflow-wrap:anywhere; the title never breaks inside a word */
+    word-break: normal;
+    hyphens: manual;
+  }
+  .band p {
+    margin: 0;
+    font-size: var(--band-lead);
+    line-height: var(--vt-lh-prose);
+    color: var(--vt-color-cream);
+  }
+  /* The one-line button label: full width on the narrowest phones (side padding sm), natural width from 400 px. */
+  .band :global(.dl .cta) {
+    width: 100%;
+    padding-inline: var(--vt-space-sm);
+    white-space: nowrap;
+  }
+  .band :global(.dl .cta .icon) {
+    margin-inline-end: var(--vt-space-xs);
+  }
+  .phones {
+    display: none;
+  }
+  @media (min-width: 360px) {
+    .band {
+      padding-inline: var(--vt-space-lg);
+    }
+    .band :global(.dl .cta) {
+      padding-inline: var(--vt-space-md);
+    }
+    .band :global(.dl .cta .icon) {
+      margin-inline-end: var(--vt-space-sm);
+    }
+  }
+  @media (min-width: 400px) {
+    .band :global(.dl .cta) {
+      width: auto;
+      padding-inline: var(--vt-space-lg);
+    }
+  }
+  @media (min-width: 600px) {
+    .deep {
+      --band-h2: var(--vt-fs-display);
+    }
+  }
+  @media (min-width: 768px) {
+    .band {
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: center;
+      padding: var(--vt-space-xxl);
+      padding-bottom: 0;
+    }
+    .band .copy {
+      padding-bottom: var(--vt-space-xxl);
+    }
+    .phones {
+      display: flex;
+      align-items: flex-end;
+      gap: var(--vt-space-lg);
+      align-self: end;
+      margin-bottom: calc(var(--vt-space-xxl) * -2);
+    }
+    .pf {
+      width: calc(var(--vt-touch-min) * 3.75);
+    }
+    .pf + .pf {
+      display: none;
+    }
+  }
+  @media (min-width: 1024px) {
+    .deep {
+      --band-lead: calc(var(--vt-fs-prose) * 1.125);
+    }
+    .pf {
+      width: calc(var(--vt-touch-min) * 4.6);
+    }
+    .pf + .pf {
+      display: block;
+      transform: translateY(calc(var(--vt-space-xxl) * -1));
+    }
+  }
+
+  /* The deep band's download row = DownloadGroup `cta` + CtaButton `tone="light"` (preview D .dl / .soon / .cta.light). Their rules live here, the only user, so the
+     other pages do not inline them. */
+  .deep :global(.dl-group) {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--vt-space-sm);
+  }
+  .deep :global(.dl) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--vt-space-md);
+    margin-top: var(--vt-space-sm);
+  }
+  .deep :global(.soon) {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--vt-touch-min);
+    font: 700 var(--vt-fs-card-title) / 1.2 var(--vt-font-display);
+    color: var(--vt-color-text-secondary);
+  }
+  .deep :global(.soon .icon) {
+    --icon-gap: var(--vt-space-xs);
+  }
+  .deep :global(.soon.light) {
+    color: var(--vt-color-cream);
+  }
+  .deep :global(.cta.light) {
+    background: var(--vt-color-cream);
+    color: var(--vt-color-accent-deep);
+  }
+  .deep :global(.cta.light::before) {
+    box-shadow: none;
+  }
+  .deep :global(.cta.light::after) {
+    box-shadow: inset var(--vt-space-xs) var(--vt-space-xs) var(--vt-space-sm) var(--vt-color-faint);
+  }
+  .deep :global(.cta.light:focus-visible) {
+    outline-color: var(--vt-color-cream);
+  }
+
   .cta-band :global(.neu-card.band) {
     display: flex;
     flex-direction: column;

@@ -9,15 +9,30 @@
     "home": "Beautica — на головну",
     "primaryNav": "Основна навігація"
   },
+  "nav": {
+    "home": "Головна",
+    "clients": "Клієнтам",
+    "masters": "Майстрам",
+    "mastersMore": "і салонам"
+  },
+  "band": {
+    "title": "Beautica — безкоштовно в Google Play"
+  },
   "footer": {
     "rights": "© {year} Beautica",
     "privacy": "Політика конфіденційності",
     "terms": "Умови користування",
     "deleteAccount": "Видалити акаунт",
-    "support": "Підтримка",
-    "nav": "Правова інформація",
-    "forMasters": "Для майстрів і салонів",
-    "guides": "Поради"
+    "nav": "Підвал",
+    "tagline": "Бюті платформа для клієнтів і майстрів краси.",
+    "mailLead": "Є питання? Напишіть нам:",
+    "groupPages": "Розділи",
+    "groupHelp": "Допомога",
+    "home": "Головна",
+    "forClients": "Клієнтам",
+    "forMasters": "Майстрам і салонам",
+    "guides": "Поради",
+    "supportLink": "Як з нами зв'язатися"
   },
   "index": {
     "metaTitle": "Beautica — бюті платформа: майстри краси і запис онлайн",

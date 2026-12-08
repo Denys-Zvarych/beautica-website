@@ -13,6 +13,7 @@ import Header from "./Header.astro";
 import Footer from "./Footer.astro";
 import { t, defaultLocale } from "../i18n/t";
 import Analytics from "./Analytics.astro";
+import footerCss from "../styles/footer.css?raw";
 
 interface Props {
   title: string;
@@ -28,6 +29,10 @@ interface Props {
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   /** Hide the header (a hero page that already shows the logo). Default false. */
   hideHeader?: boolean;
+  /** Tab header (phase 069): sticky tab row. Default false. */
+  headerSticky?: boolean;
+  /** Footer v2: the current section's row gets aria-current="page". Default none. */
+  footerCurrent?: "home" | "clients" | "masters" | "guides";
   /** Hide the footer (the booking-link pages are one app-like column with its own bottom bar). Default false. */
   hideFooter?: boolean;
   /** Preload the two Latin font files too (default true). The link pages skip them: their Latin glyphs are digits and punctuation, which their small Latin core (book.css) covers, so the big files are never requested there. */
@@ -48,7 +53,7 @@ interface Props {
   modal?: boolean;
 }
 
-const { hideHeader = false, hideFooter = false, noReferrer = false, referrerPolicy = "no-referrer", preloadLatin = true, basicLatin = false, preconnect, preconnectImage, analytics = true, modal = false, ...seo } = Astro.props;
+const { hideHeader = false, hideFooter = false, headerSticky = false, footerCurrent, noReferrer = false, referrerPolicy = "no-referrer", preloadLatin = true, basicLatin = false, preconnect, preconnectImage, analytics = true, modal = false, ...seo } = Astro.props;
 const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) must never carry analytics, even if a caller forgets the prop
 ---
 
@@ -72,16 +77,17 @@ const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) mu
     {preloadLatin && <link rel="preload" as="font" type="font/woff2" href={basicLatin ? comfortaaBasic : comfortaaLat} crossorigin />}
     <Seo {...seo} />
     {withAnalytics && <Analytics />}
+    {!hideFooter && <style is:inline set:html={footerCss} />}
     <slot name="head" />
   </head>
   <body>
     {!modal && <a class="skip-link" href="#main">{t("a11y.skipToContent")}</a>}
     {!hideHeader && (
-      <Header actions={Astro.slots.has("header-actions")}>
+      <Header actions={Astro.slots.has("header-actions")} sticky={headerSticky}>
         <slot name="header-actions" />
       </Header>
     )}
     <slot />
-    {!hideFooter && <Footer />}
+    {!hideFooter && <Footer current={footerCurrent} />}
   </body>
 </html>

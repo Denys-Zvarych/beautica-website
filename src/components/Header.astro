@@ -5,12 +5,14 @@ import { t } from "../i18n/t";
 interface Props {
   /** The info pages put a HeaderActions (at most 3 links + the store chip) into the default slot and set this, which switches the wordmark to its compact size. No hamburger, ever. Default off. */
   actions?: boolean;
+  /** Tab header (phase 069): the bar sticks to the top; below 1024 px row 1 (logo + store button) scrolls away and only the tab row stays pinned. Default off. */
+  sticky?: boolean;
 }
 
-const { actions = false } = Astro.props;
+const { actions = false, sticky = false } = Astro.props;
 ---
 
-<header class:list={["site-header", { "has-actions": actions }]}>
+<header class:list={["site-header", { "has-actions": actions, sticky }]}>
   <div class="vt-container bar">
     <a class="brand" href="/" aria-label={t("a11y.home")}>
       <LogoTile size="header" eager />
@@ -33,6 +35,19 @@ const { actions = false } = Astro.props;
     justify-content: space-between;
     gap: var(--vt-space-md);
     min-height: calc(var(--vt-touch-min) + var(--vt-space-md));
+  }
+  /* Sticky tab header (preview D): the negative top is row 1's height (padding xs + 48 px brand + row gap xs), so it scrolls out and the tab row pins. */
+  .sticky {
+    position: sticky;
+    top: calc((var(--vt-touch-min) + var(--vt-space-sm)) * -1);
+    z-index: 10;
+    background: var(--vt-color-base);
+    border-bottom: var(--vt-app-hair) solid var(--vt-color-base-emphasis);
+  }
+  @media (min-width: 1024px) {
+    .sticky {
+      top: 0;
+    }
   }
   .brand {
     display: inline-flex;

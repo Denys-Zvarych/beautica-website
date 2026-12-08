@@ -5,6 +5,8 @@
 // Optional `name` + `value` (button only): which of several submit buttons of one form was pressed (no-JS admin forms).
 // Optional `type` ("submit" | "button") renders a <button> with the same classes instead of a link; `id` for scripts.
 // Optional `disabled` (button only): a permanently unavailable action; muted, no lift, not-allowed cursor. Default off = unchanged.
+// Optional `tone="light"`: the cream face with deep text (the closing band's button on the deep face); same size, radius and press. Its rules live in CtaBand (the only user), not here.
+// Optional `rel` + `data` (link only): `rel` and data-* pass-through (analytics `data-event`), as on Chip.
 // Optional `spinner` (button only): reserves a pure-CSS ring + a `.lbl` label span; the ring shows while a script sets aria-busy="true".
 import Icon, { type IconName } from "./Icon.astro";
 interface Props {
@@ -17,19 +19,23 @@ interface Props {
   name?: string;
   value?: string;
   disabled?: boolean;
+  tone?: "light";
+  rel?: string;
+  data?: Record<string, string>;
 }
-const { href, type, id, icon, class: className, spinner = false, name, value, disabled = false } = Astro.props;
+const { href, type, id, icon, class: className, spinner = false, name, value, disabled = false, tone, rel, data } = Astro.props;
+const dataAttrs = data ? Object.fromEntries(Object.entries(data).map(([k, v]) => [`data-${k}`, v])) : {};
 ---
 
 {
   type ? (
-    <button class:list={["cta vt-cta", { off: disabled }, className]} type={type} id={id} name={name} value={value} disabled={disabled || undefined}>
+    <button class:list={["cta vt-cta", { off: disabled, light: tone === "light" }, className]} type={type} id={id} name={name} value={value} disabled={disabled || undefined}>
       {icon && <Icon name={icon} />}
       {spinner && <span class="spin" aria-hidden="true" />}
       {spinner ? <span class="lbl"><slot /></span> : <slot />}
     </button>
   ) : (
-    <a class:list={["cta vt-cta", className]} href={href} id={id}>
+    <a class:list={["cta vt-cta", { light: tone === "light" }, className]} href={href} id={id} rel={rel} {...dataAttrs}>
       {icon && <Icon name={icon} />}
       <slot />
     </a>

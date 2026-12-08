@@ -1,5 +1,6 @@
 ---
 // Guides hub (phase 064): /porady. Cards grouped as in the approved design (seo-guide.html #hub).
+import { siteTabs } from "../lib/nav";
 import { getCollection } from "astro:content";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
@@ -8,6 +9,7 @@ import Chip from "../components/Chip.astro";
 import Icon from "../components/Icon.astro";
 import { t } from "../i18n/t";
 import { breadcrumbList } from "../lib/jsonld";
+import "../styles/guides-display.css"; // after Layout: the hub H1 fallback
 import "../styles/info.css";
 import "../styles/fonts-legal.css"; // after Layout: small Latin basic faces (hub text is Cyrillic + ASCII), same as the articles
 
@@ -25,8 +27,8 @@ const jsonLd = breadcrumbList([
 ]);
 ---
 
-<Layout title={t("guides.hubMetaTitle")} description={t("guides.hubDescription")} canonicalPath="/porady" jsonLd={jsonLd} basicLatin>
-  <HeaderActions slot="header-actions" links={[{ href: "/dlia-maistriv", label: t("guides.navMasters") }, { href: "/porady", label: t("guides.navGuides"), current: true }]} />
+<Layout title={t("guides.hubMetaTitle")} description={t("guides.hubDescription")} canonicalPath="/porady" jsonLd={jsonLd} basicLatin headerSticky footerCurrent="guides">
+  <HeaderActions slot="header-actions" store links={siteTabs("guides")} />
   <main id="main">
     <div class="vt-container">
       <nav aria-label={t("guides.crumbsLabel")}>

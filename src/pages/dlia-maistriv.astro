@@ -1,4 +1,5 @@
 ---
+import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
 import ShotPlate from "../components/ShotPlate.astro";
@@ -42,6 +43,8 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
 ---
 
 <Layout
+  headerSticky
+  footerCurrent="masters"
   title={t("b2b.metaTitle")}
   description={t("b2b.metaDescription")}
   jsonLd={jsonLd}
@@ -49,7 +52,7 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
   imageAlt={t("b2b.h1")}
 >
   <ShotPlate slot="head" />
-  <HeaderActions slot="header-actions" store links={[{ href: "/dlia-maistriv", label: t("header.forMasters"), current: true }, { href: "/porady", label: t("guides.navGuides"), wideOnly: true }]} />
+  <HeaderActions slot="header-actions" store links={siteTabs("masters")} />
   <main id="main">
     <div class="vt-container">
       <nav aria-label={t("b2b.crumbsLabel")}>

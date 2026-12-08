@@ -7,6 +7,6 @@ if (!entry) throw new Error("legal: uk/privacy.md is missing");
 const { Content, headings } = await render(entry);
 ---
 
-<LegalPage {...entry.data} path="/privacy" headings={headings}>
+<LegalPage {...entry.data} path="/privacy" headerNav headings={headings}>
   <Content />
 </LegalPage>

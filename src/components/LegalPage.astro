@@ -10,6 +10,7 @@ import type { IconName } from "./Icon.astro";
 import { t } from "../i18n/t";
 import HeaderActions from "./HeaderActions.astro";
 import { breadcrumbList } from "../lib/jsonld";
+import { siteTabs } from "../lib/nav";
 
 interface Props {
   title: string;
@@ -36,13 +37,15 @@ interface Props {
   /** Extra JSON-LD nodes (e.g. Article) next to the BreadcrumbList. */
   extraJsonLd?: Record<string, unknown>[];
   ogType?: string;
-  /** Header with the «Майстрам» / «Поради» links. */
+  /** Header with the 4 site tabs («Поради» is current on /porady*; none on legal pages) and the store button. */
   headerNav?: boolean;
   /** Link under the content; default «На головну» to `/`. */
   back?: { href: string; label: string };
+  /** Footer row marked aria-current (guide articles pass "guides"). Default none: legal pages show no active row. */
+  footerCurrent?: "home" | "clients" | "masters" | "guides";
 }
 
-const { title, metaTitle, description, version, updated, path, headings, cta, dateLabel = t("legal.effective"), published, lead, crumbs, extraJsonLd = [], ogType, headerNav = false, back } = Astro.props;
+const { title, metaTitle, description, version, updated, path, headings, cta, dateLabel = t("legal.effective"), published, lead, crumbs, extraJsonLd = [], ogType, headerNav = false, back, footerCurrent } = Astro.props;
 const fmt = (d: Date) => d.toLocaleDateString("uk-UA", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 const toc = headings.filter((h) => h.depth === 2);
@@ -61,8 +64,8 @@ const jsonLd = [
 ];
 ---
 
-<Layout title={metaTitle} description={description} canonicalPath={path} jsonLd={jsonLd} ogType={ogType} basicLatin>
-  {headerNav && <HeaderActions slot="header-actions" links={[{ href: "/dlia-maistriv", label: t("guides.navMasters") }, { href: "/porady", label: t("guides.navGuides"), current: path === "/porady" }]} />}
+<Layout title={metaTitle} description={description} canonicalPath={path} jsonLd={jsonLd} ogType={ogType} basicLatin headerSticky={headerNav} footerCurrent={footerCurrent}>
+  {headerNav && <HeaderActions slot="header-actions" store links={siteTabs(path.startsWith("/porady") ? "guides" : undefined)} />}
   <main id="main" class="legal">
     <div class="vt-container column">
       {

@@ -1,0 +1,26 @@
+/* H1 fallback of the guides (/porady hub + articles). Their titles are long Cyrillic lines that wrap to 3-5 lines at 360 px, and Comfortaa 700 is wider than the shared
+   Arial-based fallback for Cyrillic letters (~5%) and narrower for digits and punctuation (~8%), so the swap added or dropped a line (CLS 0.028 hub, 0.025-0.030 articles).
+   Measured over the hub + the 9 titles at 320-768 px: the line count of the real face is kept in 62 of 63 cases (all at 320 and 360 px). Own family so the info pages' tuned
+   display faces (info.css) and every other Comfortaa text stay as they are; Latin letters and spaces fall through to the shared "Comfortaa Fallback" faces. Ascent/descent keep
+   the same absolute metrics (74.95% x 117.54% of the base face). Import after Layout/LegalPage. */
+@font-face {
+  font-family: "Comfortaa Fallback Guides";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0400-04FF,U+2116;
+  size-adjust: 123%;
+  ascent-override: 71.62%;
+  descent-override: 19.02%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Comfortaa Fallback Guides";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0021-0040,U+005B-0060,U+007B-009F;
+  size-adjust: 108%;
+  ascent-override: 81.56%;
+  descent-override: 21.67%;
+  line-gap-override: 0%;
+}
+h1.vt-display {
+  font-family: "Comfortaa", "Comfortaa Fallback Guides", "Comfortaa Fallback", ui-rounded, system-ui, sans-serif;
+}

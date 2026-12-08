@@ -1,29 +1,48 @@
 ---
 // The hero download group (home + /dlia-maistriv): Google Play chip, «Скоро в App Store» chip, caption centred under them.
+// `cta` (phase 069, preview D `.dl`): Google Play as a CtaButton, «Скоро в App Store» as a plain label; `tone="light"` = cream button + cream label (on the deep band);
+// (the cta-mode rules live in CtaBand, its only user); `caption={false}` drops the caption line. Defaults = today's chips + caption.
 // One component for both pages; `placement` feeds the store_click event (README § 10, no new event).
 import Chip from "./Chip.astro";
+import CtaButton from "./CtaButton.astro";
+import Icon from "./Icon.astro";
 import { t } from "../i18n/t";
 import { PLAY_STORE_URL } from "../lib/appLinks";
 
 interface Props {
   placement?: string;
+  cta?: boolean;
+  caption?: boolean;
+  tone?: "light";
 }
-const { placement = "hero" } = Astro.props;
+const { placement = "hero", cta = false, caption = true, tone } = Astro.props;
 ---
 
-<div class="cta-group">
-  <ul class="chips">
-    <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
-    <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
-  </ul>
-  <p class="vt-card-title caption">{t("download.caption")}</p>
-</div>
+{
+  cta ? (
+    <div class="dl-group">
+      <div class="dl">
+        <CtaButton icon="google-play" tone={tone} href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</CtaButton>
+        <span class:list={["soon", { light: tone === "light" }]}><Icon name="app-store" />{t("index.soonAppStore")}</span>
+      </div>
+      {caption && <p class="vt-card-title caption">{t("download.caption")}</p>}
+    </div>
+  ) : (
+    <div class="cta-group">
+      <ul class="chips">
+        <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
+        <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
+      </ul>
+      {caption && <p class="vt-card-title caption">{t("download.caption")}</p>}
+    </div>
+  )
+}
 
 <style>
   .cta-group {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start; /* flush with the hero text column */
     gap: var(--vt-space-sm);
     width: fit-content;
     max-width: 100%;
@@ -31,7 +50,7 @@ const { placement = "hero" } = Astro.props;
   .chips {
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     gap: var(--vt-space-sm);
     margin: 0;
     padding: 0;
@@ -49,7 +68,7 @@ const { placement = "hero" } = Astro.props;
   }
   .caption {
     text-wrap: balance;
-    text-align: center;
+    text-align: start;
   }
   @media (min-width: 600px) {
     .chips {
