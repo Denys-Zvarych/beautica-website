@@ -13,6 +13,7 @@ import Header from "./Header.astro";
 import Footer from "./Footer.astro";
 import { t, defaultLocale } from "../i18n/t";
 import Analytics from "./Analytics.astro";
+import footerCss from "../styles/footer.css?raw";
 
 interface Props {
   title: string;
@@ -76,6 +77,7 @@ const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) mu
     {preloadLatin && <link rel="preload" as="font" type="font/woff2" href={basicLatin ? comfortaaBasic : comfortaaLat} crossorigin />}
     <Seo {...seo} />
     {withAnalytics && <Analytics />}
+    {!hideFooter && <style is:inline set:html={footerCss} />}
     <slot name="head" />
   </head>
   <body>
