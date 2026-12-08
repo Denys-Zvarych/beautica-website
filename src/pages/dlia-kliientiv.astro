@@ -216,45 +216,6 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
     }
   }
 
-  /* «Чому клієнтам зручно»: the .features cards of /dlia-maistriv; from 600 to 1023 the last of an odd count spans the row (no orphan half). */
-  .features {
-    display: grid;
-    gap: var(--vt-space-lg);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .features li {
-    display: flex;
-  }
-  .features :global(.neu-card.feature) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--vt-space-sm);
-    width: 100%;
-  }
-  .features p {
-    margin: 0;
-  }
-  @media (min-width: 600px) {
-    .features {
-      grid-template-columns: 1fr 1fr;
-    }
-  }
-  @media (min-width: 600px) {
-    .features > li:last-child:nth-child(odd) {
-      grid-column: 1 / -1;
-    }
-  }
-  @media (min-width: 1024px) {
-    .features {
-      grid-template-columns: repeat(3, 1fr);
-    }
-    .features > li:last-child:nth-child(odd) {
-      grid-column: auto;
-    }
-  }
-
   /* «Запис за посиланням — без застосунку»: NeuCard emphasis + IconWell, no screenshot (no real capture of the web link page exists). */
   :global(.neu-card.link-card) {
     display: grid;

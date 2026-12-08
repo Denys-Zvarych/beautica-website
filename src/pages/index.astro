@@ -4,18 +4,22 @@ import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
 import ShotPlate from "../components/ShotPlate.astro";
 import "../styles/info.css";
+import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
 import IconWell from "../components/IconWell.astro";
+import CtaBand from "../components/CtaBand.astro";
+import Chip from "../components/Chip.astro";
+import Icon, { type IconName } from "../components/Icon.astro";
 import NeuCard from "../components/NeuCard.astro";
-import SplitCard from "../components/SplitCard.astro";
 import ShotFrame from "../components/ShotFrame.astro";
 import { t } from "../i18n/t";
 import { PLAY_STORE_URL } from "../lib/appLinks";
 import { BRAND_ALTERNATE_NAMES, organization, webSite, mobileApplication } from "../lib/jsonld";
-import search from "../assets/app/search-results.png";
-import profile from "../assets/app/master-profile.png";
+import searchPoster from "../assets/app/play/client-02-search.png";
+import calendarPoster from "../assets/app/play/master-03-calendar.png";
 import pickTime from "../assets/app/pick-time.png";
 import calendar from "../assets/app/master-calendar-3day.png";
+import clientHome from "../assets/app/client-home.png";
 
 const site = new URL("/", Astro.site as URL).href;
 const jsonLd = [
@@ -23,10 +27,16 @@ const jsonLd = [
   webSite({ name: t("site.name"), url: site, inLanguage: "uk" }),
   mobileApplication({ name: t("site.name"), url: site, downloadUrl: PLAY_STORE_URL, inLanguage: "uk" }),
 ];
-const steps = [
-  { img: search, alt: t("shots.search"), cap: t("shots.capSearch"), title: t("index.step1") },
-  { img: profile, alt: t("shots.profile"), cap: t("shots.capProfile"), title: t("index.step2") },
-  { img: pickTime, alt: t("shots.pickTime"), cap: t("shots.capPickTime"), title: t("index.step3") },
+const duo = [
+  { src: searchPoster, alt: t("shots.search") },
+  { src: calendarPoster, alt: t("index.duoCalendarAlt") },
+];
+const clientSteps = [1, 2, 3].map((n) => t(`index.step${n}`));
+const masterSteps = [1, 2, 3].map((n) => t(`b2b.s${n}t`));
+const why: { icon: IconName; title: string; text: string }[] = [
+  { icon: "calendar", title: t("index.why1t"), text: t("index.why1") },
+  { icon: "link", title: t("index.why2t"), text: t("index.why2") },
+  { icon: "bell", title: t("index.why3t"), text: t("index.why3") },
 ];
 ---
 
@@ -43,38 +53,79 @@ const steps = [
   <HeaderActions slot="header-actions" store links={siteTabs("home")} />
   <main id="main">
     <div class="vt-container">
-      <Hero h1={t("index.h1")} lead={t("index.lead")} shot={search} shotAlt={t("shots.search")} shotCaption={t("shots.capSearch")} />
+      <Hero h1={t("index.h1")} lead={t("index.lead")} download={false} duo={duo} duoLabel={t("index.duoLabel")} />
 
-      <section class="section" aria-labelledby="h-find">
-        <div class="find">
-          <h2 class="vt-heading" id="h-find">{t("index.findTitle")}</h2>
-          <p class="vt-prose">{t("index.findText")}</p>
+      <section class="section" aria-labelledby="h-hs">
+        <div class="sec-head">
+          <h2 class="vt-heading" id="h-hs">{t("index.hsTitle")}</h2>
+          <p class="vt-prose">{t("index.hsLead")}</p>
         </div>
+        <ol class="hs">
+          <li data-reveal>
+            <NeuCard class="hs-side">
+              <h3 class="vt-card-title">{t("index.hsClientT")}</h3>
+              <p class="vt-prose">{t("index.hsClient")}</p>
+              <ShotFrame src={pickTime} alt={t("index.hsClientAlt")} width={200} phoneWidth={192} />
+              <a class="txt-link" href="/dlia-kliientiv"><span class="vt-u">{t("index.hsToClients")}</span><Icon name="arrow-forward" /></a>
+            </NeuCard>
+          </li>
+          <li class="hs-link" data-reveal aria-hidden="true"><Chip selected icon="calendar">{t("index.hsChip")}</Chip></li>
+          <li data-reveal>
+            <NeuCard class="hs-side">
+              <h3 class="vt-card-title">{t("index.hsMasterT")}</h3>
+              <p class="vt-prose">{t("index.hsMaster")}</p>
+              <ShotFrame src={calendar} alt={t("index.hsMasterAlt")} width={200} phoneWidth={192} />
+              <a class="txt-link" href="/dlia-maistriv"><span class="vt-u">{t("index.hsToMasters")}</span><Icon name="arrow-forward" /></a>
+            </NeuCard>
+          </li>
+        </ol>
       </section>
 
       <section class="section" aria-labelledby="h-how">
         <h2 class="vt-heading" id="h-how">{t("index.howTitle")}</h2>
-        <ol class="steps-grid">
+        <ul class="lanes">
           {
-            steps.map((s) => (
+            [
+              { title: t("index.laneClients"), items: clientSteps },
+              { title: t("index.laneMasters"), items: masterSteps },
+            ].map((l) => (
               <li data-reveal>
-                <NeuCard class="step">
-                  <ShotFrame src={s.img} alt={s.alt} caption={s.cap} width={240} phoneWidth={168} />
-                  <h3 class="vt-card-title">{s.title}</h3>
+                <NeuCard class="lane">
+                  <h3 class="vt-card-title">{l.title}</h3>
+                  <ol class="steps compact">
+                    {l.items.map((s) => (
+                      <li>
+                        <div>
+                          <h4 class="vt-card-title">{s}</h4>
+                        </div>
+                      </li>
+                    ))}
+                  </ol>
                 </NeuCard>
               </li>
             ))
           }
-        </ol>
-        <div class="remind">
-          <IconWell icon="bell" />
-          <p class="vt-prose">{t("index.remind")}</p>
-        </div>
+        </ul>
       </section>
 
-      <section class="section" aria-labelledby="h-biz">
-        <SplitCard id="h-biz" title={t("index.bizTitle")} text={t("index.bizText")} ctaLabel={t("index.bizCta")} href="/dlia-maistriv" shot={calendar} shotAlt={t("shots.calendar")} shotCaption={t("shots.capCalendar")} />
+      <section class="section" aria-labelledby="h-why">
+        <h2 class="vt-heading" id="h-why">{t("index.whyTitle")}</h2>
+        <ul class="features">
+          {
+            why.map((f) => (
+              <li data-reveal>
+                <NeuCard as="article" class="feature">
+                  <IconWell icon={f.icon} />
+                  <h3 class="vt-card-title">{f.title}</h3>
+                  <p class="vt-prose">{f.text}</p>
+                </NeuCard>
+              </li>
+            ))
+          }
+        </ul>
       </section>
+
+      <CtaBand tone="deep" cta title={t("band.title")} text={t("index.bandText")} placement="home_band" shots={[clientHome, calendar]} />
     </div>
   </main>
 </Layout>
@@ -90,94 +141,154 @@ const steps = [
   h2 {
     text-wrap: balance;
   }
-  .find {
-    display: flex;
-    flex-direction: column;
-    gap: var(--vt-space-md);
+  .sec-head {
+    display: grid;
+    gap: var(--vt-space-sm);
+    margin-bottom: var(--vt-space-lg);
     max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
   }
-  .find p {
+  .sec-head h2,
+  .sec-head p {
     margin: 0;
   }
-  .steps-grid {
+  .sec-head :global(h2) {
+    margin-bottom: 0;
+  }
+
+  /* Handshake (preview D .hs): two NeuCard faces joined by a «Запис» chip; stacked below 768 px, the dashed link vertical. */
+  .hs {
+    display: grid;
+    gap: var(--vt-space-md);
+    justify-items: center;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hs > li:not(.hs-link) {
+    width: 100%;
+    display: flex;
+  }
+  .hs :global(.neu-card.hs-side) {
+    display: grid;
+    gap: var(--vt-space-md);
+    justify-items: center;
+    width: 100%;
+    padding: var(--vt-space-lg) var(--vt-space-md);
+    text-align: center;
+  }
+  .hs :global(.hs-side h3),
+  .hs :global(.hs-side p) {
+    margin: 0;
+  }
+  .hs :global(.hs-side p) {
+    max-width: 34ch;
+  }
+  .hs :global(.hs-side .shot-frame) {
+    width: min(52vw, calc(var(--vt-touch-min) * 4));
+  }
+  .hs-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    width: var(--vt-space-xs);
+    min-height: calc(var(--vt-touch-min) * 1.75);
+  }
+  .hs-link::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    border-left: calc(var(--vt-app-hair) * 2) dashed var(--vt-color-accent);
+  }
+  .hs-link :global(.chip) {
+    position: relative;
+    white-space: nowrap;
+  }
+  .txt-link {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--vt-space-xs);
+    min-height: var(--vt-touch-min);
+    color: var(--vt-color-accent-deep);
+    font: 700 var(--vt-fs-card-title) / 1.2 var(--vt-font-display);
+  }
+  .txt-link :global(.icon) {
+    margin: 0;
+    transition: transform var(--vt-dur-fast) var(--vt-ease);
+  }
+  @media (hover: hover) {
+    .txt-link:hover :global(.icon) {
+      transform: translateX(var(--vt-lift));
+    }
+  }
+  .txt-link:focus-visible :global(.icon) {
+    transform: translateX(var(--vt-lift));
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .txt-link :global(.icon) {
+      transition: none;
+    }
+    .txt-link:hover :global(.icon),
+    .txt-link:focus-visible :global(.icon) {
+      transform: none;
+    }
+  }
+
+  /* «Як це працює»: two lanes, each a NeuCard holding the numbered .steps of /dlia-maistriv (titles only). */
+  .lanes {
     display: grid;
     gap: var(--vt-space-lg);
     margin: 0;
     padding: 0;
     list-style: none;
-    counter-reset: s;
   }
-  .steps-grid li {
-    counter-increment: s;
+  .lanes > li {
+    display: flex;
   }
-  /* The showcase card on the left (2.5 touch targets wide), number + title on the right; no alternating. */
-  :global(.neu-card.step) {
-    display: grid;
-    grid-template-columns: calc(var(--vt-touch-min) * 2.5) minmax(0, 1fr);
-    gap: var(--vt-space-md);
-    align-items: center;
-    padding: var(--vt-space-md);
-  }
-  .steps-grid h3 {
+  .lanes :global(.neu-card.lane) {
     display: flex;
     flex-direction: column;
-    gap: var(--vt-space-sm);
-    align-items: flex-start;
-  }
-  .steps-grid h3::before {
-    content: counter(s);
-    display: grid;
-    place-items: center;
-    width: var(--vt-touch-min);
-    height: var(--vt-touch-min);
-    border-radius: var(--vt-radius-pill);
-    background: var(--vt-gradient-accent);
-    box-shadow: var(--vt-shadow-extruded-button-accent);
-    font: var(--vt-fw-heading) var(--vt-fs-heading) / 1 var(--vt-font-display);
-    color: var(--vt-color-cream);
-  }
-  .remind {
-    display: flex;
-    align-items: center;
     gap: var(--vt-space-md);
-    margin: var(--vt-space-xl) 0 0;
+    width: 100%;
   }
-  .remind p {
+  .lanes :global(.lane h3) {
     margin: 0;
-    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
   }
   @media (min-width: 768px) {
     h2 {
       text-wrap: wrap;
     }
-  }
-  @media (min-width: 600px) {
-    :global(.neu-card.step) {
-      grid-template-columns: calc(var(--vt-touch-min) * 3.5) minmax(0, 1fr);
-      padding: var(--vt-space-lg);
-      gap: var(--vt-space-lg);
+    main {
+      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+    }
+    .lanes {
+      grid-template-columns: 1fr 1fr;
+    }
+    .hs {
+      grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+      align-items: center;
+      gap: 0;
+    }
+    .hs-link {
+      width: calc(var(--vt-touch-min) * 2.5);
+      min-height: var(--vt-touch-min);
+    }
+    .hs-link::before {
+      inset-block: auto;
+      top: 50%;
+      left: 0;
+      right: 0;
+      border-left: 0;
+      border-top: calc(var(--vt-app-hair) * 2) dashed var(--vt-color-accent);
+    }
+    .hs :global(.hs-side .shot-frame) {
+      width: min(100%, calc(var(--vt-touch-min) * 4.2));
     }
   }
   @media (min-width: 1024px) {
-    .steps-grid {
-      grid-template-columns: repeat(3, 1fr);
-      gap: var(--vt-space-xl);
-    }
-    :global(.neu-card.step) {
-      grid-template-columns: 1fr;
-      justify-items: center;
-      text-align: center;
-    }
-    :global(.neu-card.step .shot-frame) {
-      width: min(100%, calc(var(--vt-touch-min) * 5));
-    }
-    .steps-grid h3 {
-      align-items: center;
-    }
-  }
-  @media (min-width: 768px) {
-    main {
-      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+    .hs :global(.neu-card.hs-side) {
+      padding: var(--vt-space-xl);
     }
   }
 </style>
