@@ -1,4 +1,5 @@
 ---
+import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
 import ShotPlate from "../components/ShotPlate.astro";
@@ -30,6 +31,8 @@ const steps = [
 ---
 
 <Layout
+  headerSticky
+  footerCurrent="home"
   title={t("index.metaTitle")}
   description={t("index.metaDescription")}
   jsonLd={jsonLd}
@@ -37,7 +40,7 @@ const steps = [
   imageAlt={t("index.h1")}
 >
   <ShotPlate slot="head" />
-  <HeaderActions slot="header-actions" store links={[{ href: "/dlia-maistriv", label: t("header.forMasters") }, { href: "/porady", label: t("guides.navGuides"), wideOnly: true }]} />
+  <HeaderActions slot="header-actions" store links={siteTabs("home")} />
   <main id="main">
     <div class="vt-container">
       <Hero h1={t("index.h1")} lead={t("index.lead")} shot={search} shotAlt={t("shots.search")} shotCaption={t("shots.capSearch")} />

@@ -1,29 +1,32 @@
 ---
-// The header's links (at most 3) and the compact Google Play chip: info pages only (home, /dlia-maistriv). It lives outside Header so the Chip and
-// these rules are not shipped, inline, to the booking, legal and admin pages that use Layout without them. Put it in Layout's `header-actions` slot.
-import Chip from "./Chip.astro";
+// The header's tab row and the compact Google Play button: info pages only (home, /dlia-maistriv, guides). It lives outside Header so these rules
+// are not shipped, inline, to the booking, legal and admin pages that use Layout without them. Put it in Layout's `header-actions` slot.
+// Phase 069 (WEB-85): `links` are drawn as one segmented tab track (row 2 below 1024 px, centred in row 1 from 1024 px); the store button wears the CtaButton face.
+// (The pre-069 plain link row + Chip variant had no caller left and was dropped with its rules.)
+import CtaButton from "./CtaButton.astro";
 import { t } from "../i18n/t";
 import { PLAY_STORE_URL } from "../lib/appLinks";
 
 interface Props {
-  /** At most 3 links; the footer carries the rest. */
-  links?: { href: string; label: string; current?: boolean; wideOnly?: boolean }[];
+  /** At most 4 tabs; the footer carries the rest. `more` = the «і салонам» tail of a tab, shown from 600 px. */
+  links?: { href: string; label: string; current?: boolean; more?: string }[];
   /** «Завантажити» on phones, «Завантажити в Google Play» from 768 px. Default off. */
   store?: boolean;
 }
 
 const { links = [], store = false } = Astro.props;
-if (links.length > 3) throw new Error("HeaderActions: at most 3 links (footer carries the rest)");
+if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer carries the rest)");
 ---
 
 {
   links.length > 0 && (
-    <nav aria-label={t("a11y.primaryNav")}>
-      <ul>
+    <nav class="aud" aria-label={t("a11y.primaryNav")}>
+      <ul class="seg">
         {links.map((l) => (
-          <li class={l.wideOnly ? "wide-only" : undefined}>
-            <a class="link vt-label" href={l.href} aria-current={l.current ? "page" : undefined}>
-              <span class="vt-u">{l.label}</span>
+          <li>
+            <a class="seg-link" href={l.href} aria-current={l.current ? "page" : undefined}>
+              {l.label}
+              {l.more && <span class="seg-more">&nbsp;{l.more}</span>}
             </a>
           </li>
         ))}
@@ -33,26 +36,32 @@ if (links.length > 3) throw new Error("HeaderActions: at most 3 links (footer ca
 }
 {
   store && (
-    <Chip class="hdr-cta" icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement: "header" }}>
+    <CtaButton class="hdr-btn" icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement: "header" }}>
       <span>{t("header.download")}<span class="full">{t("header.downloadFull")}</span></span>
-    </Chip>
+    </CtaButton>
   )
 }
 
 <style>
-  /* The bar's right group and the compact wordmark exist only with actions (Header's `actions` prop adds `.right` and `.word`), so their rules live here. */
+  /* Preview D preview.css:9-56. The bar's right group and the compact wordmark exist only with actions (Header's `actions` prop adds `.right` and `.word`).
+     Row 1 = logo + store button, row 2 = the tab track; from 1024 px one row. */
   :global(.site-header.has-actions .bar) {
-    gap: var(--vt-space-sm);
-  }
-  :global(.site-header.has-actions .brand) {
-    gap: var(--vt-space-xs);
-    min-width: var(--vt-touch-min);
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "brand cta" "aud aud";
+    align-items: center;
+    gap: var(--vt-space-xs) var(--vt-space-sm);
+    padding-block: var(--vt-space-xs) var(--vt-space-sm);
+    min-height: 0;
   }
   :global(.site-header .right) {
-    display: flex;
-    align-items: center;
-    gap: var(--vt-space-sm);
-    min-width: 0;
+    display: contents;
+  }
+  :global(.site-header.has-actions .brand) {
+    grid-area: brand;
+    justify-self: start;
+    gap: var(--vt-space-xs);
+    min-width: var(--vt-touch-min);
   }
   :global(.site-header .word) {
     display: none; /* below 360 px the wordmark gives way, the B tile stays */
@@ -60,60 +69,76 @@ if (links.length > 3) throw new Error("HeaderActions: at most 3 links (footer ca
     white-space: nowrap;
     font-size: var(--vt-fs-cta);
     letter-spacing: 0;
+    transform: translateY(calc(var(--vt-space-xs) / 2)); /* optical centre against the tile (Comfortaa caps sit ~2 px high); layout unchanged */
   }
   @media (min-width: 360px) {
     :global(.site-header .word) {
       display: inline;
     }
   }
-  ul {
-    display: flex;
-    gap: var(--vt-space-sm);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
   .full {
     display: none;
   }
-  /* A link flagged `wideOnly` (the «Поради» link) is hidden on phones: the 360 px header stays tile + wordmark + «Для майстрів» + chip. */
-  .wide-only {
+  .aud {
+    grid-area: aud;
+    min-width: 0;
+  }
+  .seg {
+    display: flex;
+    gap: var(--vt-space-xs);
+    margin: 0;
+    padding: var(--vt-space-xs);
+    list-style: none;
+    border-radius: var(--vt-radius-pill);
+    box-shadow: var(--vt-app-shadow-inset);
+    overflow-x: auto; /* only at ~320 px the four tabs can outgrow the track: it scrolls inside itself, the page never does */
+    scrollbar-width: none;
+  }
+  .seg::-webkit-scrollbar {
     display: none;
   }
-  @media (min-width: 600px) {
-    .wide-only {
-      display: list-item;
-    }
+  .seg li {
+    display: flex;
+    flex: 1 1 auto;
   }
-  .link {
-    display: inline-flex;
+  .seg-link {
+    flex: 1;
+    display: flex;
     align-items: center;
     justify-content: center;
     min-height: var(--vt-touch-min);
-    min-width: var(--vt-touch-min); /* a one-word link («Поради») is still a 48 px target */
-    padding-inline: var(--vt-space-xs);
+    padding: 0 var(--vt-space-sm);
+    border-radius: var(--vt-radius-pill);
+    white-space: nowrap;
     text-decoration: none;
+    font: 700 var(--vt-fs-card-title) / 1.15 var(--vt-font-display);
     color: var(--vt-color-accent-deep);
-    white-space: nowrap;
-    font-size: var(--vt-fs-body);
+    transition:
+      transform var(--vt-dur-fast) var(--vt-ease),
+      box-shadow var(--vt-dur-fast) var(--vt-ease);
   }
-  .link[aria-current="page"] :global(.vt-u::after) {
-    transform: scaleX(1);
+  .seg-link[aria-current="page"] {
+    background: var(--vt-gradient-accent);
+    box-shadow: var(--vt-shadow-extruded-button-accent);
+    color: var(--vt-color-cream);
   }
-  /* The store chip is the Chip component's own element: reach it with :global under the header. */
-  :global(.site-header .hdr-cta) {
-    white-space: nowrap;
-    padding-inline: calc(var(--vt-space-md) * 0.625);
-    font-size: var(--vt-fs-body);
+  @media (hover: hover) {
+    .seg-link:not([aria-current]):hover {
+      box-shadow: var(--vt-shadow-extruded-small);
+      transform: translateY(calc(var(--vt-lift) * -1));
+    }
   }
-  :global(.site-header .hdr-cta .icon) {
+  .seg-link:active {
+    transform: scale(0.98);
+  }
+  .seg-more {
+    display: none; /* «Майстрам» on phones, «Майстрам і салонам» from 600 px */
+  }
+  :global(.site-header .hdr-btn .icon) {
     display: none;
-    margin-inline-end: var(--vt-space-xs);
+    margin-inline-end: var(--vt-space-sm);
   }
-  /* Phones (< 500 px): the whole header in one row, so only its items shrink (12 px text, tighter padding);
-     from 500 px (where the full sizes fit with >= 16 px spare) the readable 14 px (the app's 11 px pill/label is too small for a web page held at arm's length); desktop keeps the app sizes. */
   @media (min-width: 500px) {
-    :global(.site-header.has-actions .bar),
     :global(.site-header.has-actions .brand) {
       gap: var(--vt-space-md);
     }
@@ -121,29 +146,58 @@ if (links.length > 3) throw new Error("HeaderActions: at most 3 links (footer ca
       font-size: var(--vt-fs-wordmark);
       letter-spacing: var(--vt-ls-wordmark);
     }
-    :global(.site-header .hdr-cta) {
-      font-size: var(--vt-fs-card-title);
-      padding-inline: var(--vt-space-sm);
-    }
-    :global(.site-header .hdr-cta .icon) {
+    :global(.site-header .hdr-btn .icon) {
       display: inline-flex;
     }
-    .link {
-      font-size: var(--vt-fs-card-title);
+  }
+  /* The store button wears the hero's CtaButton face; header size: 48 px tall (the header height is unchanged). */
+  :global(.site-header .hdr-btn) {
+    grid-area: cta;
+    justify-self: end;
+    min-height: var(--vt-touch-min);
+    padding-inline: var(--vt-space-md);
+    white-space: nowrap;
+    font-size: var(--vt-fs-cta);
+  }
+  @media (min-width: 600px) {
+    .seg-more {
+      display: inline;
+    }
+    .seg-link {
+      padding-inline: var(--vt-space-md);
     }
   }
   @media (min-width: 768px) {
     .full {
       display: inline;
     }
-    /* From 768 px the app's own 11 px label / pill sizes, as in the approved previews. */
-    :global(.site-header .hdr-cta) {
-      --icon-size: 1.25em;
-      font-size: var(--vt-fs-pill);
+    :global(.site-header .hdr-btn) {
+      padding-inline: var(--vt-space-lg);
     }
-    .link {
-      padding-inline: var(--vt-space-sm);
-      font-size: var(--vt-fs-label);
+  }
+  @media (min-width: 1024px) {
+    :global(.site-header.has-actions .bar) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: "brand aud cta";
+      column-gap: var(--vt-space-lg);
+      padding-block: var(--vt-space-sm);
+    }
+    .aud {
+      justify-self: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .seg-link {
+      transition: none;
+    }
+    .seg-link:not([aria-current]):hover,
+    .seg-link:active {
+      transform: none;
     }
   }
 </style>
+
+<script>
+  import { initClickEvents } from "../scripts/track";
+  initClickEvents();
+</script>

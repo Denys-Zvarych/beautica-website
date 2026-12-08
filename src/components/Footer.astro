@@ -1,86 +1,193 @@
 ---
+// Footer v2 (phase 069, WEB-86; preview D preview.css:177-208): one NeuCard plate with the brand (logo tile, wordmark, tagline, mail line) and two
+// groups of list rows with a chevron: «Розділи» and «Допомога». No store link (the closing band sells the app).
+// `current` puts aria-current="page" on the matching «Розділи» row.
+import NeuCard from "./NeuCard.astro";
+import LogoTile from "./LogoTile.astro";
+import Icon from "./Icon.astro";
 import { t } from "../i18n/t";
+
+interface Props {
+  current?: "home" | "clients" | "masters" | "guides";
+}
+const { current } = Astro.props;
+const pages = [
+  { id: "home", href: "/", label: t("footer.home") },
+  // TODO(070): { id: "clients", href: "/dlia-kliientiv", label: t("footer.forClients") } once the route exists (lychee stays green).
+  { id: "masters", href: "/dlia-maistriv", label: t("footer.forMasters") },
+  { id: "guides", href: "/porady", label: t("footer.guides") },
+];
+const help = [
+  { href: "/support", label: t("footer.supportLink") },
+  { href: "/delete-account", label: t("footer.deleteAccount") },
+  { href: "/privacy", label: t("footer.privacy") },
+  { href: "/terms", label: t("footer.terms") },
+];
 ---
 
-<footer class="site-footer">
-  <div class="vt-container bar">
-    <nav aria-label={t("footer.nav")}>
-      <ul class="links">
-        <li><a class="vt-body link" href="/dlia-maistriv"><span class="vt-u">{t("footer.forMasters")}</span></a></li>
-        <li><a class="vt-body link" href="/porady"><span class="vt-u">{t("footer.guides")}</span></a></li>
-        <li><a class="vt-body link" href="/privacy"><span class="vt-u">{t("footer.privacy")}</span></a></li>
-        <li><a class="vt-body link" href="/terms"><span class="vt-u">{t("footer.terms")}</span></a></li>
-        <li><a class="vt-body link" href="/delete-account"><span class="vt-u">{t("footer.deleteAccount")}</span></a></li>
-        <li><a class="vt-body link" href="/support"><span class="vt-u">{t("footer.support")}</span></a></li>
-      </ul>
-    </nav>
-    <p class="vt-body">{t("footer.rights", { year: new Date().getFullYear() })}</p>
-    <a class="vt-body link" href={`mailto:${t("site.supportEmail")}`}><span class="vt-u">{t("site.supportEmail")}</span></a>
+<footer class="site-footer ft">
+  <div class="vt-container">
+    <NeuCard class="ft-card">
+      <div class="ft-brand">
+        <a class="brand" href="/" aria-label={t("a11y.home")}>
+          <LogoTile size="header" />
+          <span class="vt-wordmark ft-word">{t("site.name")}</span>
+        </a>
+        <p class="ft-tag">{t("footer.tagline")}</p>
+        <p class="ft-mail">{t("footer.mailLead")}<a class="ft-mail-link" href={`mailto:${t("site.supportEmail")}`}><span class="vt-u">{t("site.supportEmail")}</span></a></p>
+      </div>
+      <nav class="ft-nav" aria-label={t("footer.nav")}>
+        <div class="ft-grp">
+          <p class="ft-h" id="ft-pages">{t("footer.groupPages")}</p>
+          <ul aria-labelledby="ft-pages">
+            {pages.map((p) => <li><a class="ln" href={p.href} aria-current={p.id === current ? "page" : undefined}><span class="vt-u">{p.label}</span><Icon name="expand-more" /></a></li>)}
+          </ul>
+        </div>
+        <div class="ft-grp">
+          <p class="ft-h" id="ft-help">{t("footer.groupHelp")}</p>
+          <ul aria-labelledby="ft-help">
+            {help.map((p) => <li><a class="ln" href={p.href}><span class="vt-u">{p.label}</span><Icon name="expand-more" /></a></li>)}
+          </ul>
+        </div>
+      </nav>
+    </NeuCard>
+    <p class="ft-copy">{t("footer.rights", { year: new Date().getFullYear() })}</p>
   </div>
 </footer>
 
 <style>
-  /* Stacked on phones (fixed single lines, so a font swap can never change the line count and shift the page);
-     a single row from tablet up. */
-  .bar {
+  /* One soft plate so the page ends on a light echo of the dark closing band. Words never break inside (body sets overflow-wrap:anywhere). */
+  .ft {
+    margin-top: calc(var(--vt-space-xxl) + var(--vt-space-md));
+    padding-bottom: var(--vt-space-lg);
+    overflow-wrap: normal;
+  }
+  .ft :global(.neu-card.ft-card) {
+    display: grid;
+    gap: var(--vt-space-xl);
+    padding: var(--vt-space-xl) var(--vt-space-lg);
+    border-radius: calc(var(--vt-radius-card) * 1.5);
+  }
+  .ft-brand {
     display: flex;
     flex-direction: column;
-    align-items: stretch;
-    text-align: center;
-    justify-content: center;
+    align-items: flex-start;
     gap: var(--vt-space-sm);
-    padding-block: var(--vt-space-md);
   }
-  /* Phones: two columns of 48 px rows with no gap (the rows themselves are the touch targets). */
-  .links {
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--vt-space-sm);
+    min-height: var(--vt-touch-min);
+    text-decoration: none;
+  }
+  .ft-word {
+    text-transform: uppercase;
+    font-size: var(--vt-fs-wordmark);
+    letter-spacing: var(--vt-ls-wordmark);
+    transform: translateY(calc(var(--vt-space-xs) / 2));
+  }
+  .ft-tag,
+  .ft-mail {
+    margin: 0;
+    font-size: var(--vt-fs-prose);
+    line-height: var(--vt-lh-prose);
+    color: var(--vt-color-text);
+    text-wrap: balance;
+  }
+  .ft-tag {
+    margin-top: var(--vt-space-xs);
+    max-width: 30ch;
+  }
+  .ft-mail {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    margin-top: var(--vt-space-sm);
+    color: var(--vt-color-text-secondary);
+  }
+  .ft-mail-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--vt-touch-min);
+    font-weight: 700;
+    color: var(--vt-color-accent-deep);
+    text-decoration: none;
+  }
+  .ft-nav {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    gap: var(--vt-space-xl);
+  }
+  .ft-h {
+    margin: 0 0 var(--vt-space-xs);
+    font: 700 calc(var(--vt-fs-prose) * 1.125) / 1.3 var(--vt-font-display);
+    color: var(--vt-color-text);
+  }
+  ul {
+    display: block;
     margin: 0;
     padding: 0;
     list-style: none;
   }
-  @media (min-width: 600px) {
-    .links {
-      display: flex;
-      flex-direction: column;
-      align-items: stretch;
-      gap: var(--vt-space-sm);
-    }
+  li + li {
+    border-top: var(--vt-app-hair) solid var(--vt-color-base-emphasis);
   }
-  /* The last of an odd number of links takes the full row (no orphan in one half). */
-  .links li:last-child:nth-child(odd) {
-    grid-column: 1 / -1;
-  }
-  .bar > p,
-  .link {
-    font-size: var(--vt-fs-card-title);
-  }
-  .link {
+  .ln {
     display: flex;
     align-items: center;
-    justify-content: center;
-    min-height: var(--vt-touch-min);
-    min-width: var(--vt-touch-min); /* a one-word link («Поради») is still a 48 px target */
+    justify-content: space-between;
+    gap: var(--vt-space-md);
+    min-height: calc(var(--vt-touch-min) + var(--vt-space-xs));
+    font-size: var(--vt-fs-prose);
+    line-height: 1.3;
+    color: var(--vt-color-text);
+    text-decoration: none;
+  }
+  .ln :global(.icon) {
+    --icon-size: var(--vt-space-lg);
+    --icon-gap: 0px;
+    color: var(--vt-color-accent-deep);
+    transform: rotate(-90deg);
+  }
+  .ln[aria-current="page"] {
+    font-weight: 700;
     color: var(--vt-color-accent-deep);
   }
+  .ln[aria-current="page"] :global(.vt-u::after) {
+    transform: scaleX(1);
+  }
+  @media (hover: hover) {
+    .ln:hover :global(.icon) {
+      transform: rotate(-90deg) translateY(var(--vt-lift));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .ln :global(.icon) {
+      transition: none;
+    }
+    .ln:hover :global(.icon) {
+      transform: rotate(-90deg);
+    }
+  }
+  .ft-copy {
+    margin: var(--vt-space-lg) 0 0;
+    text-align: center;
+    font-size: var(--vt-fs-prose);
+    color: var(--vt-color-text-secondary);
+  }
   @media (min-width: 768px) {
-    .link,
-    .bar > p,
-    .bar > a {
-      font-size: var(--vt-fs-body);
+    .ft :global(.neu-card.ft-card) {
+      padding: var(--vt-space-xxl);
+    }
+    .ft-nav {
+      grid-template-columns: 1fr 1fr;
+      column-gap: var(--vt-space-xxl);
     }
   }
   @media (min-width: 1024px) {
-    .bar {
-      flex-direction: row;
-      flex-wrap: wrap;
-      align-items: center;
-      column-gap: var(--vt-space-lg);
-    }
-    .links {
-      flex-direction: row;
-      align-items: center;
-      column-gap: var(--vt-space-lg);
+    .ft :global(.neu-card.ft-card) {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+      column-gap: var(--vt-space-xxl);
     }
   }
 </style>

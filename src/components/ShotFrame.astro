@@ -3,6 +3,8 @@
 // 733 px phone), near-black bezel, screen inset with radius 68, camera dot, side button. Every length is a fraction of the phone width
 // (container units on `.phone`), so the same frame renders at 124 px and at 280 px, on every page and width.
 // The raw 720x1600 Android capture is cropped to y 60..1500 (status bar and navigation bar out) in CSS; the image file is untouched.
+// `poster` (phase 069): the image IS the framed 1080 x 1920 Play store poster, so no phone chrome and no crop: a rounded 9:16 card with the extruded shadow.
+// A page that renders `poster` imports `src/styles/poster.css` (kept out of the component so the other pages do not inline it).
 // AVIF + WebP via astro:assets with explicit dimensions; lazy unless `priority` (the hero image: eager + fetchpriority high).
 import { Picture } from "astro:assets";
 
@@ -17,9 +19,11 @@ interface Props {
   width: number;
   /** Phones (< 768 px) show the shot small beside its text: its rendered CSS width in px. Adds the matching srcset widths and a `sizes` switch. */
   phoneWidth?: number;
+  /** The image is a finished store poster (1080 x 1920): shown as a rounded card, no phone frame, no crop. Default false. */
+  poster?: boolean;
   class?: string;
 }
-const { src, alt, priority = false, caption, width, phoneWidth, class: className } = Astro.props;
+const { src, alt, priority = false, caption, width, phoneWidth, poster = false, class: className } = Astro.props;
 // With a caption the phone is 733/1080 of the card wide (the store image's geometry).
 const imgW = caption ? Math.round((width * 733) / 1080) : width;
 const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), imgW, imgW * 2])].sort((a, b) => a - b);
@@ -27,6 +31,23 @@ const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []),
 const sizes = phoneWidth ? `(max-width: 767px) min(${caption ? "49vw" : "calc((100vw - 32px) * 0.42)"}, ${phoneWidth}px), ${imgW}px` : `${imgW}px`;
 ---
 
+{
+  poster ? (
+    <div class:list={["shot-frame", "poster", className]}>
+      <Picture
+        src={src}
+        alt={alt}
+        width={width * 2}
+        widths={[...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), width, width * 2])].sort((a, b) => a - b)}
+        sizes={phoneWidth ? `(max-width: 767px) ${phoneWidth}px, ${width}px` : `${width}px`}
+        formats={["avif", "webp"]}
+        fallbackFormat="webp"
+        loading={priority ? "eager" : "lazy"}
+        fetchpriority={priority ? "high" : undefined}
+        decoding="async"
+      />
+    </div>
+  ) : (
 <div class:list={["shot-frame", caption && "showcase", className]}>
   {caption && <p class="shot-cap" aria-hidden="true">{caption}</p>}
   <div class="phone">
@@ -50,6 +71,8 @@ const sizes = phoneWidth ? `(max-width: 767px) min(${caption ? "49vw" : "calc((1
   <i class="btn" aria-hidden="true"></i>
   </div>
 </div>
+  )
+}
 
 <style>
   .shot-frame {

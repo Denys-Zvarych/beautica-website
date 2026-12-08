@@ -7,6 +7,6 @@ if (!entry) throw new Error("legal: uk/terms.md is missing");
 const { Content, headings } = await render(entry);
 ---
 
-<LegalPage {...entry.data} path="/terms" headings={headings}>
+<LegalPage {...entry.data} path="/terms" headerNav headings={headings}>
   <Content />
 </LegalPage>

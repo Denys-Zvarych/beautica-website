@@ -1,6 +1,7 @@
-// Pixel-match pass QA: the phone header in one row (< 500 px, wordmark gone < 360 px), the uppercase wordmark on every page (/404 included),
-// and the ShotFrame showcase (caption copy from uk.json, store backdrop plate = one inline CSS background rule with data: URIs).
-// HTTP checks read the served HTML; layout checks run Chromium on localhost (no external network, waits on conditions only).
+// Phase 069 header (WEB-85) layout in Chromium + the wordmark and the ShotFrame showcase (caption copy from uk.json, store backdrop plate = one inline CSS
+// background rule with data: URIs). The tab list / aria-current / footer / band markup is in tests/ia-chrome.test.mjs (HTTP, no browser).
+// Layout checks run Chromium on localhost (no external network, waits on conditions only). One browser context per width, reused for every route:
+// the old per-route-per-width contexts took 280 s.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { launch, open } from "./helpers/browser.mjs";
@@ -11,118 +12,142 @@ let browser;
 before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
-const HEADER_PAGES = ["/", "/dlia-maistriv"];
-const ONE_ROW_WIDTHS = [360, 375, 400, 412, 430, 480, 500];
-const CAPS = Object.entries(uk.shots).filter(([k]) => k.startsWith("cap"));
 const decode = (s) => s.replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
+const CAPS = Object.entries(uk.shots).filter(([k]) => k.startsWith("cap"));
+const HEADER_PAGES = ["/", "/dlia-maistriv"];
+const GUIDE = "/porady/yak-zapysatysia-do-maistra-onlain";
+const ROUTES = ["/", "/dlia-maistriv", "/porady", GUIDE, "/privacy"];
+const TAB_HREFS = ["/", "/dlia-maistriv", "/porady"]; // TODO(070): + "/dlia-kliientiv"
 
-// Boxes of the four header items; null = not rendered (display:none).
-async function headerBoxes(page) {
-  return page.evaluate(() => {
+/** Run `fn(page)` in ONE context at `width`; always closes it. */
+async function atWidth(width, fn, opts = {}) {
+  const { context, page, problems } = await open(browser, { width, ...opts });
+  try {
+    await fn(page);
+    assert.deepEqual(problems, [], "console/page errors");
+  } finally {
+    await context.close();
+  }
+}
+
+// Boxes of the header parts; null = not rendered (display:none or zero box).
+const headerState = (page) =>
+  page.evaluate(() => {
     const box = (el) => {
       if (!el || getComputedStyle(el).display === "none") return null;
       const r = el.getBoundingClientRect();
-      return r.width > 0 && r.height > 0 ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom } : null;
+      return r.width > 0 && r.height > 0 ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height } : null;
     };
     const h = document.querySelector("header.site-header");
+    const seg = h.querySelector(".seg");
     return {
-      bar: box(h.querySelector(".bar")),
       tile: box(h.querySelector(".brand .tile")),
       wordmark: box(h.querySelector(".brand .vt-wordmark")),
-      forMasters: box(h.querySelector("nav a")),
-      download: box(h.querySelector("a.hdr-cta")),
+      store: box(h.querySelector("a.hdr-btn")),
+      seg: box(seg),
+      segScroll: { scrollWidth: seg.scrollWidth, clientWidth: seg.clientWidth },
+      tabs: [...seg.querySelectorAll("a.seg-link")].map((a) => ({ href: a.getAttribute("href"), text: a.innerText.replace(/\s+/g, " ").trim(), more: box(a.querySelector(".seg-more")), box: box(a) })),
       docWidth: document.documentElement.scrollWidth,
       vw: window.innerWidth,
     };
   });
-}
 
-// Same row = every item's vertical centre lies inside every other item's vertical span.
-const sameRow = (items) => items.every((a) => items.every((b) => (a.top + a.bottom) / 2 > b.top && (a.top + a.bottom) / 2 < b.bottom));
-
-describe("phone header: one row, nothing wider than the viewport", () => {
-  for (const path of HEADER_PAGES) {
-    for (const width of ONE_ROW_WIDTHS) {
-      test(`${path} @${width}: tile, «BEAUTICA», «${uk.header.forMasters}» and «${uk.header.download}» are visible in one row, no overflow`, async () => {
-        const { context, page } = await open(browser, { width });
-        try {
+describe("header tabs (WEB-85): all tabs visible, no page horizontal scroll, the track scrolls inside itself", () => {
+  for (const width of [320, 360]) {
+    test(`@${width}: every tab is rendered and >= 48 px tall, the page does not scroll sideways, on ${ROUTES.length} routes`, async () => {
+      await atWidth(width, async (page) => {
+        for (const path of ROUTES) {
           await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-          await page.locator("header.site-header a.hdr-cta").waitFor();
-          const b = await headerBoxes(page);
-          for (const k of ["tile", "wordmark", "forMasters", "download"]) assert.ok(b[k], `${k} is not visible`);
-          assert.ok(sameRow([b.tile, b.wordmark, b.forMasters, b.download]), `header wraps onto two rows: ${JSON.stringify(b)}`);
-          assert.ok(b.wordmark.right <= b.forMasters.left + 0.5, "wordmark overlaps «Для майстрів»");
-          assert.ok(b.forMasters.right <= b.download.left + 0.5, "«Для майстрів» overlaps the download chip");
-          assert.ok(b.download.right <= b.vw, `download chip leaves the viewport (${b.download.right} > ${b.vw})`);
-          assert.ok(b.docWidth <= b.vw, `horizontal scroll: document ${b.docWidth} > viewport ${b.vw}`);
-        } finally {
-          await context.close();
+          await page.locator("header.site-header a.hdr-btn").waitFor();
+          const b = await headerState(page);
+          assert.deepEqual(b.tabs.map((t) => t.href), TAB_HREFS, `${path}: tab order`);
+          for (const t of b.tabs) {
+            assert.ok(t.box, `${path}: tab «${t.href}» is hidden`);
+            assert.ok(t.box.h >= 48, `${path}: tab «${t.href}» ${t.box.h}px tall`);
+          }
+          assert.ok(b.tile && b.store, `${path}: logo tile and store button visible`);
+          assert.ok(b.store.right <= b.vw, `${path}: store button leaves the viewport`);
+          assert.ok(b.seg.right <= b.vw + 0.5 && b.seg.left >= -0.5, `${path}: tab track leaves the viewport`);
+          assert.ok(b.docWidth <= b.vw, `${path}: horizontal page scroll ${b.docWidth} > ${b.vw}`);
+          assert.equal(b.wordmark === null, width < 360, `${path}: wordmark visibility at ${width}`);
         }
       });
-    }
+    });
+
+    test(`@${width}: scrolling the track to its end reaches the last tab and the page still does not scroll sideways`, async () => {
+      await atWidth(width, async (page) => {
+        await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+        await page.locator("header.site-header .seg").waitFor();
+        const r = await page.evaluate(() => {
+          const seg = document.querySelector("header.site-header .seg");
+          const overflow = getComputedStyle(seg).overflowX;
+          seg.scrollLeft = seg.scrollWidth;
+          const last = seg.querySelector("li:last-child a").getBoundingClientRect();
+          const s = seg.getBoundingClientRect();
+          return { overflow, lastRight: last.right, segRight: s.right, pageX: window.scrollX, doc: document.documentElement.scrollWidth, vw: window.innerWidth };
+        });
+        assert.equal(r.overflow, "auto", "the track must scroll inside itself");
+        assert.ok(r.lastRight <= r.segRight + 1, `the last tab is cut off (${r.lastRight} > ${r.segRight})`);
+        assert.equal(r.pageX, 0);
+        assert.ok(r.doc <= r.vw);
+      });
+    });
   }
 
-  test("/ @320 (below --vt-bp-compact): the wordmark is hidden, tile + «Для майстрів» + «Завантажити» stay visible in one row, no overflow", async () => {
-    const { context, page } = await open(browser, { width: 320 });
-    try {
+  for (const [width, short] of [[360, true], [412, true], [599, true], [600, false], [1280, false]]) {
+    test(`/ @${width}: «${uk.nav.masters}» ${short ? "alone" : `with «${uk.nav.mastersMore}»`}`, async () => {
+      await atWidth(width, async (page) => {
+        await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+        await page.locator("header.site-header a.hdr-btn").waitFor();
+        const b = await headerState(page);
+        const masters = b.tabs.find((t) => t.href === "/dlia-maistriv");
+        assert.equal(masters.more === null, short, `tail visibility: ${JSON.stringify(masters)}`);
+        assert.equal(masters.text, short ? uk.nav.masters : `${uk.nav.masters} ${uk.nav.mastersMore}`);
+        assert.ok(b.tabs.every((t) => t.box), "a tab is hidden");
+        assert.ok(b.docWidth <= b.vw);
+      });
+    });
+  }
+
+  test("/ @1280: logo, tab track and store button share one row (one-row header from 1024 px)", async () => {
+    await atWidth(1280, async (page) => {
       await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await page.locator("header.site-header a.hdr-cta").waitFor();
-      const b = await headerBoxes(page);
-      assert.equal(b.wordmark, null, "wordmark must be hidden below 360 px");
-      for (const k of ["tile", "forMasters", "download"]) assert.ok(b[k], `${k} is not visible`);
-      assert.ok(sameRow([b.tile, b.forMasters, b.download]), `header wraps: ${JSON.stringify(b)}`);
-      assert.ok(b.download.right <= b.vw && b.docWidth <= b.vw, "overflow at 320");
-      // the brand link keeps an accessible name while the wordmark is hidden
-      assert.equal(await page.locator("header.site-header a.brand").getAttribute("aria-label"), uk.a11y.home);
-    } finally {
-      await context.close();
-    }
+      await page.locator("header.site-header a.hdr-btn").waitFor();
+      const b = await headerState(page);
+      const mid = (x) => (x.top + x.bottom) / 2;
+      for (const x of [b.tile, b.seg, b.store]) assert.ok(mid(x) > b.seg.top && mid(x) < b.seg.bottom, `not in one row: ${JSON.stringify(b)}`);
+      assert.ok(b.tile.right <= b.seg.left && b.seg.right <= b.store.left, "order: logo, tabs, store button");
+    });
   });
 });
 
-describe("«Поради» header link (phase 064): wide screens only", () => {
-  const guidesBox = (page) =>
-    page.evaluate(() => {
-      const h = document.querySelector("header.site-header");
-      const a = [...h.querySelectorAll("nav a")].find((x) => x.getAttribute("href") === "/porady");
-      const box = (el) => {
-        if (!el || el.offsetParent === null) return null;
-        const r = el.getBoundingClientRect();
-        return r.width > 0 && r.height > 0 ? { left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height } : null;
-      };
-      return { guides: box(a), masters: box(h.querySelector("nav a")), download: box(h.querySelector("a.hdr-cta")), docWidth: document.documentElement.scrollWidth, vw: window.innerWidth };
+describe("sticky header (WEB-85)", () => {
+  test("/ @360: after scrolling, the logo row has left the screen and the tab row is pinned to the top", async () => {
+    await atWidth(360, async (page) => {
+      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+      await page.locator("header.site-header .seg").waitFor();
+      await page.evaluate(() => window.scrollTo(0, 800));
+      await page.waitForFunction(() => window.scrollY >= 800);
+      const r = await page.evaluate(() => ({
+        brandBottom: document.querySelector("header.site-header .brand").getBoundingClientRect().bottom,
+        segTop: document.querySelector("header.site-header .seg").getBoundingClientRect().top,
+        segBottom: document.querySelector("header.site-header .seg").getBoundingClientRect().bottom,
+      }));
+      assert.ok(r.brandBottom <= 0, `logo row still visible (${r.brandBottom})`);
+      assert.ok(r.segTop >= 0 && r.segBottom > 40 && r.segTop < 20, `tab row is not pinned at the top: ${JSON.stringify(r)}`);
     });
-  for (const path of HEADER_PAGES) {
-    for (const width of [360, 412, 500, 599]) {
-      test(`${path} @${width}: «${uk.guides.navGuides}» is hidden`, async () => {
-        const { context, page } = await open(browser, { width });
-        try {
-          await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-          await page.locator("header.site-header a.hdr-cta").waitFor();
-          assert.equal((await guidesBox(page)).guides, null);
-        } finally {
-          await context.close();
-        }
-      });
-    }
-    for (const width of [600, 768, 1280]) {
-      test(`${path} @${width}: «${uk.guides.navGuides}» is visible after «${uk.header.forMasters}», before the chip, one row, >= 48 px`, async () => {
-        const { context, page } = await open(browser, { width });
-        try {
-          await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-          await page.locator("header.site-header a.hdr-cta").waitFor();
-          const b = await guidesBox(page);
-          assert.ok(b.guides, "«Поради» is not visible");
-          assert.ok(b.guides.h >= 48 && b.guides.w >= 48, `target ${b.guides.w}x${b.guides.h} < 48`);
-          assert.ok(sameRow([b.masters, b.guides, b.download]), `header wraps: ${JSON.stringify(b)}`);
-          assert.ok(b.masters.right <= b.guides.left + 0.5 && b.guides.right <= b.download.left + 0.5, "order/overlap: masters, guides, chip");
-          assert.ok(b.docWidth <= b.vw, "horizontal scroll");
-        } finally {
-          await context.close();
-        }
-      });
-    }
-  }
+  });
+
+  test("/ @1280: after scrolling, the whole header row stays at the top", async () => {
+    await atWidth(1280, async (page) => {
+      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+      await page.locator("header.site-header .seg").waitFor();
+      await page.evaluate(() => window.scrollTo(0, 800));
+      await page.waitForFunction(() => window.scrollY >= 800);
+      const top = await page.evaluate(() => document.querySelector("header.site-header").getBoundingClientRect().top);
+      assert.ok(Math.abs(top) < 1, `header top ${top}`);
+    });
+  });
 });
 
 describe("wordmark is uppercase on every page", () => {
