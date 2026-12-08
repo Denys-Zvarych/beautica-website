@@ -29,9 +29,9 @@ const KB = 1024;
 // Guide articles (phase 064): one page per file in the content collection, plus the /porady hub.
 const GUIDE_PAGES = readdirSync(join(ROOT, "src", "content", "guides", "uk")).filter((f) => f.endsWith(".md")).map((f) => `/porady/${f.replace(/\.md$/, "")}.html`);
 
-test("the build produced the 12 static pages + the /porady hub + one page per guide", () => {
+test("the build produced the 13 static pages + the /porady hub + one page per guide", () => {
   assert.ok(GUIDE_PAGES.length >= 9, `${GUIDE_PAGES.length} guide sources`);
-  const expected = ["/404.html", "/delete-account.html", "/dlia-maistriv.html", "/index.html", "/l/booking.html", "/l/cancel-confirmed.html", "/l/cancel.html", "/l/invite.html", "/l/review.html", "/porady.html", "/privacy.html", "/support.html", "/terms.html", ...GUIDE_PAGES];
+  const expected = ["/404.html", "/delete-account.html", "/dlia-kliientiv.html", "/dlia-maistriv.html", "/index.html", "/l/booking.html", "/l/cancel-confirmed.html", "/l/cancel.html", "/l/invite.html", "/l/review.html", "/porady.html", "/privacy.html", "/support.html", "/terms.html", ...GUIDE_PAGES];
   assert.deepEqual(htmlFiles.map(name).sort(), expected.sort());
 });
 

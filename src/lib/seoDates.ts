@@ -8,6 +8,9 @@ export const HOME_LASTMOD = "2026-12-04";
 /** Date of the last copy change on `/dlia-maistriv` (phase 059). */
 export const B2B_LASTMOD = "2026-12-04";
 
+/** Date of the last copy change on `/dlia-kliientiv` (phase 070). */
+export const CLIENTS_LASTMOD = "2026-12-08";
+
 const LEGAL: Record<string, string> = {
   "/privacy": "privacy",
   "/terms": "terms",
@@ -41,6 +44,7 @@ function guideUpdated(slug?: string): string | undefined {
 export function sitemapLastmod(url: string): string | undefined {
   const path = new URL(url).pathname.replace(/\/+$/, "") || "/";
   if (path === "/") return HOME_LASTMOD;
+  if (path === "/dlia-kliientiv") return CLIENTS_LASTMOD;
   if (path === "/dlia-maistriv") return B2B_LASTMOD;
   if (path === "/porady") return guideUpdated();
   const guide = /^\/porady\/([a-z0-9-]+)$/.exec(path);

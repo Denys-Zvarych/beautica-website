@@ -17,7 +17,7 @@ const CAPS = Object.entries(uk.shots).filter(([k]) => k.startsWith("cap"));
 const HEADER_PAGES = ["/", "/dlia-maistriv"];
 const GUIDE = "/porady/yak-zapysatysia-do-maistra-onlain";
 const ROUTES = ["/", "/dlia-maistriv", "/porady", GUIDE, "/privacy"];
-const TAB_HREFS = ["/", "/dlia-maistriv", "/porady"]; // TODO(070): + "/dlia-kliientiv"
+const TAB_HREFS = ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady"];
 
 /** Run `fn(page)` in ONE context at `width`; always closes it. */
 async function atWidth(width, fn, opts = {}) {

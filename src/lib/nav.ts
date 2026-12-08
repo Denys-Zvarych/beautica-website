@@ -14,7 +14,7 @@ export interface SiteTabLink {
 export function siteTabs(current?: SiteTab): SiteTabLink[] {
   return [
     { href: "/", label: t("nav.home"), current: current === "home" },
-    // TODO(070): { href: "/dlia-kliientiv", label: t("nav.clients"), current: current === "clients" } once the route exists (lychee stays green).
+    { href: "/dlia-kliientiv", label: t("nav.clients"), current: current === "clients" },
     { href: "/dlia-maistriv", label: t("nav.masters"), more: t("nav.mastersMore"), current: current === "masters" },
     { href: "/porady", label: t("guides.navGuides"), current: current === "guides" },
   ];
