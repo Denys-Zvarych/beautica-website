@@ -8,7 +8,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { ROOT } from "./helpers/env.mjs";
+import { ROOT, IMAGE_LCP_PAGES } from "./helpers/env.mjs";
 import { launch } from "./helpers/browser.mjs";
 
 const css = readFileSync(join(ROOT, "src/styles/fonts.css"), "utf8");
@@ -122,7 +122,6 @@ describe("the size-adjust values equal Nunito's real space advance / Arial's (me
 // glyph outside basic Latin + Cyrillic, or the browser fetches the 31-39 KB full Latin file late and the LCP floor returns. Built HTML only, no server.
 const dist = (page) => readFileSync(join(ROOT, `dist/client/${page}.html`), "utf8");
 const preloadedFonts = (html) => [...html.matchAll(/<link rel="preload" as="font"[^>]*href="([^"]+)"/g)].map((m) => /([a-z]+-[a-z]+(?:-basic)?)-wght-normal/.exec(m[1])?.[1]);
-const IMAGE_LCP_PAGES = ["index", "dlia-kliientiv", "dlia-maistriv"];
 describe("image-LCP pages preload the basic-Latin subset (phase 073)", () => {
   for (const page of IMAGE_LCP_PAGES)
     test(`${page}: exactly 4 font preloads: Cyrillic + basic Latin of Nunito and Comfortaa, no full Latin`, () => {
