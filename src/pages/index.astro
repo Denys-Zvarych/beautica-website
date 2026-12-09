@@ -179,7 +179,7 @@ const why: { icon: IconName; title: string; text: string }[] = [
     margin: 0;
   }
   .hs :global(.hs-side p) {
-    max-width: 34ch;
+    max-width: 17em; /* = 34ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
   }
   .hs :global(.hs-side .shot-frame) {
     width: min(52vw, calc(var(--vt-touch-min) * 4));
