@@ -30,8 +30,9 @@ const { src, alt, priority = false, caption, width, phoneWidth, poster = false, 
 // With a caption the phone is 733/1080 of the card wide (the store image's geometry).
 const imgW = caption ? Math.round((width * 733) / 1080) : width;
 const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), imgW, imgW * 2])].sort((a, b) => a - b);
-// Phones: with a caption the screen is 67.87% of a card that is at most 72 vw wide (49 vw); without, min(42% of the content column, phoneWidth).
-const sizes = phoneWidth ? `(max-width: 767px) min(${caption ? "49vw" : "calc((100vw - 32px) * 0.42)"}, ${phoneWidth}px), ${imgW}px` : `${imgW}px`;
+// Phones: with a caption the screen is 67.87% of a card that is at most 72 vw wide (49 vw); without, the frame is min(52 vw, phoneWidth) wide (the home handshake
+// cards) and the screen image is 92.9% of it (bezel 3 + edge 0.55 per side, in % of the frame): 0.93 rounds up so the pick never undershoots.
+const sizes = phoneWidth ? `(max-width: 767px) ${caption ? `min(49vw, ${phoneWidth}px)` : `calc(min(52vw, ${phoneWidth}px) * 0.93)`}, ${imgW}px` : `${imgW}px`;
 ---
 
 {

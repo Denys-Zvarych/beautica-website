@@ -133,49 +133,21 @@ describe("phone layout", () => {
         }
       });
 
-      test(`${path} @${width}: every visible text element is >= 14 px (exceptions: header items >= 12 px; the decorative aria-hidden caption inside a showcase card, as in the design)`, async () => {
-        const { context, page } = await open(browser, { width });
-        try {
-          await page.goto(BASE + path, { waitUntil: "load" });
-          const small = await page.evaluate(() => {
-            const out = new Set();
-            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
-              if (!n.nodeValue.trim()) continue;
-              const el = n.parentElement;
-              if (el.closest("script, style, noscript")) continue;
-              const r = el.getBoundingClientRect();
-              if (r.width === 0 || r.height === 0) continue; // closed <details>, sr-only
-              const fs = parseFloat(getComputedStyle(el).fontSize);
-              if (el.matches(".showcase > .shot-cap[aria-hidden='true']")) continue; // NAMED EXCEPTION: the mockup caption is decorative (the text beside it says the same)
-              if (fs < (el.closest(".site-header") ? 12 : 14)) out.add(`${el.tagName.toLowerCase()}.${el.className} ${fs}px «${n.nodeValue.trim().slice(0, 30)}»`);
-            }
-            return [...out];
-          });
-          assert.deepEqual(small, []);
-        } finally {
-          await context.close();
-        }
-      });
-
-      test(`${path} @${width}: showcase cards follow the design (${path === "/" ? "step cards on the left of their text, one column, no alternating" : "a swipe track of 72 vw cards"})`, async () => {
+      test(`${path} @${width}: showcase cards follow the design (${path === "/" ? "the two handshake phones: one column, one left edge, inside the viewport" : "a swipe track of 72 vw cards"})`, async () => {
         const { context, page } = await open(browser, { width });
         try {
           await page.goto(BASE + path, { waitUntil: "load" });
           if (path === "/") {
-            const rows = await page.locator(".steps-grid .showcase").evaluateAll((els) =>
-              els.map((card) => {
-                const c = card.getBoundingClientRect();
-                const t = card.closest("li").querySelector("h3").getBoundingClientRect();
-                return { left: Math.round(c.left), w: c.width, beside: Math.abs(c.top - t.top) < c.height && c.right <= t.left + 1 };
+            const rows = await page.locator(".hs .shot-frame").evaluateAll((els) =>
+              els.map((f) => {
+                const r = f.getBoundingClientRect();
+                return { left: Math.round(r.left), top: r.top, right: r.right, w: r.width };
               }),
             );
-            assert.equal(rows.length, 3);
-            assert.equal(new Set(rows.map((r) => r.left)).size, 1, "the cards alternate sides");
-            for (const r of rows) {
-              assert.ok(r.w > 0 && r.w <= 168.5, `card ${r.w}px wide`);
-              assert.ok(r.beside, "the card is not left of its text");
-            }
+            assert.equal(rows.length, 2, "the handshake shows a client phone and a master phone");
+            assert.equal(new Set(rows.map((r) => r.left)).size, 1, "the phones do not share one left edge (not one column)");
+            assert.ok(rows[1].top > rows[0].top, "the second phone is not below the first");
+            for (const r of rows) assert.ok(r.w > 0 && r.right <= width, `phone ${r.w}px wide, right edge ${r.right}px`);
           } else {
             const m = await page.evaluate(() => {
               const t = document.querySelector(".shots-track");
@@ -190,5 +162,80 @@ describe("phone layout", () => {
         }
       });
     }
+  }
+});
+
+// WEB-91 (docs/specs/website.md § 3): size floor tiers: body text >= 14 px; .site-header and .vt-cta >= 12 px; .vt-label / .vt-pill >= 11 px
+// and at most 32 chars; aria-hidden subtrees are exempt but must hold nothing focusable.
+const WEB91_PATHS = ["/", "/dlia-kliientiv", B2B, "/porady"];
+// Phase 072 adds B2B (its hero becomes `DownloadGroup cta`, phase-072 § Sections row 1); phase 074 adds /porady and the guides.
+const WEB91_STORE_PATHS = ["/", "/dlia-kliientiv"];
+describe("WEB-91 text size floor", () => {
+  for (const width of [320, 360]) {
+    for (const path of WEB91_PATHS) {
+      test(`${path} @${width}: WEB-91 every visible, non-aria-hidden text element is >= 14 px (header and .vt-cta >= 12 px)`, async () => {
+        const { context, page } = await open(browser, { width });
+        try {
+          await page.goto(BASE + path, { waitUntil: "load" });
+          const small = await page.evaluate(() => {
+            const out = new Set();
+            const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+            for (let n = walker.nextNode(); n; n = walker.nextNode()) {
+              if (!n.nodeValue.trim()) continue;
+              const el = n.parentElement;
+              if (el.closest("script, style, noscript")) continue;
+              const r = el.getBoundingClientRect();
+              if (r.width === 0 || r.height === 0) continue; // closed <details>, sr-only
+              if (el.closest('[aria-hidden="true"]')) continue; // WEB-91: decorative, hidden from assistive tech
+              const fs = parseFloat(getComputedStyle(el).fontSize);
+              const floor = el.closest(".site-header, .vt-cta") ? 12 : el.closest(".vt-label, .vt-pill") ? 11 : 14;
+              const text = n.nodeValue.trim();
+              const tag = `${el.tagName.toLowerCase()}.${el.className} ${fs}px «${text.slice(0, 30)}»`;
+              if (fs < floor) out.add(tag);
+              else if (floor === 11 && text.length > 32) out.add(`${tag} label >32ch`);
+            }
+            return [...out];
+          });
+          assert.deepEqual(small, []);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+
+  for (const width of [320, 360]) {
+    for (const path of WEB91_STORE_PATHS) {
+      test(`${path} @${width}: WEB-91 store links outside the header are .vt-cta (not .vt-pill) and >= 12 px`, async () => {
+        const { context, page } = await open(browser, { width });
+        try {
+          await page.goto(BASE + path, { waitUntil: "load" });
+          const links = await page.evaluate(() =>
+            [...document.querySelectorAll('a[data-event="store_click"]')]
+              .filter((a) => !a.closest(".site-header"))
+              .map((a) => ({ id: `${a.tagName.toLowerCase()}.${a.className}`, cta: a.matches(".vt-cta"), pill: a.matches(".vt-pill"), fs: parseFloat(getComputedStyle(a).fontSize) })),
+          );
+          assert.ok(links.length > 0, "no store_click link outside the header");
+          assert.deepEqual(links.filter((l) => !l.cta || l.pill || l.fs < 12), []);
+        } finally {
+          await context.close();
+        }
+      });
+    }
+  }
+
+  for (const path of WEB91_PATHS) {
+    test(`${path}: WEB-91 no focusable element inside [aria-hidden="true"]`, async () => {
+      const { context, page } = await open(browser, { width: 360 });
+      try {
+        await page.goto(BASE + path, { waitUntil: "load" });
+        const bad = await page.evaluate(() =>
+          [...document.querySelectorAll('[aria-hidden="true"] :is(a, button, input, select, textarea, [tabindex])')].map((e) => `${e.tagName.toLowerCase()}.${e.className}`),
+        );
+        assert.deepEqual(bad, []);
+      } finally {
+        await context.close();
+      }
+    });
   }
 });

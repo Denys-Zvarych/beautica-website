@@ -1,7 +1,7 @@
 ---
 // The store backdrop plate of every ShotFrame showcase card, as ONE rule in the page's <head> (Layout's `head` slot): an AVIF data: URI,
 // so there is no image request, nothing to preload, and (a data: background, not an <img>) nothing for the LCP to wait for. Pages that show ShotFrame cards
-// with a caption (home, /dlia-maistriv) put `<ShotPlate slot="head" />` into their Layout.
+// with a caption (only /dlia-maistriv; home and /dlia-kliientiv render none, so they do not inline it) put `<ShotPlate slot="head" />` into their Layout.
 // The plate is a soft blur, so it is encoded TINY (135 x 240 px, 9:16, 591 B AVIF) and scaled up by the browser to the card: under 0.05 bits per
 // displayed pixel Chrome treats an image as low-entropy and never makes it the LCP element (hero card 259 x 460 px at 360, DPR 1: 0.040 bpp; 280 x 498 at 1280: 0.034), and it adds ~1.4 KB to the HTML.
 // Regenerate from beautica-mobile/tools/store-assets/assets/background.png with sharp: resize(135, 240), avif quality 30.

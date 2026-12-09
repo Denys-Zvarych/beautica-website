@@ -182,16 +182,17 @@ describe("WEB-87 closing band", () => {
     assert.equal(uk.index.soonAppStore, "Скоро в App Store");
   });
 
-  test("RENDERED deep band on /dlia-kliientiv: Google Play button, «Скоро в App Store» label, exactly 2 decorative screens (alt=\"\" inside an aria-hidden wrapper)", async () => {
-    const body = await html("/dlia-kliientiv");
+  for (const [path, placement] of [["/dlia-kliientiv", null], ["/", "home_band"]]) test(`RENDERED deep band on ${path}: Google Play button, «Скоро в App Store» label, exactly 2 decorative screens (alt=\"\" inside an aria-hidden wrapper)`, async () => {
+    const body = await html(path);
     const bands = body.match(/<section class="cta-band deep"[\s\S]*?<\/section>/g) ?? [];
     assert.equal(bands.length, 1, "deep band count");
     const band = bands[0];
-    assert.match(band, /aria-labelledby="h-cta"/);
+    assert.match(band, /aria-labelledby="h-cta2?"/);
     assert.equal(strip(/<h2\b[^>]*>([\s\S]*?)<\/h2>/.exec(band)[1]), uk.band.title);
     const play = links(band).filter((l) => l.href === "https://play.google.com/store/apps/details?id=com.beautica.app");
     assert.equal(play.length, 1, "Google Play button");
     assert.match(play[0].attrs, /data-event="store_click"/);
+    if (placement) assert.match(play[0].attrs, new RegExp(`data-placement="${placement}"`));
     assert.ok(strip(band).includes(uk.index.soonAppStore), "App Store label");
     assert.doesNotMatch(band, /app-store\.apple|apps\.apple\.com/, "the App Store label must not be a link");
     const at = band.indexOf('<div class="phones" aria-hidden="true"');

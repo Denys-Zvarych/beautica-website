@@ -14,7 +14,7 @@ after(async () => browser?.close());
 
 const decode = (s) => s.replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
 const CAPS = Object.entries(uk.shots).filter(([k]) => k.startsWith("cap"));
-const HEADER_PAGES = ["/", "/dlia-maistriv"];
+const SHOWCASE_PAGES = ["/dlia-maistriv"]; // the only route that still renders .showcase cards (home / uses plain ShotFrame phones since phase 071)
 const GUIDE = "/porady/yak-zapysatysia-do-maistra-onlain";
 const ROUTES = ["/", "/dlia-maistriv", "/porady", GUIDE, "/privacy"];
 const TAB_HREFS = ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady"];
@@ -175,7 +175,6 @@ describe("ShotFrame showcase: captions come from uk.json", () => {
   });
 
   for (const [path, keys] of [
-    ["/", ["capSearch", "capSearch", "capProfile", "capPickTime", "capCalendar"]],
     ["/dlia-maistriv", ["capCalendar", "capPickTime", "capSalon", "capProfile"]],
   ]) {
     test(`${path}: the served showcase captions are exactly ${[...new Set(keys)].join(", ")} (uk.json copy)`, async () => {
@@ -185,13 +184,13 @@ describe("ShotFrame showcase: captions come from uk.json", () => {
     });
   }
 
-  test("/ @1280: every caption is visible above its phone inside the raised card", async () => {
+  test("/dlia-maistriv @1280: every caption is visible above its phone inside the raised card", async () => {
     const { context, page } = await open(browser, { width: 1280 });
     try {
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+      await page.goto(BASE + "/dlia-maistriv", { waitUntil: "domcontentloaded" });
       const caps = page.locator(".showcase .shot-cap");
       const n = await caps.count();
-      assert.equal(n, 5);
+      assert.equal(n, 4);
       for (let i = 0; i < n; i++) {
         const r = await caps.nth(i).evaluate((el) => {
           const c = el.getBoundingClientRect();
@@ -207,7 +206,7 @@ describe("ShotFrame showcase: captions come from uk.json", () => {
 });
 
 describe("ShotFrame showcase: the store backdrop plate", () => {
-  for (const path of HEADER_PAGES) {
+  for (const path of SHOWCASE_PAGES) {
     test(`${path}: the plate is ONE inline CSS rule with data: URIs (AVIF, a plain url(), no image-set), no <img>, no request, never preloaded`, async () => {
       const { body } = await rawRequest(path);
       const frames = body.split(/<div class="shot-frame showcase/).slice(1);
@@ -228,12 +227,12 @@ describe("ShotFrame showcase: the store backdrop plate", () => {
   }
 
   for (const width of [360, 767, 1280]) {
-    test(`/ @${width}: every showcase card paints the plate (a background image) and no plate file is requested`, async () => {
+    test(`/dlia-maistriv @${width}: every showcase card paints the plate (a background image) and no plate file is requested`, async () => {
       const { context, page } = await open(browser, { width, height: 900 });
       try {
         const urls = [];
         page.on("request", (r) => /store-background/.test(r.url()) && urls.push(r.url()));
-        await page.goto(BASE + "/", { waitUntil: "load" });
+        await page.goto(BASE + "/dlia-maistriv", { waitUntil: "load" });
         const info = await page.evaluate(() =>
           [...document.querySelectorAll(".showcase")].map((f) => {
             const cs = getComputedStyle(f);

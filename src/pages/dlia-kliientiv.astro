@@ -4,7 +4,6 @@
 import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
-import ShotPlate from "../components/ShotPlate.astro";
 import "../styles/info.css";
 import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
@@ -60,7 +59,6 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
   image="/og/home.png"
   imageAlt={t("clients.h1")}
 >
-  <ShotPlate slot="head" />
   <HeaderActions slot="header-actions" store links={siteTabs("clients")} />
   <main id="main">
     <div class="vt-container">
@@ -213,45 +211,6 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
     }
     .how-steps h3 {
       align-items: center;
-    }
-  }
-
-  /* «Чому клієнтам зручно»: the .features cards of /dlia-maistriv; from 600 to 1023 the last of an odd count spans the row (no orphan half). */
-  .features {
-    display: grid;
-    gap: var(--vt-space-lg);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  .features li {
-    display: flex;
-  }
-  .features :global(.neu-card.feature) {
-    display: flex;
-    flex-direction: column;
-    gap: var(--vt-space-sm);
-    width: 100%;
-  }
-  .features p {
-    margin: 0;
-  }
-  @media (min-width: 600px) {
-    .features {
-      grid-template-columns: 1fr 1fr;
-    }
-  }
-  @media (min-width: 600px) {
-    .features > li:last-child:nth-child(odd) {
-      grid-column: 1 / -1;
-    }
-  }
-  @media (min-width: 1024px) {
-    .features {
-      grid-template-columns: repeat(3, 1fr);
-    }
-    .features > li:last-child:nth-child(odd) {
-      grid-column: auto;
     }
   }
 

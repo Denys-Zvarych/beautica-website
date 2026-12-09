@@ -111,15 +111,13 @@ Columns:
 | Landing (phase 056, text 2026-12-04): the app finds masters and salons in the user's search | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4130` | live |
 | Landing (phase 056): clients see reviews of masters and can book online | index#main | `../beautica-backend/src/main/java/com/beautica/review/controller/ReviewController.java:61` | live |
 | Landing (phase 056, text 2026-12-04): masters and salons take online bookings through a shareable booking link, with a schedule and a client list in the same app | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:7273` | live |
-| Home (2026-12-04): a client searches masters by place (city, district), service category and price | index#h-find | `../docs/specs/search.md:29` | live |
-| Home: a client searches by price range and category and sees the price on result cards | index#h-find | `../docs/specs/search.md:31` | live |
-| Home: a client collects favourite masters («Улюблені» tab, the «wish list») | index#h-find | `../docs/specs/favorites.md:16` | live |
-| Home: a client sees a master's portfolio works, rating and reviews on the master profile before booking | index#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
-| Home: a client books free time online («Вільний час», «Підтвердити») | index#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:4462` | live |
-| Home and B2B: a client gets a reminder 24 hours and again 2 hours before the visit | index#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
-| Home and B2B: the 2 h reminder (sweep window) of the same reminder kinds | index#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
-| Home: masters and salons keep bookings online and add notes to bookings | index#h-biz | `../docs/specs/booking.md:84` | live |
-| Home: masters and salons take bookings from new clients through the booking link | index#h-biz | `../docs/specs/guest-booking.md:32` | live |
+| Home (071) and B2B: a client gets a reminder 24 hours and again 2 hours before the visit | index#h-why | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
+| Home (071) and B2B: the 2 h reminder (sweep window) of the same reminder kinds | index#h-why | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
+| Home (071): in the app a client sees only a master's free hours and confirms the booking («Вільний час», «Підтвердити») | index#h-hs | `../beautica-mobile/lib/l10n/app_uk.arb:4462` | live |
+| Home (071): a master or salon sees the booking in the calendar with the time and the service (3-day calendar) | index#h-hs | `../docs/specs/booking.md:68` | live |
+| Home (071): booking by a master's link works with a 6-digit SMS code | index#h-why | `../docs/specs/guest-booking.md:45` | live |
+| Home (071): the app keeps a client's bookings, past visits and favourite masters («Улюблені») | index#h-why | `../docs/specs/favorites.md:16` | live |
+| Home (071): a client reviews a master after the visit (booking completed or elapsed) | index#h-why | `../docs/specs/reviews.md:33` | live |
 | B2B: schedule = a weekly template, per-date overrides (custom hours or day off), per-date extra hours; clients see only free time | dlia-maistriv#h-feat | `../docs/specs/schedule.md:30` | live |
 | B2B: a day has working windows minus breaks (interval day) | dlia-maistriv#h-feat | `../docs/specs/schedule.md:33` | live |
 | B2B: the master calendar shows a day, 3 days or a week | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:7781` | live |

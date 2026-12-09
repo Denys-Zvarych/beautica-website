@@ -3,7 +3,7 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { rawRequest, TOKEN, requireBase, MOCK_API, uk } from "./helpers/env.mjs";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { ROOT } from "./helpers/env.mjs";
 import { join } from "node:path";
 
@@ -20,13 +20,14 @@ const STATIC_SECURITY = {
   "x-content-type-options": "nosniff",
   "permissions-policy": "camera=(), microphone=(), geolocation=(), interest-cohort=()",
 };
+const HOME_LASTMOD = /export const HOME_LASTMOD = "(\d{4}-\d{2}-\d{2})"/.exec(readFileSync(join(ROOT, "src/lib/seoDates.ts"), "utf8"))[1];
 const decode = (s) => s.replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/&quot;/g, '"');
 const meta = (html, re) => (html.match(re)?.[1] ? decode(html.match(re)[1]) : null);
 const strip = (s) => decode(s.replace(/<[^>]*>/g, "")).replace(/\s+/g, " ").trim();
 
 /** Indexable pages: exact title / description / canonical / H1. */
 const PAGES = [
-  { path: "/", title: "Beautica — бюті платформа: майстри краси і запис онлайн", description: "Beautica (Б'ютіка) — застосунок для пошуку бюті майстрів і салонів краси та онлайн-запису на манікюр, стрижку, брови. Безкоштовно в Google Play.", canonical: "https://beautica.app/", h1: "Краса — без дзвінків і очікувань", image: "https://beautica.app/og/home.png" },
+  { path: "/", title: uk.index.metaTitle, description: uk.index.metaDescription, canonical: "https://beautica.app/", h1: uk.index.h1, image: "https://beautica.app/og/home.png" },
   { path: "/dlia-maistriv", title: "Онлайн-запис клієнтів для майстрів і салонів — Beautica", description: "Програма для запису клієнтів: розклад, записи, картки клієнтів і посилання для запису в Instagram. Для майстрів і салонів краси. Google Play.", canonical: "https://beautica.app/dlia-maistriv", h1: "Програма для запису клієнтів для майстрів і салонів краси", image: "https://beautica.app/og/dlia-maistriv.png" },
   { path: "/dlia-kliientiv", title: "Запис до майстра онлайн: знайти майстра краси — Beautica", description: "Знайдіть майстра краси за послугою, районом і ціною, подивіться роботи й відгуки та запишіться онлайн. Безкоштовно в Google Play.", canonical: "https://beautica.app/dlia-kliientiv", h1: "Запис до майстра онлайн: знайдіть свого майстра краси", image: "https://beautica.app/og/home.png" },
   { path: "/privacy", title: "Політика конфіденційності — Beautica", description: "Які дані збирає Beautica, навіщо, кому їх передає, скільки зберігає та як реалізувати права, зокрема для гостьового запису, відгуків і скарг.", canonical: "https://beautica.app/privacy", h1: "Політика конфіденційності" },
@@ -302,7 +303,7 @@ const playLinks = (html) => [...html.matchAll(/<a\b[^>]*href="https:\/\/play\.go
 const APP_LINK_ROUTES = ["/invite/accept?token=abc123", `/bookings/${TOKEN}`, `/bookings/${TOKEN}/review`];
 
 describe("Google Play link", () => {
-  test("/ has two Play links (header chip + hero chip): exact href, label from uk.json, noopener, store_click data attrs", async () => {
+  test("/ has two Play links (header chip + closing band button, no hero chip): exact href, label from uk.json, noopener, store_click data attrs", async () => {
     const { body } = await rawRequest("/");
     const links = playLinks(body);
     assert.equal(links.length, 2);
@@ -312,7 +313,7 @@ describe("Google Play link", () => {
       assert.match(l, /data-event="store_click"/);
       assert.match(l, /data-store="google_play"/);
     }
-    assert.deepEqual(links.map((l) => /data-placement="(\w+)"/.exec(l)[1]).sort(), ["header", "hero"]);
+    assert.deepEqual(links.map((l) => /data-placement="(\w+)"/.exec(l)[1]).sort(), ["header", "home_band"]);
     assert.ok(body.includes(`>${uk.index.getGooglePlay}<`) || body.includes(uk.index.getGooglePlay));
   });
 
@@ -397,18 +398,21 @@ describe("phase 056: keyword copy on /", () => {
     assert.ok(title.length <= 60, `title is ${title.length} chars`);
     assert.ok(description.length <= 155, `description is ${description.length} chars`);
     for (const [name, v] of [["title", title], ["description", description]]) assert.match(v.toLowerCase(), /бюті/, `${name} lacks «бюті»`);
-    assert.equal(h1, "Краса — без дзвінків і очікувань");
+    assert.equal(h1, uk.index.h1);
+    assert.match(h1.toLowerCase(), /бюті платформа/, "the primary query leads the H1");
     assert.match(title.toLowerCase(), /майстри краси/);
     assert.ok((body.match(/бюті/gi) ?? []).length >= 3, "«бюті» appears fewer than 3 times in the HTML");
   });
 
-  test("the client text, the masters card and the link to /dlia-maistriv are in the served HTML", async () => {
+  test("the umbrella sections (lead, handshake, two lanes, why, band) and the links to both audience pages are in the served HTML", async () => {
     const { body } = await rawRequest("/");
-    const text = strip(body);
-    assert.ok(text.includes(uk.index.findText), "findText missing");
-    assert.ok(text.includes(uk.index.bizText), "bizText missing");
-    assert.ok(text.includes(uk.index.lead), "lead missing");
+    const text = strip(body).replace(/\u00a0/g, " ");
+    const i = uk.index;
+    for (const k of ["lead", "hsTitle", "hsLead", "hsClientT", "hsClient", "hsMasterT", "hsMaster", "howTitle", "laneClients", "laneMasters", "whyTitle", "why1t", "why1", "why2t", "why2", "why3t", "why3", "bandText"]) {
+      assert.ok(text.includes(i[k].replace(/\u00a0/g, " ")), `index.${k} missing`);
+    }
     assert.match(body, /<a[^>]*href="\/dlia-maistriv"/);
+    assert.match(body, /<a[^>]*href="\/dlia-kliientiv"/);
   });
 
   test("OG image: public/og/dlia-maistriv.png is a 1200x630 PNG, wired into /dlia-maistriv with the H1 as alt", async () => {
@@ -440,6 +444,66 @@ describe("phase 056: keyword copy on /", () => {
   });
 });
 
+describe("phase 071: home umbrella page (WEB-11)", () => {
+  const home = async () => (await rawRequest("/")).body;
+  const mainOf = (b) => /<main[\s>][\s\S]*<\/main>/.exec(b)[0];
+  const OLD_KEYS = ["findTitle", "findText", "bizTitle", "bizText", "bizCta"];
+
+  test("H1 is exactly «Бюті платформа для клієнтів і майстрів краси»", async () => {
+    const h1s = [...(await home()).matchAll(/<h1[\s>][\s\S]*?<\/h1>/g)];
+    assert.equal(h1s.length, 1);
+    assert.equal(strip(h1s[0][0]), "Бюті платформа для клієнтів і майстрів краси");
+  });
+
+  test("the hero has no DownloadGroup (no store link, no «Скоро в App Store», no chips) and two posters", async () => {
+    const hero = /<section class="hero"[\s\S]*?<\/section>/.exec(await home())[0];
+    assert.doesNotMatch(hero, /play\.google\.com|store_click|app-store|cta-group|dl-group/);
+    assert.ok(!strip(hero).includes(uk.index.soonAppStore));
+    assert.equal(/<ul class="duo"[\s\S]*?<\/ul>/.exec(hero)[0].match(/<img\b/g).length, 2);
+  });
+
+  test("the handshake links resolve: «Клієнтам» -> /dlia-kliientiv and «Майстрам і салонам» -> /dlia-maistriv, both 200", async () => {
+    const hs = /<section[^>]*aria-labelledby="h-hs"[\s\S]*?<\/section>/.exec(await home())[0];
+    const links = [...hs.matchAll(/<a\b[^>]*class="txt-link"[^>]*href="([^"]*)"[^>]*>([\s\S]*?)<\/a>/g)].map((m) => [m[1], strip(m[2]).trim()]);
+    assert.deepEqual(links, [["/dlia-kliientiv", uk.index.hsToClients], ["/dlia-maistriv", uk.index.hsToMasters]]);
+    for (const [href] of links) assert.equal((await rawRequest(href)).status, 200, href);
+  });
+
+  test("exactly ONE eager image inside <main>, the first duo poster, with fetchpriority=high", async () => {
+    const imgs = mainOf(await home()).match(/<img\b[^>]*>/g);
+    const eager = imgs.filter((i) => !/loading="lazy"/.test(i));
+    assert.equal(imgs.length, 6, "phone images in main");
+    assert.equal(eager.length, 1, `eager images: ${eager.join(" | ")}`);
+    assert.match(eager[0], /loading="eager"/);
+    assert.match(eager[0], /fetchpriority="high"/);
+    assert.ok(eager[0].includes(`alt="${uk.shots.search}"`), "the eager image is the first duo poster");
+    assert.equal(imgs.filter((i) => /fetchpriority/.test(i)).length, 1, "fetchpriority only on the LCP image");
+  });
+
+  test("the closing band is placement home_band", async () => {
+    const band = /<section class="cta-band deep"[\s\S]*?<\/section>/.exec(await home())[0];
+    assert.match(band, /data-placement="home_band"/);
+    assert.equal((await home()).match(/data-placement="home_band"/g).length, 1);
+  });
+
+  test("the «Головна» tab and footer link carry aria-current=page", async () => {
+    const body = await home();
+    for (const [name, block] of [["header", /<header[\s\S]*?<\/header>/], ["footer", /<footer[\s\S]*?<\/footer>/]]) {
+      const cur = [...block.exec(body)[0].matchAll(/<a\b([^>]*aria-current="page"[^>]*)>([\s\S]*?)<\/a>/g)].map((m) => [/href="([^"]*)"/.exec(m[1])[1], strip(m[2]).trim()]);
+      assert.deepEqual(cur, [["/", name === "header" ? uk.nav.home : uk.footer.home]], name);
+    }
+  });
+
+  test("removed copy keys are gone from uk.json and SplitCard.astro is deleted and unused", () => {
+    for (const k of OLD_KEYS) assert.equal(k in uk.index, false, `uk.json still has index.${k}`);
+    assert.equal(existsSync(join(ROOT, "src/components/SplitCard.astro")), false);
+    const used = [];
+    const walk = (d) => { for (const e of readdirSync(d, { withFileTypes: true })) { const f = join(d, e.name); if (e.isDirectory()) walk(f); else if (/\.(astro|ts)$/.test(e.name) && /SplitCard/.test(readFileSync(f, "utf8"))) used.push(f); } };
+    walk(join(ROOT, "src"));
+    assert.deepEqual(used, []);
+  });
+});
+
 describe("crawlers", () => {
   test("robots.txt allows the site, blocks every token prefix and /api/, points at the sitemap", async () => {
     const res = await rawRequest("/robots.txt");
@@ -465,7 +529,7 @@ describe("crawlers", () => {
     const urls = [...map.body.matchAll(/<url>([\s\S]*?)<\/url>/g)].map((m) => m[1]);
     assert.equal(urls.length, PAGES.length + guideLocs.length);
     for (const u of urls) assert.match(u, /<lastmod>\d{4}-\d{2}-\d{2}T00:00:00\.000Z<\/lastmod>/);
-    assert.match(urls.find((u) => u.includes("<loc>https://beautica.app/</loc>")), /<lastmod>2026-12-04/);
+    assert.match(urls.find((u) => u.includes("<loc>https://beautica.app/</loc>")), new RegExp(`<lastmod>${HOME_LASTMOD}T00:00:00\\.000Z</lastmod>`), "/ lastmod != HOME_LASTMOD (src/lib/seoDates.ts)");
     // guides (phase 064): lastmod = the `updated:` date of the article; the hub carries the newest one.
     const upd = (g) => /^updated:\s*(\d{4}-\d{2}-\d{2})\s*$/m.exec(readFileSync(join(ROOT, `src/content/guides/uk/${g}.md`), "utf8"))[1];
     for (const g of guides) assert.match(urls.find((u) => u.includes(`<loc>https://beautica.app/porady/${g}</loc>`)), new RegExp(`<lastmod>${upd(g)}T00:00:00\\.000Z</lastmod>`), `${g} lastmod != updated`);

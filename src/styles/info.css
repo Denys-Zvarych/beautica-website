@@ -67,3 +67,75 @@
   descent-override: 34.1%;
   line-gap-override: 0%;
 }
+
+/* «Чому ...» feature cards (home, /dlia-maistriv, /dlia-kliientiv): IconWell + title + text in a NeuCard.feature. From 600 to 1023 px the last of an odd count spans the row (no orphan half). */
+.features {
+  display: grid;
+  gap: var(--vt-space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.features li {
+  display: flex;
+}
+.features .neu-card.feature {
+  display: flex;
+  flex-direction: column;
+  gap: var(--vt-space-sm);
+  width: 100%;
+}
+.features p {
+  margin: 0;
+}
+@media (min-width: 600px) {
+  .features {
+    grid-template-columns: 1fr 1fr;
+  }
+  .features > li:last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+}
+@media (min-width: 1024px) {
+  .features {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .features > li:last-child:nth-child(odd) {
+    grid-column: auto;
+  }
+}
+
+/* Numbered steps (home lanes, /dlia-maistriv): a counter circle beside the step. `.compact` = titles only, centred, tighter (the home lanes). */
+.steps {
+  display: grid;
+  gap: var(--vt-space-lg);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: s;
+}
+.steps li {
+  display: flex;
+  gap: var(--vt-space-md);
+  align-items: flex-start;
+  counter-increment: s;
+}
+.steps li::before {
+  content: counter(s);
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--vt-touch-min);
+  height: var(--vt-touch-min);
+  border-radius: var(--vt-radius-pill);
+  background: var(--vt-gradient-accent);
+  box-shadow: var(--vt-shadow-extruded-button-accent);
+  font: var(--vt-fw-heading) var(--vt-fs-heading) / 1 var(--vt-font-display);
+  color: var(--vt-color-cream);
+}
+.steps.compact {
+  gap: var(--vt-space-md);
+}
+.steps.compact li {
+  align-items: center;
+}

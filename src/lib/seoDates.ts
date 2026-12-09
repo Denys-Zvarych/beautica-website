@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 
 /** Date of the last copy change on `/`. Bump it when the landing text changes. */
-export const HOME_LASTMOD = "2026-12-04";
+export const HOME_LASTMOD = "2026-12-09";
 
 /** Date of the last copy change on `/dlia-maistriv` (phase 059). */
 export const B2B_LASTMOD = "2026-12-04";

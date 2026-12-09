@@ -7,8 +7,8 @@ import ShotFrame from "./ShotFrame.astro";
 interface Props {
   h1: string;
   lead: string;
-  shot: ImageMetadata;
-  shotAlt: string;
+  shot?: ImageMetadata;
+  shotAlt?: string;
   /** Showcase caption above the phone. */
   shotCaption?: string;
   /** store_click placement of the hero Google Play chip. */
@@ -19,20 +19,36 @@ interface Props {
   poster?: boolean;
   /** The download row is DownloadGroup `cta` (Google Play CtaButton + «Скоро в App Store» label, no caption) instead of the two chips. Default false. */
   cta?: boolean;
+  /** Show the download row (DownloadGroup). Default true; the home umbrella page passes false (the header store chip and the closing band carry the CTA). */
+  download?: boolean;
+  /** Two store posters side by side instead of `shot` (home, preview D `.duo`): the first is the LCP (eager, fetchpriority high), the second lazy. The page imports `styles/poster.css`. Default undefined. */
+  duo?: { src: ImageMetadata; alt: string }[];
+  /** aria-label of the `duo` list. */
+  duoLabel?: string;
 }
-const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption, poster = false, cta = false } = Astro.props;
+const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption, poster = false, cta = false, download = true, duo, duoLabel } = Astro.props;
 ---
 
 <section class="hero" aria-labelledby="h1">
   <div class="hero-copy">
     <h1 class="vt-display" id="h1">{h1}</h1>
     <p class="vt-prose lead">{lead}</p>
-    {cta ? <DownloadGroup placement={placement} cta caption={false} /> : <DownloadGroup placement={placement} />}
+    {download && (cta ? <DownloadGroup placement={placement} cta caption={false} /> : <DownloadGroup placement={placement} />)}
   </div>
+  {duo ? (
+    <ul class="duo" aria-label={duoLabel}>
+      {duo.slice(0, 2).map((d, i) => (
+        <li>
+          <ShotFrame src={d.src} alt={d.alt} width={240} phoneWidth={160} poster priority={i === 0} sizes="(max-width: 599px) 160px, 244px" />
+        </li>
+      ))}
+    </ul>
+  ) : shot && (
   <figure class:list={["hero-shot", { poster }]}>
-    <ShotFrame src={shot} alt={shotAlt} caption={poster ? undefined : shotCaption} width={280} phoneWidth={168} poster={poster} sizes={poster ? "(max-width: 1023px) min(72vw, 280px), 240px" : undefined} priority />
+    <ShotFrame src={shot} alt={shotAlt ?? ""} caption={poster ? undefined : shotCaption} width={280} phoneWidth={168} poster={poster} sizes={poster ? "(max-width: 1023px) min(72vw, 280px), 240px" : undefined} priority />
     {caption && <figcaption class="vt-prose">{caption}</figcaption>}
   </figure>
+  )}
 </section>
 
 <style>
@@ -64,12 +80,33 @@ const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption, poste
   .hero-shot figcaption {
     max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
   }
+  /* Preview D .duo: both sides of the app, side by side at every width (offset second poster from 1024). */
+  .duo {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: var(--vt-space-md);
+    align-items: start;
+    justify-self: center;
+    width: min(100%, calc(var(--vt-touch-min) * 10.5));
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .duo :global(.shot-frame) {
+    margin: 0;
+  }
   @media (min-width: 768px) {
     .hero {
       padding-top: 0; /* the page's main carries the 24 px */
     }
   }
   @media (min-width: 1024px) {
+    .duo {
+      gap: var(--vt-space-lg);
+    }
+    .duo li + li {
+      margin-top: var(--vt-space-xl);
+    }
     .hero {
       grid-template-columns: 1.15fr 1fr;
       gap: var(--vt-space-xxl);
