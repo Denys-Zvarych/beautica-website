@@ -117,3 +117,55 @@ describe("the size-adjust values equal Nunito's real space advance / Arial's (me
   test("regular: Nunito 400 space / 0.278 == size-adjust within 0.3 points", () => assert.ok(Math.abs((adv.regular / ARIAL_SPACE) * 100 - pct(regular)) < 0.3, JSON.stringify(adv)));
   test("bold: Nunito 700 space / 0.278 == size-adjust within 0.3 points", () => assert.ok(Math.abs((adv.bold / ARIAL_SPACE) * 100 - pct(bold)) < 0.3, JSON.stringify(adv)));
 });
+
+// Phase 073 (WEB-27): the three image-LCP pages preload the small basic-Latin files (fonts-legal.css) instead of the full Latin faces, and must never need a
+// glyph outside basic Latin + Cyrillic, or the browser fetches the 31-39 KB full Latin file late and the LCP floor returns. Built HTML only, no server.
+const dist = (page) => readFileSync(join(ROOT, `dist/client/${page}.html`), "utf8");
+const preloadedFonts = (html) => [...html.matchAll(/<link rel="preload" as="font"[^>]*href="([^"]+)"/g)].map((m) => /([a-z]+-[a-z]+(?:-basic)?)-wght-normal/.exec(m[1])?.[1]);
+const IMAGE_LCP_PAGES = ["index", "dlia-kliientiv", "dlia-maistriv"];
+describe("image-LCP pages preload the basic-Latin subset (phase 073)", () => {
+  for (const page of IMAGE_LCP_PAGES)
+    test(`${page}: exactly 4 font preloads: Cyrillic + basic Latin of Nunito and Comfortaa, no full Latin`, () => {
+      assert.deepEqual(preloadedFonts(dist(page)).sort(), ["comfortaa-cyrillic", "comfortaa-latin-basic", "nunito-cyrillic", "nunito-latin-basic"]);
+    });
+  for (const page of ["404", "l/booking", "l/invite"])
+    test(`${page}: keeps the full Latin preloads (not part of this change)`, () => {
+      assert.deepEqual(preloadedFonts(dist(page)).sort(), ["comfortaa-cyrillic", "comfortaa-latin", "nunito-cyrillic", "nunito-latin"]);
+    });
+});
+
+const rangeOf = (src, fileRe) => {
+  const face = [...src.matchAll(/@font-face\s*\{([^}]*)\}/g)].map((m) => m[1]).find((b) => fileRe.test(b));
+  assert.ok(face, `no @font-face for ${fileRe}`);
+  return prop(face, "unicode-range");
+};
+const parseRange = (r) => r.split(",").map((p) => p.trim().replace(/^U\+/i, "").split("-").map((h) => parseInt(h, 16)));
+const inRanges = (cp, ranges) => ranges.some(([a, b = a]) => cp >= a && cp <= b);
+const legalCss = readFileSync(join(ROOT, "src/styles/fonts-legal.css"), "utf8");
+const covered = [
+  ...parseRange(rangeOf(legalCss, /nunito-latin-basic/)),
+  ...parseRange(rangeOf(css, /nunito-cyrillic-wght/)),
+  ...parseRange(rangeOf(legalCss, /comfortaa-latin-basic/)),
+  ...parseRange(rangeOf(css, /comfortaa-cyrillic-wght/)),
+];
+const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", laquo: "«", raquo: "»", mdash: "—", ndash: "–", hellip: "…", copy: "©" };
+const decode = (s) => s.replace(/&(?:#x([0-9a-f]+)|#(\d+)|([a-z]+));/gi, (m, h, d, n) => (h ? String.fromCodePoint(parseInt(h, 16)) : d ? String.fromCodePoint(+d) : (ENTITIES[n] ?? `￿${n}`)));
+/** Everything the page can paint: text nodes, text-bearing attributes, CSS content: strings. Scripts (JSON-LD) are not painted. */
+const paintedText = (html) => {
+  const css = [...html.matchAll(/<style[^>]*>([\s\S]*?)<\/style>/g)].flatMap((m) => [...m[1].matchAll(/content:\s*(?:"((?:[^"\\]|\\.)*)"|'((?:[^'\\]|\\.)*)')/g)].map((c) => (c[1] ?? c[2]).replace(/\\([0-9a-f]{1,6})\s?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)))));
+  const attrs = [...html.matchAll(/\s(?:alt|title|aria-label|placeholder|value)="([^"]*)"/g)].map((m) => m[1]);
+  const body = html.replace(/<(script|style|svg)[\s\S]*?<\/\1>/g, " ").replace(/<[^>]+>/g, " ");
+  return decode([body, ...attrs, ...css].join(" "));
+};
+describe("image-LCP pages paint only glyphs of the faces they load (basic Latin + Cyrillic): no late full-Latin fetch (phase 073)", () => {
+  test("the parsed coverage is real: Cyrillic and basic Latin in, ₴ / → / é / € out", () => {
+    for (const ch of ["а", "Я", "A", "z", "9", "«", "—", "©", " "]) assert.ok(inRanges(ch.codePointAt(0), covered), ch);
+    for (const ch of ["₴", "→", "é", "€", "™"]) assert.ok(!inRanges(ch.codePointAt(0), covered), ch);
+  });
+  for (const page of IMAGE_LCP_PAGES)
+    test(`${page}: every painted character is inside the loaded unicode-ranges`, () => {
+      const bad = new Map();
+      for (const ch of paintedText(dist(page))) if (!inRanges(ch.codePointAt(0), covered)) bad.set(ch, `U+${ch.codePointAt(0).toString(16).toUpperCase().padStart(4, "0")}`);
+      assert.deepEqual([...bad.entries()], [], "glyphs outside basic Latin + Cyrillic would fetch the full Latin / hryvnia file late");
+    });
+});

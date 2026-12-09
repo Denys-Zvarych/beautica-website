@@ -3,6 +3,7 @@ import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
 import "../styles/info.css";
+import "../styles/fonts-legal.css"; // image-LCP page (phase 073): small Latin-basic faces + preloads, see Layout `basicLatin`
 import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
 import NeuCard from "../components/NeuCard.astro";
@@ -46,6 +47,7 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
 ---
 
 <Layout
+  basicLatin
   headerSticky
   footerCurrent="masters"
   title={t("b2b.metaTitle")}

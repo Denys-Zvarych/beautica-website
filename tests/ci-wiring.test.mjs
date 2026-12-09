@@ -280,3 +280,27 @@ describe("phase 032: the Lighthouse script budget of every built page is checked
     assert.match(own[0]._comment, /gz/);
   });
 });
+
+describe("phase 073: one shared image-LCP assertion at 2000 ms, no TEMPORARY leftovers", () => {
+  const imagePages = ["index", "dlia-kliientiv", "dlia-maistriv"].map((p) => `http://localhost/${p}.html`);
+  const lcpOf = (a) => a.assertions["largest-contentful-paint"];
+  test("exactly one assert entry covers index, dlia-kliientiv and dlia-maistriv, and it is the only one for each", () => {
+    for (const u of imagePages) assert.equal(lhci.ci.assert.assertMatrix.filter((a) => new RegExp(a.matchingUrlPattern).test(u)).length, 1, u);
+    const shared = lhci.ci.assert.assertMatrix.filter((a) => imagePages.every((u) => new RegExp(a.matchingUrlPattern).test(u)));
+    assert.equal(shared.length, 1);
+    assert.equal(shared[0].aggregationMethod, "median");
+  });
+  test("its LCP budget is error / 2000 ms (the 2100 / 2200 ms exceptions are gone)", () => {
+    const shared = lhci.ci.assert.assertMatrix.find((a) => imagePages.every((u) => new RegExp(a.matchingUrlPattern).test(u)));
+    assert.deepEqual(lcpOf(shared), ["error", { maxNumericValue: 2000 }]);
+  });
+  test("no LCP assertion anywhere is above 2000 ms and no entry or comment says TEMPORARY", () => {
+    for (const a of lhci.ci.assert.assertMatrix) assert.ok(lcpOf(a)[1].maxNumericValue <= 2000, a.matchingUrlPattern);
+    assert.ok(!/TEMPORARY/i.test(JSON.stringify(lhci)), "lighthouserc.json still says TEMPORARY (reword the phase-073 _comment)");
+  });
+  test("the lighthouse job prints the per-URL medians even after a red lhci step", () => {
+    const s = steps.find((x) => x.job === "lighthouse" && /lhci-medians\.mjs/.test(x.text));
+    assert.ok(s, "no lhci-medians step in the lighthouse job");
+    assert.match(s.text, /if: always\(\)/);
+  });
+});

@@ -182,7 +182,8 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // Re-pinned on purpose (phase 064): /porady + 2 guide URLs audited, guides join the legal-page block, a ₴ font-allowance block (6 files / 155 KB) for the 5 per-service guides; runs 3 and median unchanged, no existing budget loosened.
     // Re-pinned on purpose (phase 069 D13): /dlia-maistriv gets its own block with LCP 2100 ms, TEMPORARY until phase 072 restores 2000; / keeps 2000, nothing else changed.
     // Re-pinned on purpose (phase 070 D1): /dlia-kliientiv audited with its own block, LCP 2200 ms, TEMPORARY until phase 073; the index block is now /index only, nothing else changed.
-    assert.equal(sha(read("lighthouserc.json")), "7322a8843b83b246dadb9913350c0520700b284111ceae14cb1f0bd87ddb2d2d");
+    // Re-pinned on purpose (phase 073): the three TEMPORARY LCP entries (/, /dlia-maistriv, /dlia-kliientiv) are one shared (index|dlia-kliientiv|dlia-maistriv) entry at LCP 2000, other budgets identical. The lighthouse job also prints per-URL medians and uploads the reports (step pin). Re-pinned again (073 audit fix): only the _comment wording changed, no TEMPORARY word, no budget touched.
+    assert.equal(sha(read("lighthouserc.json")), "98a640ff20dac858a821387d7a1d5ec1dd9619878dc609ba3a5142f575e4bf90");
     assert.equal(sha(read("scripts/lighthouserc-admin.json")), "34c025bc1af58476a19f13988d308b87e8681a1b088850446584fd4034de7c62");
     for (const f of ["lighthouserc.json", "scripts/lighthouserc-admin.json"]) {
       const c = JSON.parse(read(f)).ci;
@@ -211,7 +212,7 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // e2e re-pinned on purpose: both CLS probe steps now include /dlia-maistriv (phase 059 page).
     e2e: "3d4444e99d3999ed1740204968782cc366419cb14a36cca679ad092257094756",
     e2e_booking: "cd7748bf41ac1fbd04a353822f801cf1c57ec1447366b12be5f384895a137751",
-    lighthouse: "cf2b4b827cd13fe7560f8493682c4aa5deaa112f0b8a660e4d60a366857f8039",
+    lighthouse: "31923f6e6ab86ba4ff00a24f38a631d78d1f7735c84c63b4c5d1888db2eba578",
   };
   for (const id of Object.keys(PINNED))
     test(`${id}: step list pinned (change it on purpose: update the pin in the same PR and say why)`, () => assert.equal(sha(stepText(id)), PINNED[id], `current ${id} step hash: ${sha(stepText(id))}`));

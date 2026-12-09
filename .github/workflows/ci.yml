@@ -351,6 +351,22 @@ jobs:
         timeout-minutes: 12
         run: npx --no-install lhci autorun
 
+      # Phase 073: lhci prints only failed assertions, so a green run hid each page's LCP. `if: always()`: also read the medians of a red run.
+      - name: Lighthouse medians per URL (LCP, CLS, TBT, perf)
+        if: always()
+        timeout-minutes: 2
+        run: node scripts/ci/lhci-medians.mjs
+
+      - name: Upload Lighthouse reports
+        if: always()
+        timeout-minutes: 2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          if-no-files-found: warn
+          retention-days: 14
+
       # /admin (phase 039) is behind Cloudflare Access, so lhci cannot reach it: the test-only harness (scripts/render-admin.mjs) serves it with a
       # throwaway JWT; responsive + axe + Lighthouse (scripts/lighthouserc-admin.json).
       # `if: always()`: runs even when the lhci step above is red (both results are reported; neither hides the other).
