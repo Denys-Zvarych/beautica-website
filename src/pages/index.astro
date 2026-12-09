@@ -3,6 +3,7 @@ import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
 import "../styles/info.css";
+import "../styles/fonts-legal.css"; // image-LCP page (phase 073): small Latin-basic faces + preloads, see Layout `basicLatin`
 import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
 import IconWell from "../components/IconWell.astro";
@@ -40,6 +41,7 @@ const why: { icon: IconName; title: string; text: string }[] = [
 ---
 
 <Layout
+  basicLatin
   headerSticky
   footerCurrent="home"
   title={t("index.metaTitle")}

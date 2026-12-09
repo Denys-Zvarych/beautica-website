@@ -8,10 +8,10 @@
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { brotliDecompressSync } from "node:zlib";
 import { join } from "node:path";
-import { ROOT, uk } from "./helpers/env.mjs";
+import { ROOT, uk, IMAGE_LCP_PAGES } from "./helpers/env.mjs";
 import { PRIVACY_POLICY_VERSION, TERMS_VERSION } from "../src/config/legal.mjs";
 import { BASIC_GLYPHS, BASIC_RANGE } from "../scripts/subset-fonts.mjs";
 
@@ -170,7 +170,10 @@ describe("legal-page fonts: basic Latin + Cyrillic only", () => {
         assert.ok(full > 0 && basic > full, `/${p}: ${fam} basic face (${basic}) must come after the full face (${full})`);
       }
     }
-    assert.doesNotMatch(page("index"), /latin-basic/, "the home page must not carry the legal subset");
+    for (const p of IMAGE_LCP_PAGES) assert.match(page(p), /latin-basic/, `/${p}: an image-LCP page must carry the basic subset (phase 073)`);
+    // every other top-level page keeps the full Latin face only (the legal pages and the /porady hub use the basic one too)
+    for (const p of ["404", ...readdirSync(DIST).filter((n) => n.endsWith(".html")).map((n) => n.slice(0, -5))].filter((p, i, a) => a.indexOf(p) === i && ![...LEGAL, ...IMAGE_LCP_PAGES, "porady"].includes(p)))
+      assert.doesNotMatch(page(p), /latin-basic/, `/${p}: only legal, /porady and the image-LCP pages may carry the basic subset`);
   });
 
   const fullLatin = expand(/nunito-latin-wght[\s\S]*?unicode-range: ([^;]+);/.exec(read("src/styles/fonts.css"))[1]);

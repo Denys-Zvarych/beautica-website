@@ -29,49 +29,15 @@
     "assert": {
       "assertMatrix": [
         {
-          "matchingUrlPattern": "http://[^/]+/index\\.html$",
-          "_comment": "TEMPORARY (phase 071, remove in 073): CI Lantern LCP of the first duo poster 2109.68 ms (PR #86 run 48267949028); same image-page Lantern floor as 069 D13 / 070 D1; VM A/B: dev baseline / 2270 ms vs branch 2189 ms — not a regression.",
+          "matchingUrlPattern": "http://[^/]+/(index|dlia-kliientiv|dlia-maistriv)\\.html$",
+          "_comment": "Image-LCP pages (phase 073): the poster hero reads ~2.0 s under Lantern although the observed LCP is ~0.2 s. One shared 2000 ms gate, CI median target <= 1900 ms; the three per-page exceptions of 069 D13 / 070 D1 / 071 are replaced by this one shared entry (WEB-27).",
           "aggregationMethod": "median",
           "assertions": {
             "categories:performance": ["error", { "minScore": 0.95 }],
             "categories:accessibility": ["error", { "minScore": 1 }],
             "categories:seo": ["error", { "minScore": 1 }],
             "cumulative-layout-shift": ["error", { "maxNumericValue": 0.005 }],
-            "largest-contentful-paint": ["error", { "maxNumericValue": 2200 }],
-            "total-blocking-time": ["error", { "maxNumericValue": 50 }],
-            "resource-summary:script:size": ["error", { "maxNumericValue": 5120 }],
-            "resource-summary:font:count": ["error", { "maxNumericValue": 4 }],
-            "resource-summary:font:size": ["error", { "maxNumericValue": 112640 }],
-            "resource-summary:total:size": ["error", { "maxNumericValue": 614400 }]
-          }
-        },
-        {
-          "matchingUrlPattern": "http://[^/]+/dlia-maistriv\\.html$",
-          "_comment": "TEMPORARY (phase 069 D13, remove in 072): Lantern LCP of the h1 hero is two-state, ~1900 or ~2030 ms, depending on whether the below-fold lazy showcase images start before the observed h1 paint; 069's sticky header + tabs + footer CSS put CI in the high state (CI median 2031.18 / 2031.79 ms, PR #84 runs 48128132775 x2; dev passed at <= 2000). Real throttled LCP ~1000 ms. 072 replaces the LCP element, deletes this entry and restores the shared (index|dlia-maistriv) entry at 2000 ms with a CI median <= 1900 ms (D12).",
-          "aggregationMethod": "median",
-          "assertions": {
-            "categories:performance": ["error", { "minScore": 0.95 }],
-            "categories:accessibility": ["error", { "minScore": 1 }],
-            "categories:seo": ["error", { "minScore": 1 }],
-            "cumulative-layout-shift": ["error", { "maxNumericValue": 0.005 }],
-            "largest-contentful-paint": ["error", { "maxNumericValue": 2100 }],
-            "total-blocking-time": ["error", { "maxNumericValue": 50 }],
-            "resource-summary:script:size": ["error", { "maxNumericValue": 5120 }],
-            "resource-summary:font:count": ["error", { "maxNumericValue": 4 }],
-            "resource-summary:font:size": ["error", { "maxNumericValue": 112640 }],
-            "resource-summary:total:size": ["error", { "maxNumericValue": 614400 }]
-          }
-        },
-        {
-          "matchingUrlPattern": "http://[^/]+/dlia-kliientiv\\.html$",
-          "_comment": "TEMPORARY (phase 070 D1, remove in 073): Lantern LCP of the eager hero poster is 2126–2163 ms on the VM (observed LCP ~250 ms). It is the image-page Lantern floor shared with dlia-maistriv (069 D13). 073 deletes this entry; the IA release (069–073) is not tagged while it exists (WEB-27).",
-          "aggregationMethod": "median",
-          "assertions": {
-            "categories:performance": ["error", { "minScore": 0.95 }],
-            "categories:accessibility": ["error", { "minScore": 1 }],
-            "categories:seo": ["error", { "minScore": 1 }],
-            "cumulative-layout-shift": ["error", { "maxNumericValue": 0.005 }],
-            "largest-contentful-paint": ["error", { "maxNumericValue": 2200 }],
+            "largest-contentful-paint": ["error", { "maxNumericValue": 2000 }],
             "total-blocking-time": ["error", { "maxNumericValue": 50 }],
             "resource-summary:script:size": ["error", { "maxNumericValue": 5120 }],
             "resource-summary:font:count": ["error", { "maxNumericValue": 4 }],

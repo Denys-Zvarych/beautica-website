@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
-import { ROOT } from "./helpers/env.mjs";
+import { ROOT, IMAGE_LCP_PAGES } from "./helpers/env.mjs";
 import { UMAMI_SCRIPT_SRC, UMAMI_HOST_URL, UMAMI_WEBSITE_ID, UMAMI_DOMAINS, CF_BEACON_SRC, CF_BEACON_TOKEN } from "../src/config/analytics.mjs";
 
 const DIST = join(ROOT, "dist", "client");
@@ -26,7 +26,8 @@ const name = (p) => "/" + relative(DIST, p);
 const gz = (buf) => gzipSync(buf, { level: 9 }).length;
 const KB = 1024;
 
-// Guide articles (phase 064): one page per file in the content collection, plus the /porady hub.
+// Phase 073: so do /, /dlia-kliientiv, /dlia-maistriv (IMAGE_LCP_PAGES in helpers/env.mjs).
+      // Guide articles (phase 064): one page per file in the content collection, plus the /porady hub.
 const GUIDE_PAGES = readdirSync(join(ROOT, "src", "content", "guides", "uk")).filter((f) => f.endsWith(".md")).map((f) => `/porady/${f.replace(/\.md$/, "")}.html`);
 
 test("the build produced the 13 static pages + the /porady hub + one page per guide", () => {
@@ -109,7 +110,7 @@ describe("size budgets (README § 4: JS <= 5 KB gz static, CSS <= 25 KB gz, font
       // Token pages also preload Comfortaa Latin: a lazily fetched font would send the token URL as Referer.
       // The legal pages preload the small "latin basic" files instead of the full Latin faces (fonts-legal.css); the other pages preload the full ones.
       // Guide articles (/porady/*) use the LegalPage layout too; the /porady hub loads the basic faces as well (basicLatin).
-      const legal = ["/privacy.html", "/terms.html", "/support.html", "/delete-account.html"].includes(name(file)) || name(file).startsWith("/porady/") || name(file) === "/porady.html";
+      const legal = ["/privacy.html", "/terms.html", "/support.html", "/delete-account.html"].includes(name(file)) || name(file).startsWith("/porady/") || name(file) === "/porady.html" || IMAGE_LCP_PAGES.some((p) => name(file) === `/${p}.html`); // phase 073: the 3 image-LCP pages use the basic faces too
       const required = ["nunito-cyrillic-wght", legal ? "nunito-latin-basic-wght" : "nunito-latin-wght", "comfortaa-cyrillic-wght", ...(name(file).startsWith("/l/") ? ["comfortaa-latin-wght"] : legal ? ["comfortaa-latin-basic-wght"] : [])];
       for (const r of required) assert.ok(fonts.some((f) => f.includes(r)), `${r} is no longer preloaded (${fonts.join(", ")})`);
     });

@@ -174,15 +174,24 @@ try {
   if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a whole number >= 1");
   const targets = files.length ? files : readdirSync("tests").filter((f) => f.endsWith(".test.mjs") && !(process.env.TEST_EXCLUDE ?? "").split(",").filter(Boolean).some((x) => f.includes(x))).map((f) => join("tests", f));
   const run = spawn(process.execPath, ["--test", `--test-concurrency=${concurrency}`, "--test-reporter=spec", ...(grep ? [`--test-name-pattern=${grep}`] : []), ...targets], {
-    stdio: ["inherit", "pipe", "inherit"],
+    stdio: ["inherit", "pipe", "pipe"],
     env: { ...process.env, TEST_BASE_URL: base, TEST_WRANGLER_LOG: logPath, TEST_API_ORIGIN: mockApi.origin },
   });
   // The spec reporter ends with «ℹ tests N / pass N / fail N / skipped N»: echo it as one line so the totals are never missed in a long log.
   let out = "";
+  let errTail = "";
   run.stdout.on("data", (d) => (process.stdout.write(d), (out = (out + d).slice(-4000))));
+  run.stderr.on("data", (d) => (process.stderr.write(d), (errTail = (errTail + d).slice(-2000))));
   code = await new Promise((resolve) => run.on("exit", (c) => resolve(c ?? 1)));
-  const n = (k) => Number(new RegExp(`^ℹ ${k} (\\d+)`, "m").exec(out)?.[1] ?? NaN);
-  console.log(`run-tests: ${n("tests")} tests, ${n("pass")} pass, ${n("fail")} fail, ${n("skipped")} skipped, exit ${code}`);
+  const m = (k) => new RegExp(`^ℹ ${k} (\\d+)`, "m").exec(out)?.[1];
+  if (["tests", "pass", "fail", "skipped"].some((k) => m(k) === undefined)) {
+    // No «ℹ tests/pass/fail» summary: the file crashed (import error, file-level failure) before node could report. Never print NaN.
+    console.error(`run-tests: ${targets.join(", ")} produced no test summary (crashed on import or failed at file level), counted as failed`);
+    if (errTail.trim()) console.error(`run-tests: stderr tail:\n${errTail.trim()}`);
+    code = code || 1;
+  } else {
+    console.log(`run-tests: ${m("tests")} tests, ${m("pass")} pass, ${m("fail")} fail, ${m("skipped")} skipped, exit ${code}`);
+  }
 } catch (err) {
   console.error("run-tests:", err.message);
 } finally {
