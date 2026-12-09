@@ -2,19 +2,22 @@
 import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
-import ShotPlate from "../components/ShotPlate.astro";
 import "../styles/info.css";
+import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
 import NeuCard from "../components/NeuCard.astro";
 import IconWell from "../components/IconWell.astro";
 import ShotFrame from "../components/ShotFrame.astro";
+import CtaBand from "../components/CtaBand.astro";
 import Icon, { type IconName } from "../components/Icon.astro";
 import { t } from "../i18n/t";
 import { breadcrumbList, webPage } from "../lib/jsonld";
+import calendarPoster from "../assets/app/play/master-03-calendar.png";
+import pickTimePoster from "../assets/app/play/client-01-pick-time.png";
+import salonPoster from "../assets/app/play/salon-07-board.png";
+import profilePoster from "../assets/app/play/client-04-master-profile.png";
 import calendar from "../assets/app/master-calendar-3day.png";
-import pickTime from "../assets/app/pick-time.png";
-import salon from "../assets/app/salon-board.png";
-import profile from "../assets/app/master-profile.png";
+import clientCard from "../assets/app/client-card.png";
 
 const siteUrl = new URL("/", Astro.site as URL).href;
 const url = new URL("/dlia-maistriv", Astro.site as URL).href;
@@ -27,19 +30,19 @@ const jsonLd = [
 ];
 const features: { icon: IconName; title: string; text: string }[] = [
   { icon: "calendar", title: t("b2b.f1t"), text: t("b2b.f1") },
-  { icon: "note", title: t("b2b.f2t"), text: t("b2b.f2") },
-  { icon: "link", title: t("b2b.f3t"), text: t("b2b.f3") },
-  { icon: "star", title: t("b2b.f4t"), text: t("b2b.f4") },
+  { icon: "link", title: t("b2b.f2t"), text: t("b2b.f2") },
+  { icon: "share", title: t("b2b.f3t"), text: t("b2b.f3") },
+  { icon: "note", title: t("b2b.f4t"), text: t("b2b.f4") },
   { icon: "group", title: t("b2b.f5t"), text: t("b2b.f5") },
   { icon: "bell", title: t("b2b.f6t"), text: t("b2b.f6") },
 ];
 const shots = [
-  { img: pickTime, alt: t("shots.pickTime"), cap: t("shots.capPickTime"), text: t("b2b.shot1") },
-  { img: salon, alt: t("shots.salon"), cap: t("shots.capSalon"), text: t("b2b.shot2") },
-  { img: profile, alt: t("shots.profile"), cap: t("shots.capProfile"), text: t("b2b.shot3") },
+  { img: pickTimePoster, alt: t("shots.pickTime"), text: t("b2b.shot1") },
+  { img: salonPoster, alt: t("shots.salon"), text: t("b2b.shot2") },
+  { img: profilePoster, alt: t("shots.profile"), text: t("b2b.shot3") },
 ];
 const steps = [1, 2, 3].map((n) => ({ title: t(`b2b.s${n}t`), text: t(`b2b.s${n}`) }));
-const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
+const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
 ---
 
 <Layout
@@ -51,18 +54,10 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
   image="/og/dlia-maistriv.png"
   imageAlt={t("b2b.h1")}
 >
-  <ShotPlate slot="head" />
   <HeaderActions slot="header-actions" store links={siteTabs("masters")} />
   <main id="main">
     <div class="vt-container">
-      <nav aria-label={t("b2b.crumbsLabel")}>
-        <ol class="crumbs vt-label">
-          <li><a href="/"><span class="vt-u">{t("b2b.crumbHome")}</span></a></li>
-          <li aria-current="page">{t("b2b.crumbHere")}</li>
-        </ol>
-      </nav>
-
-      <Hero h1={t("b2b.h1")} lead={t("b2b.lead")} shot={calendar} shotAlt={t("shots.calendar")} shotCaption={t("shots.capCalendar")} placement="b2b_hero" caption={t("b2b.heroCaption")} />
+      <Hero h1={t("b2b.h1")} lead={t("b2b.lead")} shot={calendarPoster} shotAlt={t("b2b.heroAlt")} placement="b2b_hero" caption={t("b2b.heroCaption")} poster cta />
 
       <section class="section" aria-labelledby="h-feat">
         <h2 class="vt-heading" id="h-feat">{t("b2b.featTitle")}</h2>
@@ -88,7 +83,7 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
           {
             shots.map((s) => (
               <li class="shot">
-                <ShotFrame src={s.img} alt={s.alt} caption={s.cap} width={280} phoneWidth={168} />
+                <ShotFrame src={s.img} alt={s.alt} width={320} widths={[320, 480, 640]} poster lowPriority sizes="(max-width: 1023px) min(72vw, 320px), 320px" />
                 <p class="vt-prose">{s.text}</p>
               </li>
             ))
@@ -129,6 +124,8 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
           }
         </div>
       </section>
+
+      <CtaBand tone="deep" cta title={t("band.title")} text={t("b2b.bandText")} placement="b2b_band" shots={[calendar, clientCard]} />
     </div>
   </main>
 </Layout>
@@ -141,34 +138,6 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
 </script>
 
 <style>
-  .crumbs {
-    font-size: var(--vt-fs-card-title);
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--vt-space-xs) var(--vt-space-sm);
-    margin: var(--vt-space-xs) 0 var(--vt-space-md);
-    padding: 0;
-    list-style: none;
-  }
-  .crumbs li {
-    display: flex;
-    align-items: center;
-  }
-  .crumbs li + li::before {
-    content: "/";
-    margin-inline-end: var(--vt-space-sm);
-    color: var(--vt-color-muted);
-  }
-  .crumbs a {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-height: var(--vt-touch-min);
-    min-width: var(--vt-touch-min);
-    color: var(--vt-color-accent-deep);
-  }
-
   h2,
   .features h3 {
     text-wrap: balance;
@@ -187,6 +156,9 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--vt-space-md);
     overscroll-behavior-x: contain;
+    /* Below the fold: not rendered (so its lazy images do not start during the hero's LCP) until it nears the viewport. Reserved height = poster 9:16 + gap + 4 text lines. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(min(72vw, calc(var(--vt-app-col) * 2 / 3)) * 16 / 9 + var(--vt-space-md) * 5 + var(--vt-space-lg) + var(--vt-space-md));
   }
   .shots-track:focus-visible {
     outline-offset: calc(var(--vt-space-xs) * -1);
@@ -283,11 +255,6 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
     max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
     color: var(--vt-color-text);
   }
-  @media (min-width: 768px) {
-    .crumbs {
-      font-size: var(--vt-fs-label);
-    }
-  }
   @media (min-width: 400px) {
     .faq details {
       padding-inline: var(--vt-space-lg);
@@ -296,9 +263,6 @@ const faq = [1, 2, 3, 4, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }
   @media (min-width: 768px) {
     main {
       padding-block: var(--vt-space-lg) var(--vt-space-xxl);
-    }
-    .crumbs {
-      margin-top: 0;
     }
   }
 </style>

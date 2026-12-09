@@ -14,8 +14,6 @@ interface Props {
   alt: string;
   /** The LCP image of the page: eager, high priority. Default false (lazy). */
   priority?: boolean;
-  /** Showcase caption: the phone sits inside a raised card with this line above it (as in the approved designs), at every width. Decorative: aria-hidden. */
-  caption?: string;
   /** CSS width the frame is shown at, in px (the card width on desktop; sets srcset 1x / 2x and `sizes`). */
   width: number;
   /** Phones (< 768 px) show the shot small beside its text: its rendered CSS width in px. Adds the matching srcset widths and a `sizes` switch. */
@@ -24,15 +22,19 @@ interface Props {
   poster?: boolean;
   /** Override of the computed `sizes` for a poster whose real rendered width differs from `width`/`phoneWidth` (the hero poster is `min(72vw, 280px)` below 1024 px, 240 px after). Default: computed. */
   sizes?: string;
+  /** Poster only: explicit srcset widths (px) instead of [phoneWidth, width, 2 x width], e.g. a smaller candidate for a narrow phone. Default: computed. */
+  widths?: number[];
+  /** Not the LCP and not needed at once (a below-the-fold gallery): `fetchpriority="low"` so it starts after the LCP image. Default false (browser decides). */
+  lowPriority?: boolean;
   class?: string;
 }
-const { src, alt, priority = false, caption, width, phoneWidth, poster = false, sizes: sizesOverride, class: className } = Astro.props;
-// With a caption the phone is 733/1080 of the card wide (the store image's geometry).
-const imgW = caption ? Math.round((width * 733) / 1080) : width;
+const { src, alt, priority = false, width, phoneWidth, poster = false, sizes: sizesOverride, widths: widthsOverride, lowPriority = false, class: className } = Astro.props;
+const imgW = width;
+const fetchPriority = priority ? "high" : lowPriority ? "low" : undefined;
 const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), imgW, imgW * 2])].sort((a, b) => a - b);
-// Phones: with a caption the screen is 67.87% of a card that is at most 72 vw wide (49 vw); without, the frame is min(52 vw, phoneWidth) wide (the home handshake
-// cards) and the screen image is 92.9% of it (bezel 3 + edge 0.55 per side, in % of the frame): 0.93 rounds up so the pick never undershoots.
-const sizes = phoneWidth ? `(max-width: 767px) ${caption ? `min(49vw, ${phoneWidth}px)` : `calc(min(52vw, ${phoneWidth}px) * 0.93)`}, ${imgW}px` : `${imgW}px`;
+// Phones: the frame is min(52 vw, phoneWidth) wide (the home handshake cards) and the screen image is 92.9% of it
+// (bezel 3 + edge 0.55 per side, in % of the frame): 0.93 rounds up so the pick never undershoots.
+const sizes = phoneWidth ? `(max-width: 767px) calc(min(52vw, ${phoneWidth}px) * 0.93), ${imgW}px` : `${imgW}px`;
 ---
 
 {
@@ -42,18 +44,17 @@ const sizes = phoneWidth ? `(max-width: 767px) ${caption ? `min(49vw, ${phoneWid
         src={src}
         alt={alt}
         width={width * 2}
-        widths={[...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), width, width * 2])].sort((a, b) => a - b)}
+        widths={widthsOverride ?? [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), width, width * 2])].sort((a, b) => a - b)}
         sizes={sizesOverride ?? (phoneWidth ? `(max-width: 767px) ${phoneWidth}px, ${width}px` : `${width}px`)}
         formats={["avif", "webp"]}
         fallbackFormat="webp"
         loading={priority ? "eager" : "lazy"}
-        fetchpriority={priority ? "high" : undefined}
+        fetchpriority={fetchPriority}
         decoding="async"
       />
     </div>
   ) : (
-<div class:list={["shot-frame", caption && "showcase", className]}>
-  {caption && <p class="shot-cap" aria-hidden="true">{caption}</p>}
+<div class:list={["shot-frame", className]}>
   <div class="phone">
   <div class="body">
   <div class="screen">
@@ -66,7 +67,7 @@ const sizes = phoneWidth ? `(max-width: 767px) ${caption ? `min(49vw, ${phoneWid
     formats={["avif", "webp"]}
     fallbackFormat="webp"
     loading={priority ? "eager" : "lazy"}
-    fetchpriority={priority ? "high" : undefined}
+    fetchpriority={fetchPriority}
     decoding="async"
   />
   </div>
@@ -85,9 +86,6 @@ const sizes = phoneWidth ? `(max-width: 767px) ${caption ? `min(49vw, ${phoneWid
     --shot-top: 60; /* status bar cropped (frame.py RAW_CROP_TOP) */
     --shot-bottom: 100; /* navigation bar cropped (1600 - RAW_CROP_BOTTOM 1500) */
     margin: 0;
-  }
-  .shot-cap {
-    display: none;
   }
   /* The phone: 733 x 1413 reference px (frame.py EDGE_BOX); `cqw` = 1/100 of the phone width. */
   .phone {
@@ -137,48 +135,5 @@ const sizes = phoneWidth ? `(max-width: 767px) ${caption ? `min(49vw, ${phoneWid
     height: 16.4cqw;
     border-radius: 0.41cqw;
     background: var(--vt-color-accent-deep);
-  }
-  /* With a caption: the raised showcase card of the approved designs at every width (9:16, store plate behind, caption above, phone below).
-     The caption is decorative (the text beside it says the same), hence aria-hidden. */
-  .showcase {
-    container-type: inline-size;
-    position: relative;
-    overflow: hidden;
-    display: flex;
-    flex-direction: column;
-    aspect-ratio: 9 / 16;
-    border-radius: var(--vt-radius-card);
-    box-shadow: var(--vt-shadow-extruded-card);
-    background-color: var(--vt-color-base-emphasis);
-    /* The store backdrop plate (tools/store-assets/assets/background.png, 1080 x 1920 = the card's 9:16, phone shadow baked in), laid under the phone exactly as
-       frame.py does: `background-image` comes from the one rule ShotPlate puts in the page's <head> (AVIF with a WebP fallback as data: URIs: no request, not an LCP candidate). */
-    background-size: 100% 100%;
-    background-repeat: no-repeat;
-  }
-  .showcase > .shot-cap,
-  .showcase > .phone {
-    position: relative;
-  }
-  .showcase .shot-cap {
-    flex: 1;
-    display: grid;
-    place-items: center;
-    margin: 0;
-    padding: 0 14cqw 3.5cqw; /* the store image centres the two lines 11 px above the middle of the free band */
-    text-align: center;
-    text-wrap: balance;
-    font-family: var(--vt-font-display);
-    font-size: 6.1cqw;
-    font-weight: var(--vt-fw-heading);
-    line-height: var(--vt-lh-heading);
-    color: var(--vt-color-text);
-  }
-  .showcase .phone {
-    width: 67.87%; /* 733 / 1080 */
-    margin-inline: auto;
-    margin-bottom: 6.67cqw; /* store image: phone bottom 72 px above the 1920 px edge, 72 / 1080 (the card is this cqw's container) */
-  }
-  .showcase .body {
-    box-shadow: none; /* the plate carries the phone's shadow */
   }
 </style>

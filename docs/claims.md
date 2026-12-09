@@ -121,16 +121,19 @@ Columns:
 | B2B: schedule = a weekly template, per-date overrides (custom hours or day off), per-date extra hours; clients see only free time | dlia-maistriv#h-feat | `../docs/specs/schedule.md:30` | live |
 | B2B: a day has working windows minus breaks (interval day) | dlia-maistriv#h-feat | `../docs/specs/schedule.md:33` | live |
 | B2B: the master calendar shows a day, 3 days or a week | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:7781` | live |
-| B2B: a provider can reschedule or decline a booking, the client is notified | dlia-maistriv#h-feat | `../docs/specs/notifications.md:27` | live |
 | B2B: the master and the salon each have their own booking link to put in Instagram | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:32` | live |
 | B2B: link is for independent masters and salon owners/admins (salon link per active salon) | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:33` | live |
-| B2B: a client reviews a provider after the visit; a provider rates a client (completed booking) | dlia-maistriv#h-feat | `../docs/specs/reviews.md:34` | live |
-| B2B: the «Клієнти» list shows next visit, visit history, the client's rating from other providers and a blocked flag | dlia-maistriv#h-feat | `../docs/specs/client.md:61` | live |
-| B2B: the phone is shown only to the independent master, salon owner and salon admin, never to a salon master | dlia-maistriv#h-feat | `../docs/specs/client.md:65` | live |
+| B2B: the «Клієнти» list shows the next visit and the visit history by month; the master sees client names, the phone only the independent master, salon owner and admin | dlia-maistriv#h-feat | `../docs/specs/client.md:61` | live |
+| B2B: the phone is shown only to the independent master, salon owner and salon admin, never to a salon master | dlia-maistriv#h-faq | `../docs/specs/client.md:65` | live |
+| B2B: a client list holds the owner's own client base: the master sees own schedule and client names, phones only the owner and salon admin (a2) | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:153` | live |
+| B2B: «Вільні години для Stories» shares free times as an Instagram Stories picture with a ready caption (the in-app «Вільні години») | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:190` | live |
+| B2B: «Вільні години» (the Stories share) exists in the app | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:8053` | live |
+| B2B: a client sees their bookings, past visits and favourite masters in the app and can rebook from the wish list | dlia-maistriv#h-faq | `../docs/specs/favorites.md:46` | live |
+| B2B: favourites tab and wish list for a client | dlia-maistriv#h-faq | `../docs/specs/favorites.md:16` | live |
 | B2B: a guest books through the master link without the app: name, phone, SMS code (Turnstile + consent) | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:45` | live |
+| B2B: the salon owner invites admins and masters, manages team schedules and sees the bookings of the whole salon (team card) | dlia-maistriv#h-feat | `../docs/specs/salon.md:16` | live |
 | B2B: the salon owner invites admins and masters, manages team schedules and bookings | dlia-maistriv#h-faq | `../docs/specs/salon.md:16` | live |
 | B2B: the salon has its own booking link | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:33` | live |
-| B2B: the app's service categories (manicure/pedicure, hair, barber, brows, lashes, makeup, cosmetology, massage, hair removal, permanent makeup, trichology, podology) are the ones the catalog seeds | dlia-maistriv#h-faq | `../beautica-backend/src/main/resources/db/migration/V75__reseed_service_types_taxonomy.sql:124` | live |
 | B2B: iOS version expected in February–March 2027 (user decision 2026-12-04, no code; the page words it as an expectation, Google Play today) | dlia-maistriv#h-faq | `../docs/specs/app-release.md:43` | live |
 | Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/yak-zapysatysia-do-maistra-onlain#search | `../docs/specs/search.md:31` | live |
 | Guide (064): Search filters masters and salons by place (city, district), category, price and rating; the list can be re-sorted (rating, price, reviews) | porady/zapys-na-manikiur-onlain#steps | `../docs/specs/search.md:31` | live |

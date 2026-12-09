@@ -1,5 +1,4 @@
-// Phase 069 header (WEB-85) layout in Chromium + the wordmark and the ShotFrame showcase (caption copy from uk.json, store backdrop plate = one inline CSS
-// background rule with data: URIs). The tab list / aria-current / footer / band markup is in tests/ia-chrome.test.mjs (HTTP, no browser).
+// Phase 069 header (WEB-85) layout in Chromium + the wordmark, and (phase 072) guards that the ShotFrame showcase / caption / store-plate feature stays removed. The tab list / aria-current / footer / band markup is in tests/ia-chrome.test.mjs (HTTP, no browser).
 // Layout checks run Chromium on localhost (no external network, waits on conditions only). One browser context per width, reused for every route:
 // the old per-route-per-width contexts took 280 s.
 import { test, describe, before, after } from "node:test";
@@ -12,9 +11,6 @@ let browser;
 before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
-const decode = (s) => s.replace(/&amp;/g, "&").replace(/&#39;|&apos;/g, "'").replace(/&quot;/g, '"').replace(/&lt;/g, "<").replace(/&gt;/g, ">");
-const CAPS = Object.entries(uk.shots).filter(([k]) => k.startsWith("cap"));
-const SHOWCASE_PAGES = ["/dlia-maistriv"]; // the only route that still renders .showcase cards (home / uses plain ShotFrame phones since phase 071)
 const GUIDE = "/porady/yak-zapysatysia-do-maistra-onlain";
 const ROUTES = ["/", "/dlia-maistriv", "/porady", GUIDE, "/privacy"];
 const TAB_HREFS = ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady"];
@@ -168,83 +164,24 @@ describe("wordmark is uppercase on every page", () => {
   }
 });
 
-describe("ShotFrame showcase: captions come from uk.json", () => {
-  test("uk.json carries the five showcase caption keys, all non-empty", () => {
-    assert.deepEqual(CAPS.map(([k]) => k).sort(), ["capCalendar", "capPickTime", "capProfile", "capSalon", "capSearch"]);
-    for (const [k, v] of CAPS) assert.ok(typeof v === "string" && v.length > 3, `uk.shots.${k} is empty`);
+// The showcase card / caption / store-plate feature was removed in phase 072 (ShotPlate.astro deleted, ShotFrame caption branch gone). These guard against its return.
+describe("ShotFrame showcase feature is gone (phase 072)", () => {
+  const SITE_PAGES = ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady", GUIDE, "/privacy"];
+  for (const path of SITE_PAGES) {
+    test(`${path}: no .showcase card, no .shot-cap caption, no data-URI plate rule`, async () => {
+      const { body } = await rawRequest(path);
+      assert.doesNotMatch(body, /class="[^"]*\bshowcase\b/, "a .showcase element is rendered");
+      assert.doesNotMatch(body, /\.showcase\s*\{/, "a .showcase CSS rule is emitted");
+      assert.doesNotMatch(body, /shot-cap/, "a .shot-cap caption is rendered");
+      assert.doesNotMatch(body, /background-image:url\("data:image\/avif/, "the data-URI plate rule is back");
+    });
+  }
+
+  test("uk.json no longer carries the removed showcase captions (shots.capCalendar / capPickTime / capSalon / capProfile, shots.calendar)", () => {
+    for (const k of ["capCalendar", "capPickTime", "capSalon", "capProfile", "calendar"]) assert.equal(k in uk.shots, false, `uk.shots.${k} is back`);
   });
 
-  for (const [path, keys] of [
-    ["/dlia-maistriv", ["capCalendar", "capPickTime", "capSalon", "capProfile"]],
-  ]) {
-    test(`${path}: the served showcase captions are exactly ${[...new Set(keys)].join(", ")} (uk.json copy)`, async () => {
-      const { body } = await rawRequest(path);
-      const caps = [...body.matchAll(/<p class="shot-cap"[^>]*>([\s\S]*?)<\/p>/g)].map((m) => decode(m[1]));
-      assert.deepEqual([...caps].sort(), keys.map((k) => uk.shots[k]).sort());
-    });
-  }
-
-  test("/dlia-maistriv @1280: every caption is visible above its phone inside the raised card", async () => {
-    const { context, page } = await open(browser, { width: 1280 });
-    try {
-      await page.goto(BASE + "/dlia-maistriv", { waitUntil: "domcontentloaded" });
-      const caps = page.locator(".showcase .shot-cap");
-      const n = await caps.count();
-      assert.equal(n, 4);
-      for (let i = 0; i < n; i++) {
-        const r = await caps.nth(i).evaluate((el) => {
-          const c = el.getBoundingClientRect();
-          const p = el.parentElement.querySelector(".phone").getBoundingClientRect();
-          return { w: c.width, h: c.height, above: c.bottom <= p.top + 1 };
-        });
-        assert.ok(r.w > 0 && r.h > 0 && r.above, `caption ${i} not visible above its phone: ${JSON.stringify(r)}`);
-      }
-    } finally {
-      await context.close();
-    }
+  test("the one remaining caption key (shots.capSearch, the /dlia-kliientiv hero) is non-empty", () => {
+    assert.ok(typeof uk.shots.capSearch === "string" && uk.shots.capSearch.length > 3);
   });
-});
-
-describe("ShotFrame showcase: the store backdrop plate", () => {
-  for (const path of SHOWCASE_PAGES) {
-    test(`${path}: the plate is ONE inline CSS rule with data: URIs (AVIF, a plain url(), no image-set), no <img>, no request, never preloaded`, async () => {
-      const { body } = await rawRequest(path);
-      const frames = body.split(/<div class="shot-frame showcase/).slice(1);
-      assert.ok(frames.length >= 4, `${frames.length} showcase frames`);
-      const rules = body.match(/\.showcase\{background-image:url\("data:image\/avif;base64,[^"]+"\)\}/g) ?? [];
-      assert.equal(rules.length, 1, "one plate rule per page");
-      // Chrome ignores low-entropy images (< 0.05 bits per displayed pixel) as LCP candidates: the plate must stay tiny. Smallest hero card 259 x 460 px (360, DPR 1) = 119,140 px.
-      for (const [, mime, b64] of rules[0].matchAll(/data:image\/(avif|webp);base64,([^"]+)/g)) {
-        const bytes = Buffer.from(b64, "base64").length;
-        assert.ok(bytes <= 1024, `${mime} plate ${bytes} B (> 1 KB)`);
-        assert.ok((bytes * 8) / (259 * 460) < 0.05, `${mime} plate ${((bytes * 8) / (259 * 460)).toFixed(3)} bits per pixel (LCP threshold 0.05)`);
-      }
-      assert.ok(rules[0].length < 2_000, `plate rule ${rules[0].length} B`);
-      assert.equal(/shot-bg/.test(body), false, "the plate is no <img> any more (a file would be the page's LCP candidate)");
-      assert.doesNotMatch(body, /<link[^>]*rel="preload"[^>]*store-background/);
-      assert.doesNotMatch(body, /store-background[^"]*\.(avif|webp)/, "no plate file is referenced");
-    });
-  }
-
-  for (const width of [360, 767, 1280]) {
-    test(`/dlia-maistriv @${width}: every showcase card paints the plate (a background image) and no plate file is requested`, async () => {
-      const { context, page } = await open(browser, { width, height: 900 });
-      try {
-        const urls = [];
-        page.on("request", (r) => /store-background/.test(r.url()) && urls.push(r.url()));
-        await page.goto(BASE + "/dlia-maistriv", { waitUntil: "load" });
-        const info = await page.evaluate(() =>
-          [...document.querySelectorAll(".showcase")].map((f) => {
-            const cs = getComputedStyle(f);
-            return { img: /^image-set|^url\(|data:image/.test(cs.backgroundImage), size: cs.backgroundSize, w: f.getBoundingClientRect().width > 0 };
-          }),
-        );
-        assert.ok(info.length >= 4, "no showcase cards found");
-        for (const i of info) assert.deepEqual(i, { img: true, size: "100% 100%", w: true });
-        assert.deepEqual(urls, []);
-      } finally {
-        await context.close();
-      }
-    });
-  }
 });
