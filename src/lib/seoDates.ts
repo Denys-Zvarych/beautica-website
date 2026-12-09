@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from "node:fs";
 export const HOME_LASTMOD = "2026-12-09";
 
 /** Date of the last copy change on `/dlia-maistriv` (phase 059). */
-export const B2B_LASTMOD = "2026-12-04";
+export const B2B_LASTMOD = "2026-12-09";
 
 /** Date of the last copy change on `/dlia-kliientiv` (phase 070). */
 export const CLIENTS_LASTMOD = "2026-12-08";

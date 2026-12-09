@@ -182,7 +182,7 @@ describe("WEB-87 closing band", () => {
     assert.equal(uk.index.soonAppStore, "Скоро в App Store");
   });
 
-  for (const [path, placement] of [["/dlia-kliientiv", null], ["/", "home_band"]]) test(`RENDERED deep band on ${path}: Google Play button, «Скоро в App Store» label, exactly 2 decorative screens (alt=\"\" inside an aria-hidden wrapper)`, async () => {
+  for (const [path, placement] of [["/dlia-kliientiv", null], ["/", "home_band"], ["/dlia-maistriv", "b2b_band"]]) test(`RENDERED deep band on ${path}: Google Play button, «Скоро в App Store» label, exactly 2 decorative screens (alt=\"\" inside an aria-hidden wrapper)`, async () => {
     const body = await html(path);
     const bands = body.match(/<section class="cta-band deep"[\s\S]*?<\/section>/g) ?? [];
     assert.equal(bands.length, 1, "deep band count");

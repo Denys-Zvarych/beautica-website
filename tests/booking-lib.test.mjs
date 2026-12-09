@@ -375,7 +375,6 @@ describe("API text is never markup", () => {
     const ALLOW = {
       "src/components/Icon.astro": "bundled brand marks",
       "src/components/Seo.astro": "safeJson of our own JSON-LD, build-time",
-      "src/components/ShotPlate.astro": "build-time css",
       "src/components/Layout.astro": "build-time css (src/styles/footer.css ?raw)",
       "src/components/book/BookingFlow.astro": "build-time i18n JSON",
       "src/components/book/ReviewFlow.astro": "build-time i18n JSON",

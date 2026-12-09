@@ -160,17 +160,23 @@ describe("legal contents list (<details>)", () => {
 });
 
 describe("Google Play chip", () => {
+  // /dlia-maistriv renders two intended Google Play links (hero + closing band); test the hero one.
+  const HERO_PLACEMENT = { "/dlia-maistriv": "b2b_hero" };
   for (const path of ["/", "/dlia-maistriv", "/invite/accept?token=abc123"]) {
     test(`${path.split("?")[0]} @360: the «${uk.index.getGooglePlay}» link is visible, a tap target >= 48 px, and points at Google Play`, async () => {
       const { context, page } = await open(browser, { width: 360 });
       try {
         await page.goto(BASE + path);
-        const link = page.getByRole("link", { name: uk.index.getGooglePlay });
+        const placement = HERO_PLACEMENT[path.split("?")[0]];
+        let link = page.getByRole("link", { name: uk.index.getGooglePlay });
+        if (placement) link = link.and(page.locator(`[data-placement="${placement}"]`));
         await link.waitFor({ state: "visible" });
         const box = await link.boundingBox();
         assert.ok(box.height >= 48 && box.width >= 48, `tap target ${box.width}x${box.height}`);
         assert.match(await link.getAttribute("href"), /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.beautica\.app$/);
-        assert.equal(await page.getByText(uk.index.soonAppStore).count(), 1, "App Store chip must stay «скоро»");
+        // every store-chip group (hero, closing band) pairs one Google Play link with one «скоро» App Store chip
+        const groups = await page.getByRole("link", { name: uk.index.getGooglePlay }).count();
+        assert.equal(await page.getByText(uk.index.soonAppStore).count(), groups, "App Store chip must stay «скоро»");
       } finally {
         await context.close();
       }

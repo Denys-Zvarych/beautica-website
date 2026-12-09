@@ -9,13 +9,11 @@ interface Props {
   lead: string;
   shot?: ImageMetadata;
   shotAlt?: string;
-  /** Showcase caption above the phone. */
-  shotCaption?: string;
   /** store_click placement of the hero Google Play chip. */
   placement?: string;
   /** Optional line under the screenshot. */
   caption?: string;
-  /** The shot is a finished 1080 x 1920 store poster (ShotFrame `poster`): a rounded 9:16 card, no phone frame, no showcase caption. The page imports `styles/poster.css`. Default false. */
+  /** The shot is a finished 1080 x 1920 store poster (ShotFrame `poster`): a rounded 9:16 card, no phone frame. The page imports `styles/poster.css`. Default false. */
   poster?: boolean;
   /** The download row is DownloadGroup `cta` (Google Play CtaButton + «Скоро в App Store» label, no caption) instead of the two chips. Default false. */
   cta?: boolean;
@@ -26,7 +24,7 @@ interface Props {
   /** aria-label of the `duo` list. */
   duoLabel?: string;
 }
-const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption, poster = false, cta = false, download = true, duo, duoLabel } = Astro.props;
+const { h1, lead, shot, shotAlt, placement = "hero", caption, poster = false, cta = false, download = true, duo, duoLabel } = Astro.props;
 ---
 
 <section class="hero" aria-labelledby="h1">
@@ -45,7 +43,7 @@ const { h1, lead, shot, shotAlt, shotCaption, placement = "hero", caption, poste
     </ul>
   ) : shot && (
   <figure class:list={["hero-shot", { poster }]}>
-    <ShotFrame src={shot} alt={shotAlt ?? ""} caption={poster ? undefined : shotCaption} width={280} phoneWidth={168} poster={poster} sizes={poster ? "(max-width: 1023px) min(72vw, 280px), 240px" : undefined} priority />
+    <ShotFrame src={shot} alt={shotAlt ?? ""} width={280} phoneWidth={168} poster={poster} sizes={poster ? "(max-width: 1023px) min(72vw, 280px), 240px" : undefined} priority />
     {caption && <figcaption class="vt-prose">{caption}</figcaption>}
   </figure>
   )}

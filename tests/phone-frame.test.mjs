@@ -13,8 +13,9 @@ let browser;
 before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
-// Rendered (non-zero box) phones per route and width. /: the 2 handshake phones always + the 2 CtaBand phones as the band lays them out (CtaBand hides some below 1024 px, preview D).
-const PAGES = { "/": { 360: 2, 768: 3, 1280: 4 }, "/dlia-maistriv": { 360: 4, 768: 4, 1280: 4 } };
+// Rendered (non-zero box) phones per route and width. /dlia-maistriv (phase 072): the hero and the gallery are plain posters (no .phone); only the closing band shows phones (CtaBand lays out 0 / 1 / 2).
+// /: the 2 handshake phones always + the 2 CtaBand phones as the band lays them out (CtaBand hides some below 1024 px, preview D).
+const PAGES = { "/": { 360: 2, 768: 3, 1280: 4 }, "/dlia-maistriv": { 360: 0, 768: 1, 1280: 2 } };
 const WIDTHS = [360, 768, 1280];
 const BEZEL_TOLERANCE = 10; // per channel; the bezel is one flat colour, an app screenshot or the screen's backdrop is far lighter
 
@@ -27,9 +28,10 @@ describe("phone frame: rounded screen corners (2x DPR pixel check)", () => {
         try {
           await page.goto(BASE + path, { waitUntil: "load" });
           const screens = page.locator(".phone .screen:visible");
-          await screens.first().waitFor({ state: "visible" });
+          if (phones > 0) await screens.first().waitFor({ state: "visible" });
           const n = await screens.count();
           assert.equal(n, phones, `${path} @${width}: ${n} rendered phones`);
+          if (phones === 0) return; // posters only at this width: nothing to pixel-check
           for (let i = 0; i < n; i++) {
             const screen = screens.nth(i);
             await screen.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }));
@@ -76,10 +78,10 @@ describe("phone frame: rounded screen corners (2x DPR pixel check)", () => {
   }
 });
 
-describe("backdrop plate and hero image stay out of the LCP", () => {
+describe("the hero image is the only LCP candidate (no data: plate, no preload)", () => {
   for (const path of Object.keys(PAGES)) {
     for (const width of [360, 1280]) {
-      test(`${path} @${width}: the LCP entry is not the plate (no data: URL, not a .showcase background) and no plate file is requested`, async () => {
+      test(`${path} @${width}: the LCP entry is a built hero image (/_astro/) or text, never a data: URL, and no plate file is requested`, async () => {
         const { context, page } = await open(browser, { width, height: 900 });
         try {
           const urls = [];
@@ -92,11 +94,10 @@ describe("backdrop plate and hero image stay out of the LCP", () => {
           await page.locator(".hero img").first().evaluate((img) => img.decode()); // the hero image is painted from here on
           await page.waitForFunction(() => window.__lcp.length > 0);
           await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // let the paint that follows the decode report its entry
-          // Only the FINAL candidate counts (it is what Lighthouse reports); an early, tiny paint of the plate can precede it.
-          const lcp = await page.evaluate(() => window.__lcp);
-          const last = lcp.at(-1);
-          assert.ok(!last.url.startsWith("data:") && !/store-background/.test(last.url), `the LCP is the plate: ${JSON.stringify(lcp.map((x) => ({ ...x, url: x.url.slice(0, 20) })))}`);
-          assert.ok(!String(last.cls).includes("showcase"), `the LCP is a showcase card (its plate background): ${last.tag}.${last.cls}`); // text or the hero screenshot are fine
+          // Only the FINAL candidate counts (it is what Lighthouse reports).
+          const last = (await page.evaluate(() => window.__lcp)).at(-1);
+          assert.ok(!last.url.startsWith("data:"), `the LCP is a data: URL: ${last.tag}.${last.cls}`);
+          assert.ok(last.url === "" || /\/_astro\//.test(last.url), `the LCP image is not a built asset: ${last.url}`); // "" = text
           assert.deepEqual(urls, []);
         } finally {
           await context.close();
