@@ -11,7 +11,7 @@ before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
 const ROUTES = [
-  { path: "/", h1: "Краса — без дзвінків і очікувань" },
+  { path: "/", h1: uk.index.h1 },
   { path: "/dlia-maistriv", h1: "Програма для запису клієнтів" },
   { path: "/privacy", h1: "Політика конфіденційності" },
   { path: "/terms", h1: "Умови користування" },
