@@ -13,21 +13,23 @@ let browser;
 before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
-const PAGES = { "/": 5, "/dlia-maistriv": 4 }; // phones per route (hero + cards)
+// Rendered (non-zero box) phones per route and width. /: the 2 handshake phones always + the 2 CtaBand phones as the band lays them out (CtaBand hides some below 1024 px, preview D).
+const PAGES = { "/": { 360: 2, 768: 3, 1280: 4 }, "/dlia-maistriv": { 360: 4, 768: 4, 1280: 4 } };
 const WIDTHS = [360, 768, 1280];
 const BEZEL_TOLERANCE = 10; // per channel; the bezel is one flat colour, an app screenshot or the screen's backdrop is far lighter
 
 describe("phone frame: rounded screen corners (2x DPR pixel check)", () => {
-  for (const [path, phones] of Object.entries(PAGES)) {
+  for (const [path, byWidth] of Object.entries(PAGES)) {
     for (const width of WIDTHS) {
+      const phones = byWidth[width];
       test(`${path} @${width}: all ${phones} phones show bezel colour, not screenshot, just inside each screen corner outside its rounded arc`, async () => {
         const { context, page } = await open(browser, { width, height: 900, deviceScaleFactor: 2, reducedMotion: "reduce" });
         try {
           await page.goto(BASE + path, { waitUntil: "load" });
-          const screens = page.locator(".phone .screen");
-          await screens.first().waitFor({ state: "attached" });
+          const screens = page.locator(".phone .screen:visible");
+          await screens.first().waitFor({ state: "visible" });
           const n = await screens.count();
-          assert.equal(n, phones, `${path}: ${n} phones`);
+          assert.equal(n, phones, `${path} @${width}: ${n} rendered phones`);
           for (let i = 0; i < n; i++) {
             const screen = screens.nth(i);
             await screen.evaluate((el) => el.scrollIntoView({ block: "center", inline: "center", behavior: "instant" }));

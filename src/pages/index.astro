@@ -2,7 +2,6 @@
 import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
-import ShotPlate from "../components/ShotPlate.astro";
 import "../styles/info.css";
 import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
@@ -49,7 +48,6 @@ const why: { icon: IconName; title: string; text: string }[] = [
   image="/og/home.png"
   imageAlt={t("index.h1")}
 >
-  <ShotPlate slot="head" />
   <HeaderActions slot="header-actions" store links={siteTabs("home")} />
   <main id="main">
     <div class="vt-container">

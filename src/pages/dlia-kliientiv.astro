@@ -4,7 +4,6 @@
 import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
-import ShotPlate from "../components/ShotPlate.astro";
 import "../styles/info.css";
 import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
@@ -60,7 +59,6 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
   image="/og/home.png"
   imageAlt={t("clients.h1")}
 >
-  <ShotPlate slot="head" />
   <HeaderActions slot="header-actions" store links={siteTabs("clients")} />
   <main id="main">
     <div class="vt-container">
