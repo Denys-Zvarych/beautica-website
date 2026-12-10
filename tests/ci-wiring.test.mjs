@@ -71,6 +71,13 @@ describe("every spec runs on pull requests", () => {
   });
 });
 
+describe("the responsive gate (no horizontal scroll, targets >= 48 px) covers the guide pages", () => {
+  test("the check-responsive --routes list in ci.yml has /porady and /porady/yak-obraty-maistra-manikiuru (phase 076: 360 px nav clipping)", () => {
+    const routes = (/check-responsive\.mjs --routes (\S+)/.exec(ci)?.[1] ?? "").split(",");
+    for (const r of ["/porady", "/porady/yak-obraty-maistra-manikiuru"]) assert.ok(routes.includes(r), `${r} is not in the check-responsive --routes list`);
+  });
+});
+
 describe("every route is under Lighthouse", () => {
   const routes = (dir, base = "") => readdirSync(join(ROOT, "src/pages", dir), { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? (e.name === "api" ? [] : routes(join(dir, e.name), `${base}/${e.name}`)) : [`${base}/${e.name.replace(/\.(astro|ts)$/, "")}`]);
