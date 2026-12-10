@@ -48,9 +48,23 @@ function runsOnOffences(text) {
 }
 
 describe("TC-7 every job runs on the fork-guarded runner expression (Q9)", () => {
-  test("found the three workflows", () => assert.deepEqual(workflows, ["ci.yml", "gitleaks.yml", "promotion-source.yml"]));
+  test("found the four workflows", () => assert.deepEqual(workflows, ["ci.yml", "gitleaks.yml", "post-deploy-smoke.yml", "promotion-source.yml"]));
   // promotion-source.yml is the one pull_request_target workflow: it is literal hosted (tested below), not guarded.
-  for (const f of workflows.filter((x) => x !== "promotion-source.yml")) test(`${f}: every job has exactly the fork-guarded runs-on, no hard-coded label`, () => assert.deepEqual(runsOnOffences(wf[f]), []));
+  // NARROW EXEMPTION: post-deploy-smoke.yml has no pull_request trigger (push to main / schedule / manual), so no fork can reach it and it runs on a literal hosted runner.
+  // Any workflow with a pull_request / pull_request_target trigger stays on the guarded expression (or, for the guard workflow, the literal above).
+  const hasPrTrigger = (text) => /^\s+pull_request(_target)?\s*:|^on:.*pull_request/m.test(code(text).join("\n"));
+  const NO_PR_EXEMPT = ["post-deploy-smoke.yml"];
+  for (const f of workflows.filter((x) => x !== "promotion-source.yml" && !NO_PR_EXEMPT.includes(x))) test(`${f}: every job has exactly the fork-guarded runs-on, no hard-coded label`, () => assert.deepEqual(runsOnOffences(wf[f]), []));
+  test("the runs-on exemption applies only to workflows WITHOUT a PR trigger: each exempt workflow has none and runs `ubuntu-latest`; every PR-triggered workflow is guarded (falsified)", () => {
+    for (const f of NO_PR_EXEMPT) {
+      assert.ok(!hasPrTrigger(wf[f]), `${f} has a PR trigger: it may not use the exemption`);
+      assert.match(code(wf[f]).join("\n"), /^    runs-on: ubuntu-latest$/m, f);
+      assert.ok(!/vars\.|self-hosted/.test(code(wf[f]).filter((l) => /runs-on/.test(l)).join("\n")), `${f}: no repo variable or self-hosted runner`);
+    }
+    for (const f of workflows.filter((x) => hasPrTrigger(wf[x]) && x !== "promotion-source.yml")) assert.ok(!NO_PR_EXEMPT.includes(f), `${f} has a PR trigger and is exempt`);
+    assert.ok(hasPrTrigger(wf["post-deploy-smoke.yml"].replace("push:", "pull_request:\n    branches: [dev]\n  push:")), "adding a PR trigger to the smoke workflow is detected (the exemption would then fail)");
+    assert.ok(hasPrTrigger(wf["ci.yml"]) && hasPrTrigger(wf["gitleaks.yml"]), "the PR workflows are recognised");
+  });
   test("promotion-source.yml: literal `runs-on: ubuntu-latest` (a pull_request_target job must never see a repo variable or a self-hosted runner)", () => {
     assert.match(code(wf["promotion-source.yml"]).join("\n"), /^    runs-on: ubuntu-latest$/m);
   });
@@ -68,7 +82,7 @@ describe("TC-7 every job runs on the fork-guarded runner expression (Q9)", () =>
     assert.ok(bad(pr.replace("runs-on: ubuntu-latest", "runs-on: self-hosted")).length > 0, "self-hosted flagged");
     assert.ok(bad(wf["ci.yml"].replace("pull_request:", "pull_request_target:")).length > 0, "a ci.yml turned pull_request_target is flagged");
   });
-  test("ci.yml carries the expression on all six jobs", () => assert.equal(ci.split(`    ${RUNS_ON}\n`).length - 1, 6));
+  test("ci.yml carries the expression on all eight jobs", () => assert.equal(ci.split(`    ${RUNS_ON}\n`).length - 1, 8));
   test("falsified: the checker flags an unguarded, hard-coded, self-hosted or bare-variable job", () => {
     const good = wf["ci.yml"];
     assert.deepEqual(runsOnOffences(good), []);
@@ -104,47 +118,68 @@ describe("workflow wiring: heavy jobs, the gate, triggers (Q1-Q4)", () => {
     assert.match(c, /LABELS_JSON: \$\{\{ toJSON\(github\.event\.pull_request\.labels\.\*\.name\) \}\}/);
     assert.match(c, /DRAFT: \$\{\{ github\.event\.pull_request\.draft \}\}/);
   });
-  test("full-ci on a draft or docs-only PR at push time -> heavy=true, and the gate then demands all three heavy jobs", () => {
-    for (const draft of [true, false]) assert.deepEqual(classify({ baseRef: "dev", files: ["README.md"], draft, labels: ["full-ci"] }), { heavy: true, reason: "full-ci" });
-    const needs = (heavyResult) => ({ changes: { result: "success", outputs: { heavy: "true", reason: "full-ci" } }, site: { result: "success" }, e2e: { result: heavyResult }, e2e_booking: { result: heavyResult }, lighthouse: { result: heavyResult } });
+  test("full-ci on a draft or docs-only PR at push time -> heavy=true with every output full, and the gate then demands all three heavy jobs", () => {
+    const FULL = { run_e2e: "true", run_e2e_booking: "true", run_lighthouse: "true", e2e_scope: "all", lh_urls: "all", lh_admin: "true" };
+    for (const draft of [true, false]) {
+      const r = classify({ baseRef: "dev", files: ["README.md"], draft, labels: ["full-ci"] });
+      assert.deepEqual([r.heavy, r.reason], [true, "full-ci"]);
+      assert.deepEqual([r.run_e2e, r.run_e2e_booking, r.run_lighthouse, r.e2e_scope, r.lh_urls, r.lh_admin], [true, true, true, "all", "all", true]);
+    }
+    const needs = (heavyResult) => ({ changes: { result: "success", outputs: { heavy: "true", reason: "full-ci", ...FULL } }, site: { result: "success" }, responsive: { result: "success" }, lint: { result: "success" }, e2e: { result: heavyResult }, e2e_booking: { result: heavyResult }, lighthouse: { result: heavyResult } });
     const never = () => { throw new Error("no live draft lookup for a full-ci run"); };
     assert.equal(evaluate({ needs: needs("success"), getLiveDraft: never }).ok, true);
     assert.equal(evaluate({ needs: needs("skipped"), getLiveDraft: never }).ok, false, "a skipped heavy job under full-ci must fail the gate");
   });
-  test("the heavy jobs need `changes` and run only on heavy == 'true' (no other condition: all logic lives in the classifier)", () => {
+  test("the heavy jobs need `changes` only and use the FAIL-OPEN form `run_<job> != 'false' && heavy != 'false'` (a missing output, an old base classifier, runs everything)", () => {
+    const RUN = { e2e: "run_e2e", e2e_booking: "run_e2e_booking", lighthouse: "run_lighthouse" };
     for (const j of HEAVY) {
       const h = head(ci, j);
-      assert.match(h, /^    needs: changes$/m, j);
-      assert.match(h, /^    if: needs\.changes\.outputs\.heavy == 'true'$/m, j);
+      assert.match(h, /^    needs: \[changes\]$/m, j);
+      assert.match(h, new RegExp(`^    if: needs\\.changes\\.outputs\\.${RUN[j]} != 'false' && needs\\.changes\\.outputs\\.heavy != 'false'$`, "m"), j);
     }
+    // No `== 'true'` anywhere in an `if:` over the changes outputs: that form would skip a job when an output is missing.
+    for (const l of code(ci)) if (/^\s+if:.*needs\.changes\.outputs/.test(l)) assert.ok(!/== 'true'/.test(l), l.trim());
   });
-  test("`site` and `changes` have no needs and no `if` (always run); `changes` exposes heavy + reason", () => {
+  test("`site` and `changes` have no needs and no job-level `if` (always run, in parallel); `changes` exposes heavy, reason, every selection output, dist_relevant and lint_relevant", () => {
     for (const id of ["site", "changes"]) assert.ok(!/^    (needs|if):/m.test(head(ci, id)), id);
     const c = job(ci, "changes");
-    assert.match(c, /heavy: \$\{\{ steps\.classify\.outputs\.heavy \}\}/);
-    assert.match(c, /reason: \$\{\{ steps\.classify\.outputs\.reason \}\}/);
+    for (const o of ["heavy", "reason", "run_e2e", "run_e2e_booking", "run_lighthouse", "e2e_scope", "lh_urls", "lh_admin", "e2e_exclude", "dist_relevant", "lint_relevant"]) assert.match(c, new RegExp(`${o}: \\$\\{\\{ steps\\.classify\\.outputs\\.${o} \\}\\}`), o);
     assert.match(c, /fetch-depth: 0/);
+  });
+  test("`responsive` and `lint` are fail-open: needs changes, `if` is `!= 'false'` on their own flag (never `== 'true'`), so a missing output runs them", () => {
+    for (const [id, flag] of [["responsive", "dist_relevant"], ["lint", "lint_relevant"]]) {
+      const h = head(ci, id);
+      assert.match(h, /^    needs: \[changes\]$/m, id);
+      assert.deepEqual([...h.matchAll(/^    if: (.*)$/gm)].map((m) => m[1]), [`needs.changes.outputs.${flag} != 'false'`], id);
+    }
   });
   test("`ci-gate` has only `if: always()`, no label env, and read-only permissions without `checks`", () => {
     const g = job(ci, "ci-gate");
     assert.deepEqual([...head(ci, "ci-gate").matchAll(/^    if: (.*)$/gm)].map((m) => m[1]), ["always()"]);
     assert.ok(!/EVENT_ACTION|LABEL_NAME|HEAD_SHA|checks:/.test(g));
   });
-  test("`CI Gate`: display name, always(), needs exactly changes + site + the three heavy jobs, never skippable", () => {
+  test("`CI Gate`: display name, always(), needs exactly changes + site + responsive + lint + the three heavy jobs, never skippable", () => {
     const h = head(ci, "ci-gate");
     assert.match(h, /^    name: CI Gate$/m);
     assert.match(h, /^    if: always\(\)$/m);
-    assert.match(h, /^    needs: \[changes, site, e2e, e2e_booking, lighthouse\]$/m);
+    assert.match(h, /^    needs: \[changes, site, responsive, lint, e2e, e2e_booking, lighthouse\]$/m);
     assert.equal([...ci.matchAll(/^    name: CI Gate$/gm)].length, 1);
   });
-  test("every job of ci.yml is accounted for: changes, site, 3 heavy, CI Gate", () => assert.deepEqual([...ci.split("\njobs:\n")[1].matchAll(/^  ([\w-]+):\n/gm)].map((m) => m[1]).sort(), ["changes", "ci-gate", "e2e", "e2e_booking", "lighthouse", "site"].sort()));
-  test("the classifier and the gate run from the BASE sha (bootstrap to the head copy only when the base has none)", () => {
+  test("every job of ci.yml is accounted for: changes, site, responsive, lint, 3 heavy, CI Gate (no `build` job: every heavy job builds for itself)", () => assert.deepEqual([...ci.split("\njobs:\n")[1].matchAll(/^  ([\w-]+):\n/gm)].map((m) => m[1]).sort(), ["changes", "ci-gate", "e2e", "e2e_booking", "lighthouse", "lint", "responsive", "site"].sort()));
+  test("the classifier AND the gate run from the BASE sha's whole scripts/ci/ directory (git archive; bootstrap to the head copy only when the base has none)", () => {
     for (const [id, file] of [["changes", "classify-changes"], ["ci-gate", "gate"]]) {
       const j = job(ci, id);
       assert.match(j, new RegExp(`git cat-file -e "\\$BASE_SHA:scripts/ci/${file}\\.mjs"`), id);
-      assert.match(j, new RegExp(`git show "\\$BASE_SHA:scripts/ci/${file}\\.mjs"`), id);
+      assert.match(j, /git archive "\$BASE_SHA" scripts\/ci \| tar -x -C "\$d"/, `${id}: the whole scripts/ci/ directory comes from the base`);
+      assert.match(j, new RegExp(`node "\\$d/scripts/ci/${file}\\.mjs"`), id);
       assert.match(j, /::warning::base branch has no/, id);
+      assert.match(j, /cp -r scripts\/ci "\$d\/scripts\/"/, `${id}: bootstrap copy`);
     }
+  });
+  test("every `matrix` job has fail-fast: false (one red leg must not hide the others)", () => {
+    const matrixJobs = [...ci.split("\njobs:\n")[1].matchAll(/^  ([\w-]+):\n/gm)].map((m) => m[1]).filter((id) => /^    strategy:/m.test(job(ci, id)));
+    assert.deepEqual(matrixJobs.sort(), ["e2e", "e2e_booking", "lighthouse", "responsive"]);
+    for (const id of matrixJobs) assert.match(head(ci, id), /^    strategy:\n      fail-fast: false\n      matrix:\n        shard: \[[\w, -]+\]\n/m, id);
   });
   test("untrusted values reach the shell through env only (no ${{ }} inside run: bodies of the new jobs)", () => {
     for (const id of ["changes", "ci-gate"]) for (const m of job(ci, id).matchAll(/^        run: \|\n((?:          .*\n?)+)/gm)) assert.ok(!m[1].includes("${{"), `${id}: expression inside run`);
@@ -176,6 +211,80 @@ describe("workflow wiring: heavy jobs, the gate, triggers (Q1-Q4)", () => {
   });
 });
 
+describe("no build-once: every heavy job builds for itself, nothing is passed through an artifact", () => {
+  const HEAVY_IDS = ["e2e", "e2e_booking", "lighthouse"];
+  const job = (text, id) => new RegExp(`^  ${id}:\\n([\\s\\S]*?)(?=^  [\\w-]+:\\n|(?![\\s\\S]))`, "m").exec(text)?.[1] ?? "";
+  const uncommented = (t) => t.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
+  test("there is no `build` job, no `needs: build` / `needs: [.., build]`, no download-artifact and no build.tar anywhere", () => {
+    const c = uncommented(ci);
+    assert.ok(!/^  build:/m.test(c), "a build job");
+    assert.ok(!/needs:.*\bbuild\b/.test(c), "needs build");
+    assert.ok(!/download-artifact|build\.tar|name: build\n/.test(c), "artifact hand-over");
+  });
+  test("e2e, e2e_booking, responsive and (non-empty) lighthouse legs run npm ci + npm run build themselves", () => {
+    for (const id of [...HEAVY_IDS, "responsive"]) {
+      const j = uncommented(job(ci, id));
+      assert.match(j, /- run: npm ci\n/, id);
+      assert.match(j, /- run: npm run build\n/, id);
+    }
+  });
+  test("`site` keeps its own build (off the critical path, no needs)", () => assert.match(uncommented(job(ci, "site")), /run: npm run build/));
+  test("`site` runs astro check; the workflow linters moved to the `lint` job", () => {
+    const s = uncommented(job(ci, "site"));
+    assert.match(s, /run: npm run check\n/);
+    assert.ok(!/actionlint|zizmor|shellcheck/i.test(s), "site no longer lints workflows");
+  });
+  test("`lint` runs actionlint + zizmor from pinned, checksum-verified binaries; no node, no npm, no apt; contents: read only; shellcheck from the runner image, hard fail when absent", () => {
+    const l = uncommented(job(ci, "lint"));
+    const s = l;
+    assert.ok(!/setup-node|npm |apt-get|sudo/.test(l), "no node, npm or apt in the lint job");
+    assert.match(l, /^    permissions:\n      contents: read\n(?!      \w)/m);
+    assert.match(l, /persist-credentials: false/);
+    assert.match(l, /command -v shellcheck >\/dev\/null \|\| \{ echo "::error::shellcheck is required[^\n]*exit 1; \}/);
+    assert.match(s, /ACTIONLINT_VERSION: "\d+\.\d+\.\d+"/);
+    assert.match(s, /ZIZMOR_VERSION: "\d+\.\d+\.\d+"/);
+    assert.equal([...s.matchAll(/_SHA256: [0-9a-f]{64}\n/g)].length, 2);
+    assert.match(s, /sha256sum -c -/);
+    assert.match(s, /zizmor" --no-progress \.github\/workflows/);
+    assert.ok(!/continue-on-error/.test(s), "the lint step must be able to fail");
+  });
+  test("one SHA per action across all workflows, with a `# vX.Y.Z` comment (no drift between ci.yml and gitleaks.yml)", () => {
+    const seen = new Map();
+    for (const f of workflows) for (const m of code(wf[f]).join("\n").matchAll(/uses: ([\w.-]+\/[\w.-]+)@(\S+)(?: #\s*(\S+))?/g)) {
+      assert.match(m[2], /^[0-9a-f]{40}$/, `${f}: ${m[1]} is not SHA-pinned`);
+      assert.match(m[3] ?? "", /^v\d+\.\d+\.\d+$/, `${f}: ${m[1]} has no # vX.Y.Z comment`);
+      const prev = seen.get(m[1]);
+      assert.ok(!prev || (prev.sha === m[2] && prev.tag === m[3]), `${m[1]}: two different pins (${prev?.sha} vs ${m[2]})`);
+      seen.set(m[1], { sha: m[2], tag: m[3] });
+    }
+    for (const a of ["actions/checkout", "actions/setup-node", "actions/upload-artifact"]) assert.ok(seen.has(a), a);
+    assert.ok(!seen.has("actions/download-artifact"), "download-artifact is gone with the build job");
+  });
+});
+describe("post-deploy-smoke.yml: production only, never a PR check", () => {
+  const sm = wf["post-deploy-smoke.yml"];
+  const c = code(sm).join("\n");
+  test("triggers: push to main, daily schedule, manual; NO pull_request / pull_request_target", () => {
+    assert.match(c, /^on:\n  push:\n    branches: \[main\]\n  schedule:\n    - cron: '[^']+'\n  workflow_dispatch: \{\}\n/m);
+    assert.ok(!/pull_request/.test(c.split("\n").filter((l) => !/^\s+runs-on:/.test(l)).join("\n")), "a smoke of production must never run on a PR");
+  });
+  test("read-only permissions, no secrets, no npm, no PR-controlled expression in run:", () => {
+    assert.match(c, /^permissions:\n  contents: read\n  checks: read( +#.*)?\n/m);
+    assert.ok(!/write/.test(c.replace(/#.*$/gm, "")), "no write permission");
+    assert.deepEqual([...c.matchAll(/secrets\.(\w+)/g)].map((m) => m[1]), ["SMOKE_BYPASS_TOKEN"], "the only secret is the optional WAF bypass token");
+    assert.match(c, /SMOKE_BYPASS_TOKEN: \$\{\{ secrets\.SMOKE_BYPASS_TOKEN \}\}/);
+    assert.ok(!/npm |setup-node/.test(c), "curl only");
+    assert.match(c, /timeout-minutes: 20/);
+  });
+  test("it is not a required check: `CI Gate` does not need it and ci.yml does not mention it", () => assert.ok(!/post-deploy-smoke|smoke\.sh/.test(ci)));
+  test("smoke.sh: generic User-Agent, no secrets, the documented checks", () => {
+    const s = read("scripts/ci/smoke.sh");
+    assert.match(s, /UA="site-smoke-check\/1\.0"/);
+    for (const n of ['"$ORIGIN/"', '"$ORIGIN/privacy"', "/book/smoke-", "www.$APEX_HOST", "frame-ancestors 'none'", "strict-transport-security", "x-content-type-options: nosniff"]) assert.ok(s.includes(n), n);
+    assert.ok(!/TOKEN|SECRET|Authorization/i.test(s.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n").replace(/SMOKE_BYPASS_TOKEN/g, "")), "no secret other than the optional SMOKE_BYPASS_TOKEN");
+  });
+});
+
 describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () => {
   test("Lighthouse configs byte-identical (sha256) with 3 runs and the median", () => {
     // Re-pinned on purpose: lighthouserc.json now audits /dlia-maistriv with the home page budget (phase 059 page).
@@ -196,9 +305,9 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     assert.match(s, /^const PERF_MIN = Number\(process\.env\.PERF_MIN \?\? 90\);/m);
     assert.match(s, /^const BUDGET = \{ lcp: Number\(process\.env\.LCP_BUDGET \?\? 2400\), tbt: 50, cls: 0\.02, js: 20480 \};$/m);
   });
-  test("the CI Lighthouse steps pass --runs 3 and the lhci step is unchanged", () => {
+  test("the CI Lighthouse steps pass --runs 3 and the lhci step runs the shard config (assertMatrix untouched: the subset script only filters collect.url)", () => {
     assert.equal([...ci.matchAll(/node scripts\/lighthouse-ssr\.mjs --runs 3$/gm)].length, 2);
-    assert.match(ci, /run: npx --no-install lhci autorun$/m);
+    assert.match(ci, /run: npx --no-install lhci autorun --config=\.\/\.lhci-shard\.json$/m);
     assert.match(ci, /node scripts\/check-admin\.mjs --group sample/);
     assert.match(ci, /node scripts\/check-admin\.mjs --group large/);
   });
@@ -210,15 +319,18 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
   // Pinned from the pre-phase-055 ci.yml (identical hashes before and after the phase: no step was added, removed, reordered or edited).
   const PINNED = {
     // e2e re-pinned on purpose: both CLS probe steps now include /dlia-maistriv (phase 059 page).
-    e2e: "3d4444e99d3999ed1740204968782cc366419cb14a36cca679ad092257094756",
-    e2e_booking: "cd7748bf41ac1fbd04a353822f801cf1c57ec1447366b12be5f384895a137751",
-    lighthouse: "31923f6e6ab86ba4ff00a24f38a631d78d1f7735c84c63b4c5d1888db2eba578",
+    // e2e re-pinned on purpose (audit cycle 1): the Lighthouse-profile CLS probe moved from the pool-1 leg to pool-2 (balances the legs); the stress probe stays on pool-1.
+    // Re-pinned on purpose (CI pass 2): the three heavy jobs became matrices (legs selected by `if: matrix.shard == ...`), selection `if:`s on every step, per-leg `npm ci` + `npm run build`
+    // (the build-once artifact is gone), lhci runs a shard config. Every original step still exists by name and command (test below); no budget, run count or spec was dropped.
+    e2e: "9919e4e7625651a984c6d6ab91506ed81382699a2bb823f8ddec8ab691fd7e90",
+    e2e_booking: "d0287ac9604aba22ec5616f44b7b511f8e4d36bad0241b9374e437b4c240a0f1",
+    lighthouse: "f3bd326979dc242bd790d9e9db92462f60eabd613be167742ca5036e03d83e6b",
   };
   for (const id of Object.keys(PINNED))
     test(`${id}: step list pinned (change it on purpose: update the pin in the same PR and say why)`, () => assert.equal(sha(stepText(id)), PINNED[id], `current ${id} step hash: ${sha(stepText(id))}`));
   // Job-level knobs are outside the step hash: pin them too (a shortened timeout or a dropped CHROMIUM_PATH would silently weaken the heavy jobs).
   const jobHead = (id) => (new RegExp(`^  ${id}:\\n([\\s\\S]*?)(?=^  [\\w-]+:\\n|(?![\\s\\S]))`, "m").exec(ci)?.[1] ?? "").split(/^    steps:/m)[0].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
-  const JOB_KNOBS = { e2e: { timeout: 20, chromium: true }, e2e_booking: { timeout: 25, chromium: true }, lighthouse: { timeout: 20, chromium: false } };
+  const JOB_KNOBS = { e2e: { timeout: 10, chromium: true }, e2e_booking: { timeout: 10, chromium: true }, lighthouse: { timeout: 10, chromium: false } };
   const knobOffences = (head, id) => {
     const k = JOB_KNOBS[id];
     const out = [];
@@ -231,7 +343,7 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
   for (const id of Object.keys(JOB_KNOBS)) test(`${id}: job timeout-minutes ${JOB_KNOBS[id].timeout} and env pinned`, () => assert.deepEqual(knobOffences(jobHead(id), id), []));
   test("falsified: a shorter timeout, a dropped or changed CHROMIUM_PATH, an extra env are flagged", () => {
     const h = jobHead("e2e");
-    assert.ok(knobOffences(h.replace("timeout-minutes: 20", "timeout-minutes: 10"), "e2e").length > 0);
+    assert.ok(knobOffences(h.replace("timeout-minutes: 10", "timeout-minutes: 5"), "e2e").length > 0);
     assert.ok(knobOffences(h.replace("CHROMIUM_PATH: /usr/bin/google-chrome", "CHROMIUM_PATH: /usr/bin/chromium"), "e2e").length > 0);
     assert.ok(knobOffences(h.replace(/    env:\n.*\n/, ""), "e2e").length > 0);
     assert.ok(knobOffences(jobHead("lighthouse") + "    env:\n      X: 1\n", "lighthouse").length > 0);
@@ -292,5 +404,79 @@ describe("measure-cls.mjs: the strict stress probe is scoped to the pages the re
     assert.ok(!strictOf(src.replace("delay: 600, limit: 0.005", "delay: 600, limit: 0.02")));
     assert.ok(!strictOf(src.replace("delay: 400, limit: 0.02", "delay: 600, limit: 0.005")));
     assert.ok(!strictOf(src.replace("[1280, 800]", "[1024, 800]")));
+  });
+});
+
+describe("CI pass 2: sharding + impact selection wiring", () => {
+  const job = (id) => new RegExp(`^  ${id}:\\n([\\s\\S]*?)(?=^  [\\w-]+:\\n|(?![\\s\\S]))`, "m").exec(ci)?.[1] ?? "";
+  const legs = (id) => /^        shard: \[([\w, -]+)\]$/m.exec(job(id))?.[1].split(/,\s*/) ?? [];
+  const stepsOf = (id) => (job(id).split(/^    steps:\n/m)[1] ?? "").split(/^      - /m).slice(1).map((t) => t.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n"));
+  const ifOf = (st) => /^        if: (.*)$/m.exec(st)?.[1] ?? "";
+  test("matrix legs: responsive a|b, e2e pool-1|pool-2|flow, e2e_booking a|b, lighthouse lh-1..3 + admin-sample|admin-large", () => {
+    assert.deepEqual(legs("responsive"), ["a", "b"]);
+    assert.deepEqual(legs("e2e"), ["pool-1", "pool-2", "flow"]);
+    assert.deepEqual(legs("e2e_booking"), ["a", "b"]);
+    assert.deepEqual(legs("lighthouse"), ["lh-1", "lh-2", "lh-3", "admin-sample", "admin-large"]);
+  });
+  test("the number of lighthouse shard legs equals `--of N`; the number of e2e pool legs equals the n of TEST_SHARD i/n", () => {
+    const of = Number(/lhci-subset\.mjs --shard "\$\{SHARD#lh-\}" --of (\d+)/.exec(ci)?.[1]);
+    assert.equal(legs("lighthouse").filter((l) => l.startsWith("lh-")).length, of);
+    const n = Number(/TEST_SHARD: \$\{\{ matrix\.shard == 'pool-1' && '1\/(\d+)' \|\| '2\/(\d+)' \}\}/.exec(ci)?.[1]);
+    assert.equal(legs("e2e").filter((l) => l.startsWith("pool-")).length, n);
+    assert.ok(/'2\/(\d+)'/.exec(ci)[1] === String(n));
+  });
+  test("e2e: the booking-flow steps run only on the `flow` leg and only when e2e_scope != 'pages'; the setup of that leg is skipped with them; the pool step gets TEST_SKIP from e2e_exclude", () => {
+    const st = stepsOf("e2e");
+    const flowSteps = st.filter((t) => /run-tests\.mjs tests\/(booking-flow|booking-flow-b|book-compact|service-copy-hint|book-blocked|booking-privacy|book-reminders)\.test\.mjs/.test(t));
+    assert.equal(flowSteps.length, 7);
+    for (const t of flowSteps) assert.equal(ifOf(t), "matrix.shard == 'flow' && needs.changes.outputs.e2e_scope != 'pages'", t.split("\n")[0]);
+    for (const t of st.slice(0, 4)) assert.equal(ifOf(t), "matrix.shard != 'flow' || needs.changes.outputs.e2e_scope != 'pages'", t.split("\n")[0]);
+    const pool = st.find((t) => /run: npm test\n/.test(t));
+    assert.match(pool, /TEST_SKIP: \$\{\{ needs\.changes\.outputs\.e2e_exclude \}\}/);
+    assert.equal(ifOf(pool), "matrix.shard != 'flow'");
+    const cls = st.filter((x) => /measure-cls/.test(x));
+    assert.equal(cls.length, 2);
+    for (const t of cls) assert.equal(ifOf(t), /--profiles lighthouse/.test(t) ? "matrix.shard == 'pool-2'" : "matrix.shard == 'pool-1'", "Lighthouse-profile CLS probe on pool-2, stress probe on pool-1");
+  });
+  test("lighthouse: the first step (plain node, before setup-node) selects the shard; every later step is skipped on an empty shard; reports are uploaded per shard", () => {
+    const st = stepsOf("lighthouse");
+    assert.match(st[0], /actions\/checkout/);
+    assert.match(st[1], /id: subset/);
+    assert.match(st[1], /lhci-subset\.mjs --shard "\$\{SHARD#lh-\}" --of 3 --urls "\$\{LH_URLS:-all\}"/);
+    assert.match(st[1], /LH_URLS: \$\{\{ needs\.changes\.outputs\.lh_urls \}\}/);
+    assert.match(st[1], /LH_ADMIN: \$\{\{ needs\.changes\.outputs\.lh_admin \}\}/);
+    assert.ok(st.findIndex((t) => /actions\/setup-node/.test(t)) > 1, "setup-node comes after the selection step");
+    for (const t of st.slice(2)) assert.match(ifOf(t), /steps\.subset\.outputs\.empty != 'true'/, t.split("\n")[0]);
+    assert.match(st.find((t) => /lhci-medians/.test(t)), /if: always\(\) && startsWith\(matrix\.shard, 'lh-'\) && steps\.subset\.outputs\.empty != 'true'/);
+    assert.match(st.find((t) => /upload-artifact/.test(t)), /name: lighthouse-reports-\$\{\{ matrix\.shard \}\}/);
+    assert.match(st.find((t) => /--group sample/.test(t)), /matrix\.shard == 'admin-sample'/);
+    assert.match(st.find((t) => /--group large/.test(t)), /matrix\.shard == 'admin-large'/);
+  });
+  test("e2e_booking: every spec step belongs to exactly one leg; the five Lighthouse pages and four spec runs are all still there", () => {
+    const st = stepsOf("e2e_booking").filter((t) => /run-tests|lighthouse-ssr/.test(t));
+    assert.equal(st.length, 6);
+    for (const t of st) assert.match(ifOf(t), /^matrix\.shard == '[ab]'$/);
+    const where = (re) => ifOf(st.find((t) => re.test(t)));
+    assert.equal(where(/book-salon-wizard/), "matrix.shard == 'a'");
+    assert.equal(where(/review-page/), "matrix.shard == 'a'");
+    assert.equal(where(/AXE_WIDTHS: "360"/), "matrix.shard == 'a'");
+    assert.equal(where(/AXE_WIDTHS: "768,1280"/), "matrix.shard == 'b'");
+    assert.equal(where(/rail-8888/), "matrix.shard == 'a'");
+    assert.equal(where(/oksana-ab12","\/book\/s\/lavanda/), "matrix.shard == 'b'");
+  });
+  test("responsive: the two halves together are exactly the route list of the old single step", () => {
+    const routes = [...ci.matchAll(/check-responsive\.mjs --routes (\S+)/g)].flatMap((m) => m[1].split(","));
+    assert.deepEqual(routes, "/,/dlia-kliientiv,/dlia-maistriv,/porady,/porady/yak-obraty-maistra-manikiuru,/404,/privacy,/terms,/support,/delete-account,/l/invite,/l/booking,/l/review,/l/cancel,/l/cancel-confirmed".split(","));
+    assert.equal(new Set(routes).size, routes.length, "no route twice");
+  });
+  test("every original step still exists by name (nothing dropped when the jobs were split)", () => {
+    const names = ["Tests (flows, /api/delete-request contract, headers + SEO, link-page SSR; without the slow booking specs)", "Tests - guest booking flow, part 1 (browser, mock backend)", "Tests - guest booking flow, part 2 (browser, mock backend)", "Tests - compact confirm + done screens (browser, mock backend)", "Tests - service copy hint (browser, mock backend)", "Tests - blocked-phone banner (browser, mock backend)", "Tests - guest booking privacy (data flow + analytics funnel)", "Tests - booking success screen reminders + done-step CLS", "CLS probe - Lighthouse-like profile", "CLS probe - late-font stress profile", "Tests - salon booking wizard (browser, mock backend)", "Tests - guest review page (browser, mock backend)", "Tests - axe sweep of the link pages (360 px)", "Tests - axe sweep of the link pages (768 and 1280 px)", "Lighthouse - SSR link pages (master, salon, review form)", "Lighthouse - SSR link pages (photo rail, sorted view)", "Lighthouse medians per URL (LCP, CLS, TBT, perf)", "Upload Lighthouse reports", "/admin quality gate (harness, sample data)", "/admin quality gate (harness, large variants)"];
+    for (const n of names) assert.ok(ci.includes(`- name: ${n}\n`), n);
+  });
+  test("the `site` job no longer runs the responsive check (its own job) and still runs everything else", () => assert.ok(!/check-responsive/.test(job("site"))));
+  test("lhci-medians and the per-shard report artifact: one artifact name per leg (no upload-artifact name collision)", () => {
+    const up = stepsOf("lighthouse").filter((t) => /upload-artifact/.test(t));
+    assert.equal(up.length, 1);
+    assert.match(up[0], /name: lighthouse-reports-\$\{\{ matrix\.shard \}\}/);
   });
 });

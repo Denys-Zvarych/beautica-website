@@ -5,3 +5,4 @@ dist
 .wrangler
 .lighthouseci
 .dev.vars
+.lhci-shard.json

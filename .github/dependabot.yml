@@ -1,0 +1,48 @@
+# Dependabot: weekly, into `dev` (never main). Grouped to keep the PR count low: a dependency bump touches package*.json, so every PR runs the full CI.
+#   * one PR per ecosystem for minor + patch updates; a major update opens its own PR (reviewed alone);
+#   * `cooldown`: a release must be 7 days old (14 for majors) before it is proposed: a yanked or compromised release is usually caught in that window
+#     (supply-chain safety); security updates ignore the cooldown;
+#   * Dependencies are pinned EXACT in package.json on purpose: their bumps still arrive as a PR, never silently.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Kyiv
+    open-pull-requests-limit: 2
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    labels: [dependencies]
+    commit-message:
+      prefix: "chore(ci)"
+    groups:
+      actions-minor-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /
+    target-branch: dev
+    schedule:
+      interval: weekly
+      day: monday
+      time: "06:00"
+      timezone: Europe/Kyiv
+    open-pull-requests-limit: 3
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+    labels: [dependencies]
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      npm-minor-patch:
+        applies-to: version-updates
+        patterns: ["*"]
+        update-types: [minor, patch]

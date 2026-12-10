@@ -58,7 +58,7 @@ here="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 repo_root="$(cd "$here/.." && pwd)"
 ALLOWED="promotion-source.yml"
 # SHA-256 of .github/workflows/promotion-source.yml. Update in the SAME PR as any edit to it.
-EXPECTED_SHA256="a53e287014edcb62295697002cbebc21addb6972dd504441101915c166fcf070"
+EXPECTED_SHA256="53cf88b836235c6b4adb65a7568c1b3e2c314ab1f465e4ceb5833558f067d73f"
 # Test-only: honoured solely by self_test (it sets this to 1 around structural cases). Hard-reset
 # here so an inherited environment variable of the same name can never switch the pin off.
 PIN_BYPASS=0
