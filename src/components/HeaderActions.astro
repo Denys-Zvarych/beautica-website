@@ -1,0 +1,343 @@
+---
+// The header's tab row and the compact Google Play button: info pages only (home, /dlia-maistriv, guides, legal). It lives outside Header so these
+// rules are not shipped, inline, to the booking and admin pages that use Layout without them. Put it in Layout's `header-actions` slot.
+// Phase 069 (WEB-85): `links` are drawn as one segmented tab track (row 2 from 320 px, centred in row 1 from 1024 px); the store button wears the CtaButton face.
+// Phase 077 (WEB-85, W077): no burger, no menu sheet, no help links at any width. Below 768 px the track is the 768 px track made smaller (12 / 13 px, 48 px tap box,
+// 40 px pill) and scrolls inside itself when the tabs do not fit; the script centres the current tab. From 768 px the values are the pre-W077 ones.
+import CtaButton from "./CtaButton.astro";
+import { t } from "../i18n/t";
+import { PLAY_STORE_URL } from "../lib/appLinks";
+
+interface Props {
+  /** At most 4 tabs; the footer carries the rest. `more` = the «і салонам» tail of a tab, shown from 600 px. */
+  links?: { href: string; label: string; current?: boolean; more?: string }[];
+  /** «Завантажити» on phones, «Завантажити в Google Play» from 768 px. Default off. */
+  store?: boolean;
+}
+
+const { links = [], store = false } = Astro.props;
+if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer carries the rest)");
+---
+
+{
+  links.length > 0 && (
+    <nav class="aud" aria-label={t("a11y.primaryNav")}>
+      <ul class="seg">
+        {links.map((l) => (
+          <li>
+            <a class="seg-link" href={l.href} aria-current={l.current ? "page" : undefined}>
+              {l.label}
+              {l.more && <span class="seg-more">&nbsp;{l.more}</span>}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </nav>
+  )
+}
+{
+  store && (
+    <CtaButton class="hdr-btn" icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement: "header" }}>
+      <span>{t("header.download")}<span class="full">{t("header.downloadFull")}</span></span>
+    </CtaButton>
+  )
+}
+
+<style>
+  /* W077 phone layer, mobile-first (preview mobile-header-scroll/header.css). Base = the 768 px two rows at every width: row 1 "brand cta" (logo + store button),
+     row 2 the tab track; from 1024 px one row. The bar's right group and the compact wordmark exist only with actions. */
+  :global(.site-header.has-actions .bar) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      "brand cta"
+      "aud aud";
+    align-items: center;
+    gap: var(--vt-space-sm);
+    padding-block: 0 var(--vt-space-sm); /* below 768 px: 8 px between the rows (targets >= 8 px apart), row 1 stays 56 px (W077) */
+    min-height: 0;
+  }
+  :global(.site-header .right) {
+    display: contents;
+  }
+  :global(.site-header.has-actions .brand) {
+    grid-area: brand;
+    justify-self: start;
+    gap: var(--vt-space-xs);
+    min-width: var(--vt-touch-min);
+  }
+  /* Wordmark steps are width-driven (the brand keeps >= 8 px from the CTA): 14 px + light tracking, 16 px from 400, 19 px from 500. The footer brand takes the same steps. */
+  :global(.site-header .word) {
+    display: none; /* below 360 px the wordmark gives way, the B tile stays */
+    flex: none;
+    white-space: nowrap;
+    font-size: var(--vt-fs-card-title);
+    letter-spacing: calc(var(--vt-ls-wordmark) / 4);
+    transform: translateY(calc(var(--vt-space-xs) / 2)); /* optical centre against the tile (Comfortaa caps sit ~2 px high); layout unchanged */
+  }
+  @media (min-width: 360px) {
+    :global(.site-header .word) {
+      display: inline;
+    }
+  }
+  .full {
+    display: none;
+  }
+  /* Phone track: the inset well sits on the nav (the edge fade never cuts it), the list scrolls inside it. From 768 px the 768 block puts the pre-W077 values back. */
+  .aud {
+    grid-area: aud;
+    min-width: 0;
+    position: relative;
+    border-radius: var(--vt-radius-pill);
+    box-shadow: var(--vt-app-shadow-inset);
+    overflow: hidden;
+  }
+  .seg {
+    position: relative; /* offsetParent for the centring script */
+    display: flex;
+    gap: 0;
+    margin: 0;
+    padding: 0 var(--vt-space-xs);
+    list-style: none;
+    overflow-x: auto; /* when the tabs do not fit (~320 px) the track scrolls inside itself, the page never does */
+    overscroll-behavior-x: contain;
+    scroll-snap-type: x proximity;
+    scroll-padding-inline: var(--vt-space-xs);
+    scrollbar-width: none;
+  }
+  .seg::-webkit-scrollbar {
+    display: none;
+  }
+  .seg li {
+    display: flex;
+    flex: 1 1 auto;
+  }
+  /* Tab = 48 px tap box; the visible 40 px pill is ::before (4 px in from top and bottom). 12 px text below 400 px (all four tabs fit at 360), 13 px from 400. */
+  .seg-link {
+    position: relative;
+    isolation: isolate;
+    flex: 1;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--vt-touch-min);
+    padding: 0 var(--vt-space-sm);
+    white-space: nowrap;
+    text-decoration: none;
+    font: 700 var(--vt-fs-body) / 1.15 var(--vt-font-display);
+    color: var(--vt-color-accent-deep);
+    scroll-snap-align: start;
+    transition:
+      transform var(--vt-dur-fast) var(--vt-ease),
+      box-shadow var(--vt-dur-fast) var(--vt-ease);
+  }
+  .seg-link::before {
+    content: "";
+    position: absolute;
+    inset: var(--vt-space-xs) 0;
+    z-index: -1;
+    border-radius: var(--vt-radius-pill);
+    transition:
+      transform var(--vt-dur-fast) var(--vt-ease),
+      box-shadow var(--vt-dur-fast) var(--vt-ease);
+  }
+  .seg-link[aria-current="page"] {
+    color: var(--vt-color-cream);
+    scroll-initial-target: nearest; /* no-JS centring where supported */
+  }
+  .seg-link[aria-current="page"]::before {
+    background: var(--vt-gradient-accent);
+    box-shadow: var(--vt-shadow-extruded-button-accent);
+  }
+  .seg-link:focus-visible {
+    outline-offset: calc(var(--vt-space-xs) * -1); /* inside the box: the scroller clips anything outside */
+  }
+  @media (hover: hover) {
+    .seg-link:not([aria-current]):hover::before {
+      box-shadow: var(--vt-shadow-extruded-small);
+    }
+  }
+  .seg-link:active {
+    transform: scale(0.98);
+  }
+  .seg-more {
+    display: none; /* «Майстрам» below 600 px, «Майстрам і салонам» from 600 px */
+  }
+  /* Scroll hint: a 24 px fade on the side that has more tabs. A track that does not overflow has an inactive timeline, so no fade. Without scroll timelines the cut-off tab is the hint. */
+  @property --seg-l {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+  @property --seg-r {
+    syntax: "<length>";
+    inherits: false;
+    initial-value: 0px;
+  }
+  @keyframes seg-edges {
+    0% {
+      --seg-l: 0px;
+      --seg-r: var(--vt-space-lg);
+    }
+    10% {
+      --seg-l: var(--vt-space-lg);
+    }
+    90% {
+      --seg-r: var(--vt-space-lg);
+    }
+    100% {
+      --seg-l: var(--vt-space-lg);
+      --seg-r: 0px;
+    }
+  }
+  @supports (animation-timeline: scroll()) {
+    .seg {
+      animation: seg-edges linear both;
+      animation-timeline: scroll(self inline);
+      mask-image: linear-gradient(to right, transparent, black var(--seg-l), black calc(100% - var(--seg-r)), transparent);
+    }
+  }
+  :global(.site-header .hdr-btn .icon) {
+    display: none;
+    margin-inline-end: var(--vt-space-sm);
+  }
+  /* The store button wears the hero's CtaButton face; header size: 48 px tall. */
+  :global(.site-header .cta.hdr-btn) {
+    grid-area: cta;
+    justify-self: end;
+    min-height: var(--vt-touch-min);
+    padding-inline: calc(var(--vt-space-sm) + var(--vt-space-xs));
+    white-space: nowrap;
+    font-size: var(--vt-fs-cta);
+  }
+  @media (min-width: 400px) {
+    :global(.site-header .word) {
+      font-size: var(--vt-fs-prose);
+      letter-spacing: calc(var(--vt-ls-wordmark) / 2);
+    }
+    :global(.site-header .cta.hdr-btn) {
+      padding-inline: var(--vt-space-md);
+    }
+    .seg-link {
+      padding-inline: calc(var(--vt-space-sm) + var(--vt-space-xs));
+      font-size: var(--vt-fs-cta);
+    }
+  }
+  @media (min-width: 500px) {
+    :global(.site-header.has-actions .brand) {
+      gap: var(--vt-space-md);
+    }
+    :global(.site-header .word) {
+      font-size: var(--vt-fs-wordmark);
+      letter-spacing: var(--vt-ls-wordmark);
+    }
+    :global(.site-header .hdr-btn .icon) {
+      display: inline-flex;
+    }
+  }
+  @media (min-width: 600px) {
+    .seg-more {
+      display: inline;
+    }
+  }
+  /* 768 px and up: the pre-W077 header exactly (production values win over the preview's, W077 D1). */
+  @media (min-width: 768px) {
+    :global(.site-header.has-actions .bar) {
+      gap: var(--vt-space-xs) var(--vt-space-sm);
+      padding-block: var(--vt-space-xs) var(--vt-space-sm);
+    }
+    .full {
+      display: inline;
+    }
+    :global(.site-header .cta.hdr-btn) {
+      min-height: var(--vt-size-cta); /* 49 px: the header is 122 px tall from 768 px, as on dev */
+      padding-inline: var(--vt-space-lg);
+    }
+    .aud {
+      position: static;
+      border-radius: 0;
+      box-shadow: none;
+      overflow: visible;
+    }
+    .seg {
+      position: static;
+      gap: var(--vt-space-xs);
+      padding: var(--vt-space-xs);
+      border-radius: var(--vt-radius-pill);
+      box-shadow: var(--vt-app-shadow-inset);
+      scroll-snap-type: none;
+      animation: none;
+      mask-image: none;
+    }
+    .seg-link {
+      position: static;
+      isolation: auto;
+      padding-inline: var(--vt-space-md);
+      font-size: var(--vt-fs-card-title);
+      border-radius: var(--vt-radius-pill);
+    }
+    .seg-link::before {
+      content: none;
+    }
+    .seg-link[aria-current="page"] {
+      background: var(--vt-gradient-accent);
+      box-shadow: var(--vt-shadow-extruded-button-accent);
+    }
+    .seg-link:focus-visible {
+      outline-offset: var(--vt-space-xs);
+    }
+  }
+  @media (min-width: 768px) and (hover: hover) {
+    .seg-link:not([aria-current]):hover {
+      box-shadow: var(--vt-shadow-extruded-small);
+      transform: translateY(calc(var(--vt-lift) * -1));
+    }
+  }
+  @media (min-width: 1024px) {
+    :global(.site-header.has-actions .bar) {
+      grid-template-columns: auto minmax(0, 1fr) auto;
+      grid-template-areas: "brand aud cta";
+      column-gap: var(--vt-space-lg);
+      padding-block: var(--vt-space-sm);
+    }
+    .aud {
+      justify-self: center;
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .seg-link,
+    .seg-link::before {
+      transition: none;
+    }
+    .seg-link:not([aria-current]):hover,
+    .seg-link:active {
+      transform: none;
+    }
+  }
+</style>
+
+<script>
+  // Phone track (W077): when the tabs overflow, centre the current one once on load. A plain scrollLeft assignment: no smooth scroll, never scrollIntoView (it scrolls the page).
+  // Without JS the list starts at «Головна» (scroll-initial-target covers it where supported). A bundled module (CSP: no inline script).
+  document.querySelectorAll<HTMLElement>(".site-header .seg").forEach((s) => {
+    const a = s.querySelector<HTMLElement>('[aria-current="page"]');
+    if (a && s.scrollWidth > s.clientWidth) s.scrollLeft = a.offsetLeft - (s.clientWidth - a.offsetWidth) / 2;
+  });
+  // Legal pages' contents list (LegalPage `.toc-details`; every LegalPage has this menu). Lives in THIS entry, not in LegalPage: a second script request pushed /delete-account over the 5 KB script cap.
+  // From 600 px the list is permanent: keep `open` in sync (CSS already shows it, so nothing moves) and make the summary inert there. Below 600 px it is a normal closed-by-default disclosure.
+  const toc = document.querySelector<HTMLDetailsElement>(".toc-details");
+  if (toc) {
+    const wide = matchMedia("(min-width: 600px)");
+    const summary = toc.querySelector("summary")!;
+    const sync = () => {
+      toc.open = wide.matches;
+      if (wide.matches) summary.tabIndex = -1; // inert heading, not a control
+      else summary.removeAttribute("tabindex");
+    };
+    sync();
+    wide.addEventListener("change", sync);
+    summary.addEventListener("click", (e) => {
+      if (wide.matches) e.preventDefault();
+    });
+  }
+</script>

@@ -53,3 +53,7 @@ export function rawRequest(path, { method = "GET", headers = {} } = {}) {
 let ipCounter = 0;
 /** A fresh fake client IP (cf-connecting-ip) so a test owns its rate-limit bucket regardless of run order. */
 export const freshIp = () => `10.${process.pid % 250}.${Math.floor(ipCounter / 250) % 250}.${(ipCounter++ % 250) + 1}`;
+
+// Phase 073/076: dist/client page stems of the image-LCP pages (Layout `deferLatin`). They preload Cyrillic + the Comfortaa basic Latin subset only; the Nunito Latin faces
+// (fonts-deferred.css) load after window load and are not preloaded. Every other non-legal page keeps the full Latin faces.
+export const IMAGE_LCP_PAGES = ["index", "dlia-kliientiv", "dlia-maistriv"];

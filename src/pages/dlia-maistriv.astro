@@ -1,0 +1,260 @@
+---
+import { siteTabs } from "../lib/nav";
+import Layout from "../components/Layout.astro";
+import "../styles/edge.css"; // after Layout: W076 phone layer (html.edge rules), kept out of non-info pages
+import HeaderActions from "../components/HeaderActions.astro";
+import "../styles/info.css";
+import "../styles/fonts-legal-comfortaa.css"; // image-LCP page (phase 073/076): Comfortaa basic Latin stays static (wordmark); Nunito Latin is deferred, see Layout `deferLatin`
+import "../styles/poster.css";
+import Hero from "../components/Hero.astro";
+import NeuCard from "../components/NeuCard.astro";
+import IconWell from "../components/IconWell.astro";
+import ShotFrame from "../components/ShotFrame.astro";
+import CtaBand from "../components/CtaBand.astro";
+import Icon, { type IconName } from "../components/Icon.astro";
+import { t } from "../i18n/t";
+import { breadcrumbList, webPage } from "../lib/jsonld";
+import calendarPoster from "../assets/app/play/master-03-calendar.png";
+import pickTimePoster from "../assets/app/play/client-01-pick-time.png";
+import salonPoster from "../assets/app/play/salon-07-board.png";
+import profilePoster from "../assets/app/play/client-04-master-profile.png";
+import calendar from "../assets/app/master-calendar-3day.png";
+import clientCard from "../assets/app/client-card.png";
+
+const siteUrl = new URL("/", Astro.site as URL).href;
+const url = new URL("/dlia-maistriv", Astro.site as URL).href;
+const jsonLd = [
+  webPage({ siteUrl, url, name: t("b2b.h1"), description: t("b2b.metaDescription"), inLanguage: "uk" }),
+  breadcrumbList([
+    { name: t("b2b.crumbHome"), url: siteUrl },
+    { name: t("b2b.crumbHere"), url },
+  ]),
+];
+const features: { icon: IconName; title: string; text: string }[] = [
+  { icon: "calendar", title: t("b2b.f1t"), text: t("b2b.f1") },
+  { icon: "link", title: t("b2b.f2t"), text: t("b2b.f2") },
+  { icon: "share", title: t("b2b.f3t"), text: t("b2b.f3") },
+  { icon: "note", title: t("b2b.f4t"), text: t("b2b.f4") },
+  { icon: "group", title: t("b2b.f5t"), text: t("b2b.f5") },
+  { icon: "bell", title: t("b2b.f6t"), text: t("b2b.f6") },
+];
+const shots = [
+  { img: pickTimePoster, alt: t("shots.pickTime"), text: t("b2b.shot1") },
+  { img: salonPoster, alt: t("shots.salon"), text: t("b2b.shot2") },
+  { img: profilePoster, alt: t("shots.profile"), text: t("b2b.shot3") },
+];
+const steps = [1, 2, 3].map((n) => ({ title: t(`b2b.s${n}t`), text: t(`b2b.s${n}`) }));
+const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
+---
+
+<Layout
+  basicLatin
+  deferLatin
+  headerSticky
+  edgeToEdge
+  footerCurrent="masters"
+  title={t("b2b.metaTitle")}
+  description={t("b2b.metaDescription")}
+  jsonLd={jsonLd}
+  image="/og/dlia-maistriv.png"
+  imageAlt={t("b2b.h1")}
+>
+  <HeaderActions slot="header-actions" store links={siteTabs("masters")} />
+  <main id="main">
+    <div class="vt-container">
+      <Hero h1={t("b2b.h1")} lead={t("b2b.lead")} shot={calendarPoster} shotAlt={t("b2b.heroAlt")} placement="b2b_hero" caption={t("b2b.heroCaption")} poster cta />
+
+      <section class="section" aria-labelledby="h-feat">
+        <h2 class="vt-heading" id="h-feat">{t("b2b.featTitle")}</h2>
+        <ul class="features">
+          {
+            features.map((f) => (
+              <li data-reveal>
+                <NeuCard as="article" class="feature">
+                  <IconWell icon={f.icon} />
+                  <h3 class="vt-card-title">{f.title}</h3>
+                  <p class="vt-prose">{f.text}</p>
+                </NeuCard>
+              </li>
+            ))
+          }
+        </ul>
+      </section>
+
+      <section class="section" aria-labelledby="h-shots">
+        <h2 class="vt-heading" id="h-shots">{t("b2b.shotsTitle")}</h2>
+        <div class="swipe-track shots-track" tabindex="0" role="group" aria-label={t("b2b.shotsLabel")}>
+          <ul class="shots-list">
+          {
+            shots.map((s) => (
+              <li class="shot">
+                <ShotFrame src={s.img} alt={s.alt} width={320} widths={[320, 480, 640]} poster lowPriority sizes="(max-width: 1023px) min(72vw, 320px), 320px" />
+                <p class="vt-prose">{s.text}</p>
+              </li>
+            ))
+          }
+        </ul>
+        </div>
+      </section>
+
+      <section class="section" aria-labelledby="h-steps">
+        <h2 class="vt-heading" id="h-steps">{t("b2b.stepsTitle")}</h2>
+        <ol class="steps">
+          {
+            steps.map((s) => (
+              <li data-reveal>
+                <div>
+                  <h3 class="vt-card-title">{s.title}</h3>
+                  <p class="vt-prose">{s.text}</p>
+                </div>
+              </li>
+            ))
+          }
+        </ol>
+      </section>
+
+      <section class="section" aria-labelledby="h-faq">
+        <h2 class="vt-heading" id="h-faq">{t("b2b.faqTitle")}</h2>
+        <div class="faq">
+          {
+            faq.map((f) => (
+              <details>
+                <summary class="vt-card-title">
+                  <span>{f.q}</span>
+                  <Icon name="expand-more" />
+                </summary>
+                <p class="vt-prose">{f.a}</p>
+              </details>
+            ))
+          }
+        </div>
+      </section>
+
+      <CtaBand tone="deep" cta title={t("band.title")} text={t("b2b.bandText")} placement="b2b_band" shots={[calendar, clientCard]} />
+    </div>
+  </main>
+</Layout>
+
+<script>
+  // Layout `deferLatin`: the Nunito Latin sheet loads after window load (bytes never compete with the hero poster). The url import carries a per-page query (`&page=`): one shared specifier becomes its own chunk (a 7th script, over the 5 KB cap), distinct ones stay inside each page entry.
+  import deferredFonts from "../styles/fonts-deferred.css?url&page=dlia-maistriv";
+  import { initClickEvents } from "../scripts/track";
+  import { initReveal } from "../scripts/reveal";
+  initClickEvents();
+  initReveal();
+  addEventListener("load", () => document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: deferredFonts })));
+</script>
+
+<style>
+  h2,
+  .features h3 {
+    text-wrap: balance;
+  }
+  /* The swipe track of the approved design below 1024 px (each card 72 vw up to its max, text under it); a grid from 1024. The shared rules (snap, gutter-aligned
+     margin / padding / scroll-padding, overscroll, focus ring, scrollbar) are .swipe-track in info.css (W076). */
+  .shots-track {
+    padding-block: var(--vt-space-md) var(--vt-space-lg);
+    /* Below the fold: not rendered (so its lazy images do not start during the hero's LCP) until it nears the viewport. Reserved height = poster 9:16 + gap + 4 text lines. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto calc(min(72vw, calc(var(--vt-app-col) * 2 / 3)) * 16 / 9 + var(--vt-space-md) * 5 + var(--vt-space-lg) + var(--vt-space-md));
+  }
+  .shots-list {
+    display: flex;
+    gap: var(--vt-space-lg);
+    width: max-content;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .shot {
+    flex: none;
+    width: min(72vw, calc(var(--vt-app-col) * 2 / 3));
+    scroll-snap-align: start;
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+  }
+  .shot p {
+    margin: 0;
+    max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
+  }
+  @media (min-width: 1024px) {
+    .shots-track {
+      overflow: visible;
+      margin-inline: 0;
+      padding-inline: var(--vt-space-md);
+    }
+    .shots-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      width: auto;
+      gap: var(--vt-space-xl);
+    }
+    .shot {
+      width: 100%;
+      max-width: calc(var(--vt-touch-min) * 20 / 3); /* 320 px */
+      margin-inline: auto;
+    }
+  }
+
+  .steps h3 {
+    margin-bottom: var(--vt-space-xs);
+  }
+  .steps p {
+    margin: 0;
+  }
+  @media (min-width: 1024px) {
+    .steps {
+      grid-template-columns: repeat(3, 1fr);
+    }
+    .steps li {
+      flex-direction: column;
+    }
+  }
+
+  .faq {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-md);
+  }
+  .faq details {
+    border-radius: var(--vt-radius-card);
+    background: var(--vt-color-base);
+    box-shadow: var(--vt-shadow-extruded-card);
+    padding: var(--vt-space-md);
+  }
+  .faq summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--vt-space-md);
+    min-height: var(--vt-touch-min);
+    list-style: none;
+    cursor: pointer;
+  }
+  .faq summary::-webkit-details-marker {
+    display: none;
+  }
+  .faq summary :global(.icon) {
+    margin-inline-end: 0;
+  }
+  .faq details p {
+    margin: var(--vt-space-sm) 0 var(--vt-space-xs);
+    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
+    color: var(--vt-color-text);
+  }
+  @media (min-width: 400px) {
+    .faq details {
+      padding-inline: var(--vt-space-lg);
+    }
+  }
+  /* Band -> footer is 32 px at every width (footer B, W076); the top space is 32 on phones, 24 from 768. */
+  main {
+    padding-block: var(--vt-space-xl);
+  }
+  @media (min-width: 768px) {
+    main {
+      padding-block: var(--vt-space-lg) var(--vt-space-xl);
+    }
+  }
+</style>

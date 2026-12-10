@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { gzipSync } from "node:zlib";
-import { ROOT } from "./helpers/env.mjs";
+import { ROOT, IMAGE_LCP_PAGES } from "./helpers/env.mjs";
 import { UMAMI_SCRIPT_SRC, UMAMI_HOST_URL, UMAMI_WEBSITE_ID, UMAMI_DOMAINS, CF_BEACON_SRC, CF_BEACON_TOKEN } from "../src/config/analytics.mjs";
 
 const DIST = join(ROOT, "dist", "client");
@@ -26,8 +26,14 @@ const name = (p) => "/" + relative(DIST, p);
 const gz = (buf) => gzipSync(buf, { level: 9 }).length;
 const KB = 1024;
 
-test("the build produced the 10 expected pages", () => {
-  assert.deepEqual(htmlFiles.map(name).sort(), ["/404.html", "/delete-account.html", "/index.html", "/l/booking.html", "/l/cancel-confirmed.html", "/l/cancel.html", "/l/invite.html", "/l/review.html", "/privacy.html", "/support.html", "/terms.html"]);
+// Phase 073: so do /, /dlia-kliientiv, /dlia-maistriv (IMAGE_LCP_PAGES in helpers/env.mjs).
+      // Guide articles (phase 064): one page per file in the content collection, plus the /porady hub.
+const GUIDE_PAGES = readdirSync(join(ROOT, "src", "content", "guides", "uk")).filter((f) => f.endsWith(".md")).map((f) => `/porady/${f.replace(/\.md$/, "")}.html`);
+
+test("the build produced the 13 static pages + the /porady hub + one page per guide", () => {
+  assert.ok(GUIDE_PAGES.length >= 9, `${GUIDE_PAGES.length} guide sources`);
+  const expected = ["/404.html", "/delete-account.html", "/dlia-kliientiv.html", "/dlia-maistriv.html", "/index.html", "/l/booking.html", "/l/cancel-confirmed.html", "/l/cancel.html", "/l/invite.html", "/l/review.html", "/porady.html", "/privacy.html", "/support.html", "/terms.html", ...GUIDE_PAGES];
+  assert.deepEqual(htmlFiles.map(name).sort(), expected.sort());
 });
 
 describe("the salon wizard fragment (phase 016)", () => {
@@ -103,11 +109,45 @@ describe("size budgets (README § 4: JS <= 5 KB gz static, CSS <= 25 KB gz, font
       // A lost preload makes the webfont arrive after first paint and reflow wrapped text (CLS 0.06 on / when the Nunito preload was dropped).
       // Token pages also preload Comfortaa Latin: a lazily fetched font would send the token URL as Referer.
       // The legal pages preload the small "latin basic" files instead of the full Latin faces (fonts-legal.css); the other pages preload the full ones.
-      const legal = ["/privacy.html", "/terms.html", "/support.html", "/delete-account.html"].includes(name(file));
-      const required = ["nunito-cyrillic-wght", legal ? "nunito-latin-basic-wght" : "nunito-latin-wght", "comfortaa-cyrillic-wght", ...(name(file).startsWith("/l/") ? ["comfortaa-latin-wght"] : legal ? ["comfortaa-latin-basic-wght"] : [])];
+      // Guide articles (/porady/*) use the LegalPage layout too; the /porady hub loads the basic faces as well (basicLatin).
+      // The 3 image-LCP pages (Layout `deferLatin`, phase 076) preload Comfortaa basic Latin only: the Nunito Latin faces arrive after window load (no preload at all).
+      const deferred = IMAGE_LCP_PAGES.some((p) => name(file) === `/${p}.html`);
+      const legal = ["/privacy.html", "/terms.html", "/support.html", "/delete-account.html"].includes(name(file)) || name(file).startsWith("/porady/") || name(file) === "/porady.html";
+      const required = ["nunito-cyrillic-wght", "comfortaa-cyrillic-wght", ...(deferred ? [] : [legal ? "nunito-latin-basic-wght" : "nunito-latin-wght"]), ...(name(file).startsWith("/l/") ? ["comfortaa-latin-wght"] : legal || deferred ? ["comfortaa-latin-basic-wght"] : [])];
+      if (deferred) assert.ok(!fonts.some((f) => /nunito-latin/.test(f)), `${name(file)}: a deferred page must not preload a Nunito Latin face (${fonts.join(", ")})`);
       for (const r of required) assert.ok(fonts.some((f) => f.includes(r)), `${r} is no longer preloaded (${fonts.join(", ")})`);
     });
   }
+});
+
+describe("Nunito Latin deferral (phase 076, Layout `deferLatin`): only the 3 image-LCP pages load it after window load", () => {
+  const html = (stem) => readFileSync(join(DIST, `${stem}.html`), "utf8");
+  const preloads = (h) => [...h.matchAll(/<link[^>]*rel="preload"[^>]*as="font"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
+  /** a same-origin module script of the page whose bundle appends the fonts-deferred.css <link> (the page's own `<script>` entry: index / dlia-kliientiv / dlia-maistriv). A shared chunk that carries it fails this test on purpose: the defer must stay in the page entry, not in a chunk other pages load */
+  const hasDeferScript = (h) => [...h.matchAll(/<script\b[^>]*\ssrc="(\/[^"]+)"/g)].some((m) => /fonts-deferred\.[\w-]+\.css/.test(readFileSync(join(DIST, m[1]), "utf8")));
+  for (const stem of IMAGE_LCP_PAGES)
+    test(`/${stem}: no Nunito Latin preload, Comfortaa Latin basic preload kept, font-defer script present, Nunito Latin not in the inlined CSS`, () => {
+      const h = html(stem);
+      const p = preloads(h);
+      assert.ok(!p.some((f) => /nunito-latin/.test(f)), `Nunito Latin is preloaded: ${p}`);
+      assert.ok(p.some((f) => /comfortaa-latin-basic-wght/.test(f)), `Comfortaa Latin basic preload lost (wordmark would flash): ${p}`);
+      assert.ok(hasDeferScript(h), "font-defer script missing");
+      const inline = [...h.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+      assert.ok(!/nunito-latin/.test(inline), "a static Nunito Latin face is still inlined");
+    });
+  for (const stem of ["privacy", "porady", "404"])
+    test(`/${stem}: Nunito Latin stays static (inlined @font-face), no font-defer script`, () => {
+      const h = html(stem);
+      assert.ok(!hasDeferScript(h), "font-defer script on a non-deferred page");
+      const inline = [...h.matchAll(/<style\b[^>]*>([\s\S]*?)<\/style>/g)].map((m) => m[1]).join("\n");
+      assert.match(inline, /nunito-latin-wght-normal/, "full Nunito Latin face no longer static");
+      assert.ok(preloads(h).some((f) => /nunito-latin/.test(f)), "Nunito Latin preload lost");
+      assert.ok(preloads(h).some((f) => /comfortaa-latin/.test(f)), "Comfortaa Latin preload lost");
+    });
+  test("fonts-deferred.css is the full Nunito Latin face followed by the basic one (later rule wins)", () => {
+    const css = readFileSync(join(ROOT, "src/styles/fonts-deferred.css"), "utf8");
+    assert.deepEqual([...css.matchAll(/@import "\.\/([^"]+)"/g)].map((m) => m[1]), ["fonts-latin.css", "fonts-legal-nunito.css"]);
+  });
 });
 
 describe("security headers: public/_headers (static assets) == src/lib/securityHeaders.ts (Worker)", () => {
@@ -149,8 +189,10 @@ describe("security headers: public/_headers (static assets) == src/lib/securityH
 
 test("the legal pages load the small Latin basic subset, not the full Latin face (font budget headroom)", async () => {
   const { BASIC_RANGE } = await import("../scripts/subset-fonts.mjs");
-  const css = readFileSync(join(ROOT, "src", "styles", "fonts-legal.css"), "utf8");
-  assert.equal([...css.matchAll(/unicode-range: ([^;]+);/g)].map((m) => m[1]).join("|"), `${BASIC_RANGE}|${BASIC_RANGE}`, "fonts-legal.css range must equal BASIC_RANGE of scripts/subset-fonts.mjs");
+  const legal = readFileSync(join(ROOT, "src", "styles", "fonts-legal.css"), "utf8");
+  assert.deepEqual([...legal.matchAll(/@import "\.\/([^"]+)"/g)].map((m) => m[1]), ["fonts-legal-nunito.css", "fonts-legal-comfortaa.css"], "fonts-legal.css must import both halves of the basic faces");
+  const css = ["fonts-legal-nunito.css", "fonts-legal-comfortaa.css"].map((f) => readFileSync(join(ROOT, "src", "styles", f), "utf8")).join("\n");
+  assert.equal([...css.matchAll(/unicode-range: ([^;]+);/g)].map((m) => m[1]).join("|"), `${BASIC_RANGE}|${BASIC_RANGE}`, "fonts-legal-{nunito,comfortaa}.css ranges must equal BASIC_RANGE of scripts/subset-fonts.mjs");
   for (const p of ["privacy", "terms", "support", "delete-account"]) {
     const html = readFileSync(join(DIST, `${p}.html`), "utf8");
     const preloads = [...html.matchAll(/<link rel="preload" as="font"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
@@ -172,4 +214,83 @@ describe("token shells carry <meta name=\"referrer\" content=\"no-referrer\"> (p
       assert.equal(metas.length, 1, `${shell}: ${metas.length} referrer metas`);
       assert.match(metas[0], /\bcontent="no-referrer"/);
     });
+});
+
+describe("guide articles and the /porady hub in the built HTML (phase 064)", () => {
+  const ld = (html) => [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map((m) => JSON.parse(m[1]));
+  const front = (slug) => {
+    const src = readFileSync(join(ROOT, "src", "content", "guides", "uk", `${slug}.md`), "utf8");
+    const get = (k) => new RegExp(`^${k}:\\s*"?(.*?)"?\\s*$`, "m").exec(src)[1];
+    return { title: get("title"), published: get("published"), updated: get("updated") };
+  };
+  const decode = (s) => s.replace(/&#39;/g, "'").replace(/&quot;/g, '"').replace(/&amp;/g, "&");
+
+  for (const page of GUIDE_PAGES) {
+    const slug = page.replace(/^\/porady\//, "").replace(/\.html$/, "");
+    const html = readFileSync(join(DIST, page), "utf8");
+    const fm = front(slug);
+    test(`${page}: one H1 (= title), a TOC, the CTA band with the Google Play link and «Скоро в App Store»`, () => {
+      const h1 = [...html.matchAll(/<h1\b[^>]*>([\s\S]*?)<\/h1>/g)].map((m) => decode(m[1].replace(/<[^>]+>/g, "")));
+      assert.deepEqual(h1, [fm.title]);
+      assert.match(html, /<nav aria-label="Зміст"[^>]*><ol class="toc"/, "no TOC");
+      assert.ok((html.match(/<ol class="toc"[\s\S]*?<\/ol>/)[0].match(/<li\b/g) ?? []).length >= 2, "TOC has < 2 entries");
+      const band = /<section class="cta-band"[^>]*aria-labelledby="h-cta"[\s\S]*?<\/section>/.exec(html)?.[0];
+      assert.ok(band, "no CTA band");
+      assert.match(band, /<a class="cta vt-cta" href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.beautica\.app"[^>]*data-event="store_click"[^>]*data-placement="guide"/, "no Google Play .vt-cta button in the CTA band");
+      assert.doesNotMatch(band, /<ul class="chips"|vt-pill/, "chip markup in the CTA band");
+      assert.match(band, /<span class="soon"[^>]*>[\s\S]*?Скоро в App Store<\/span>/, "no «Скоро в App Store» label in the CTA band");
+    });
+    test(`${page}: JSON-LD Article (headline = title, dates = frontmatter, author Organization) + BreadcrumbList with 3 items`, () => {
+      const blocks = ld(html);
+      const article = blocks.find((b) => b["@type"] === "Article");
+      assert.ok(article, "no Article");
+      assert.equal(article.headline, fm.title);
+      assert.equal(article.datePublished, fm.published);
+      assert.equal(article.dateModified, fm.updated);
+      assert.equal(article.author["@type"], "Organization");
+      assert.equal(article.mainEntityOfPage, `https://beautica.app/porady/${slug}`);
+      const crumbs = blocks.find((b) => b["@type"] === "BreadcrumbList");
+      assert.ok(crumbs, "no BreadcrumbList");
+      assert.deepEqual(crumbs.itemListElement.map((i) => [i.position, i.item]), [[1, "https://beautica.app/"], [2, "https://beautica.app/porady"], [3, `https://beautica.app/porady/${slug}`]]);
+      assert.equal(crumbs.itemListElement[2].name, fm.title);
+    });
+    test(`${page}: self canonical, indexable`, () => {
+      assert.ok(html.includes(`<link rel="canonical" href="https://beautica.app/porady/${slug}"`));
+      assert.equal(/<meta name="robots" content="[^"]*noindex/.test(html), false);
+    });
+  }
+
+  test("/porady hub: one H1, links to all guides, BreadcrumbList with 2 items", () => {
+    const html = readFileSync(join(DIST, "porady.html"), "utf8");
+    assert.equal((html.match(/<h1\b/g) ?? []).length, 1);
+    const hrefs = new Set([...html.matchAll(/<a\b[^>]*\shref="(\/porady\/[^"#]+)"/g)].map((m) => m[1]));
+    assert.deepEqual([...hrefs].sort(), GUIDE_PAGES.map((p) => p.replace(/\.html$/, "")).sort());
+    const crumbs = ld(html).find((b) => b["@type"] === "BreadcrumbList");
+    assert.deepEqual(crumbs.itemListElement.map((i) => [i.position, i.item]), [[1, "https://beautica.app/"], [2, "https://beautica.app/porady"]]);
+    assert.ok(html.includes('<link rel="canonical" href="https://beautica.app/porady"'));
+  });
+});
+
+describe("store_click wiring: CtaBand has no script of its own, so every page that renders it wires initClickEvents() in a page entry", () => {
+  // track.ts `initClickEvents` = one delegated click listener on `[data-event]`; the string survives minification and is found through the module graph.
+  const graph = (h) => {
+    const seen = new Set();
+    const walk = (p) => {
+      if (seen.has(p)) return;
+      seen.add(p);
+      for (const m of readFileSync(join(DIST, p), "utf8").matchAll(/(?:from|import)\s*["'](\.\/[^"']+\.js)["']/g)) walk(`/_astro/${m[1].slice(2)}`);
+    };
+    for (const m of h.matchAll(/<script\b[^>]*\ssrc="(\/[^"]+\.js)"/g)) walk(m[1]);
+    return [...seen];
+  };
+  const wired = (h) => graph(h).some((f) => readFileSync(join(DIST, f), "utf8").includes("[data-event]"));
+  const bandPages = htmlFiles.filter((f) => readFileSync(f, "utf8").includes('class="cta-band')).map(name);
+  test("the guide pages and / /dlia-kliientiv /dlia-maistriv /porady are found as CtaBand pages", () => {
+    for (const p of [...GUIDE_PAGES, "/index.html", "/dlia-kliientiv.html", "/dlia-maistriv.html", "/porady.html"]) assert.ok(bandPages.includes(p), `${p} renders no CtaBand?`);
+  });
+  for (const p of GUIDE_PAGES) test(`${p}: loads a module script wiring initClickEvents`, () => assert.ok(wired(readFileSync(join(DIST, p), "utf8")), `${p}: no initClickEvents wiring`));
+  test("every page that renders CtaBand wires initClickEvents", () => {
+    const bad = bandPages.filter((p) => !wired(readFileSync(join(DIST, p), "utf8")));
+    assert.deepEqual(bad, []);
+  });
 });

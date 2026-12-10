@@ -191,17 +191,17 @@ describe("initClickEvents(): data-event buttons", () => {
   });
 });
 
-describe("the built / hero Google Play link feeds the allow-list", () => {
+describe("the built / closing-band Google Play link feeds the allow-list", () => {
   test("its data-* attributes, clicked through initClickEvents(), send exactly store_click {store, placement}", async () => {
     const html = readFileSync(join(ROOT, "dist/client/index.html"), "utf8");
-    const tag = html.match(/<a\b[^>]*data-event="store_click"[^>]*>/)?.[0];
-    assert.ok(tag, "hero Play link lost its data-event");
+    const tag = [...html.matchAll(/<a\b[^>]*data-event="store_click"[^>]*>/g)].map((m) => m[0]).find((a) => a.includes('data-placement="home_band"'));
+    assert.ok(tag, "the home_band Play link lost its data-event");
     const dataset = Object.fromEntries([...tag.matchAll(/data-([a-z]+)="([^"]*)"/g)].map((m) => [m[1], m[2]]));
     fakeDom();
     const { initClickEvents } = await load();
     initClickEvents();
     listeners.click({ target: { closest: () => ({ dataset }) } });
-    assert.deepEqual(sentTo, [["store_click", { store: "google_play", placement: "hero" }]]);
+    assert.deepEqual(sentTo, [["store_click", { store: "google_play", placement: "home_band" }]]);
   });
 
   test("no /l/* page carries a data-event attribute", () => {

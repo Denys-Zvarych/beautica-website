@@ -1,0 +1,197 @@
+---
+// «Що ви бачите в профілі майстра» (phase 070; preview D `ia-redesign-d/clients.html:51-65`, `preview.css:210-245`): ONE real app capture, explained region by region.
+// 768 px and up: the raw capture in the phone frame (ShotFrame) with a highlight ring per region; each description sits at its region's height with a leader line to the ring.
+// Below 768 px: no phone; each description sits under a CSS crop of ITS region of the same capture, with a short up-arrow.
+// The crops are CSS (`object` geometry on the one image), never new files: ShotFrame and the crops ask `astro:assets` for the same widths, so one set of image URLs serves both layouts
+// and only the visible layout downloads (the other is `display: none` + lazy).
+// `items[].y0` / `.h` are the region's top and height in raw capture px (720 x 1600); swap the image -> update those numbers at the call site. x spans AX0..AX1 for every region.
+import { Picture } from "astro:assets";
+import ShotFrame from "./ShotFrame.astro";
+
+interface Item {
+  title: string;
+  text: string;
+  /** Top of the region, raw capture px. */
+  y0: number;
+  /** Height of the region, raw capture px. */
+  h: number;
+}
+interface Props {
+  image: ImageMetadata;
+  alt: string;
+  items: Item[];
+}
+const { image, alt, items } = Astro.props;
+// Same geometry as ShotFrame's non-caption branch for width 360 (`widths` [360, 720], webp fallback): identical generated files.
+const WIDTH = 360;
+---
+
+<div class="anat">
+  <div class="anat-ph">
+    <ShotFrame src={image} alt={alt} width={WIDTH}>
+      {items.map((it) => <span class="ring" aria-hidden="true" style={`--y0:${it.y0};--h:${it.h}`}></span>)}
+    </ShotFrame>
+  </div>
+  <ul class="anat-list">
+    {
+      items.map((it) => (
+        <li class="anat-item" style={`--y0:${it.y0};--h:${it.h}`}>
+          <figure class="crop anat-crop" aria-hidden="true">
+            <Picture src={image} alt="" width={WIDTH * 2} widths={[WIDTH, WIDTH * 2]} sizes="(max-width: 767px) calc((100vw - 32px) * 0.7), 1px" formats={["avif", "webp"]} fallbackFormat="webp" loading="lazy" decoding="async" />
+          </figure>
+          <div class="anat-txt">
+            <h3 class="anat-h">{it.title}</h3>
+            <p class="anat-p">{it.text}</p>
+          </div>
+        </li>
+      ))
+    }
+  </ul>
+</div>
+
+<style>
+  .anat {
+    --ax0: 36; /* region x span, raw capture px (all regions share it) */
+    --ax1: 684;
+  }
+  .anat-list {
+    display: grid;
+    gap: var(--vt-space-lg);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .anat-h {
+    margin: 0 0 var(--vt-space-xs);
+    font: 700 calc(var(--vt-fs-prose) * 1.125) / 1.3 var(--vt-font-display);
+    color: var(--vt-color-text);
+  }
+  .anat-p {
+    margin: 0;
+    max-width: 40ch;
+    font-size: var(--vt-fs-prose);
+    line-height: var(--vt-lh-prose);
+    color: var(--vt-color-text);
+  }
+
+  /* Phones / tablet (< 768): no phone frame; each item = a crop of its region (guide crop: x 0-720) + a short up-arrow from the text to it. */
+  .anat-ph {
+    display: none;
+  }
+  .anat-item {
+    display: grid;
+    gap: 0;
+  }
+  .crop {
+    --w: 720;
+    position: relative;
+    width: 100%; /* full column width on phones (W076); the crops are hidden from 768 */
+    margin: 0;
+    overflow: hidden;
+    border-radius: var(--vt-radius-card);
+    box-shadow: var(--vt-shadow-extruded-card);
+    background: var(--vt-color-base-emphasis);
+    aspect-ratio: var(--w) / var(--h);
+  }
+  .crop :global(img) {
+    position: absolute;
+    display: block;
+    max-width: none;
+    width: calc(720 / var(--w) * 100%);
+    height: calc(1600 / var(--h) * 100%);
+    left: 0;
+    top: calc(var(--y0) / var(--h) * -100%);
+  }
+  .anat-txt {
+    position: relative;
+    padding-top: calc(var(--vt-space-lg) + var(--vt-space-xs));
+    padding-inline-start: var(--vt-space-md);
+  }
+  .anat-txt::before {
+    content: "";
+    position: absolute;
+    left: var(--vt-space-md);
+    top: var(--vt-space-xs);
+    height: calc(var(--vt-space-lg) - var(--vt-space-xs));
+    border-left: var(--vt-app-line-2) solid var(--vt-color-accent-deep);
+  }
+  .anat-txt::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--vt-space-md) - var(--vt-space-xs) * 1.25);
+    top: 0;
+    border: calc(var(--vt-space-xs) * 1.5) solid transparent;
+    border-top: 0;
+    border-bottom: var(--vt-space-sm) solid var(--vt-color-accent-deep);
+  }
+
+  /* 768+: the full capture in the phone frame with a highlight ring per region, and each description placed at its region's height with a leader line to the ring.
+     Geometry in phone widths (--pw): screen inset 3.55%, screen 92.9% wide, 185.8% tall (1:2), showing capture rows 60-1500 (status + nav bar cropped). */
+  @media (min-width: 768px) {
+    .anat {
+      --pw: calc(var(--vt-touch-min) * 25 / 6); /* 200 px phone */
+      --gap: calc(var(--vt-space-xxl) + var(--vt-space-md));
+      position: relative;
+      min-height: calc(var(--pw) * 2.1);
+    }
+    .anat-ph {
+      display: block;
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: var(--pw);
+    }
+    .ring {
+      position: absolute;
+      left: calc(3.55cqw + 92.9cqw * var(--ax0) / 720);
+      width: calc(92.9cqw * (var(--ax1) - var(--ax0)) / 720);
+      top: calc(3.55cqw + 185.8cqw * (var(--y0) - 60) / 1440);
+      height: calc(185.8cqw * var(--h) / 1440);
+      border-radius: var(--vt-radius-field);
+      box-shadow:
+        0 0 0 var(--vt-app-line-2) var(--vt-color-accent-deep),
+        0 0 0 calc(var(--vt-space-xs) * 1.5) color-mix(in srgb, var(--vt-color-accent) 40%, transparent);
+      pointer-events: none;
+    }
+    .anat-list {
+      display: block;
+    }
+    .anat-crop {
+      display: none;
+    }
+    .anat-item {
+      position: absolute;
+      left: calc(var(--pw) + var(--gap));
+      right: 0;
+      top: calc(var(--pw) * (0.0355 + 1.858 * (var(--y0) + var(--h) / 2 - 60) / 1440) - var(--vt-fs-prose) * 0.73);
+    }
+    .anat-txt {
+      padding: 0;
+    }
+    /* leader: from the ring's right edge to the text, at the title's centre line */
+    .anat-txt::before {
+      left: auto;
+      right: calc(100% + var(--vt-space-md));
+      top: calc(var(--vt-fs-prose) * 0.73);
+      height: 0;
+      width: calc(var(--gap) - var(--vt-space-md) + var(--pw) * (1 - 0.0355 - 0.929 * var(--ax1) / 720) - var(--vt-space-xs) * 1.5);
+      border-left: 0;
+      border-top: var(--vt-app-line-2) solid var(--vt-color-accent-deep);
+    }
+    .anat-txt::after {
+      left: auto;
+      right: calc(100% + var(--vt-space-md) - var(--vt-space-xs));
+      top: calc(var(--vt-fs-prose) * 0.73 - var(--vt-space-xs));
+      width: calc(var(--vt-space-xs) * 2.5);
+      height: calc(var(--vt-space-xs) * 2.5);
+      border: 0;
+      border-radius: var(--vt-radius-pill);
+      background: var(--vt-color-accent-deep);
+    }
+  }
+  @media (min-width: 1024px) {
+    .anat {
+      --pw: calc(var(--vt-touch-min) * 5); /* 240 px phone */
+    }
+  }
+</style>

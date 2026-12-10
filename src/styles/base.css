@@ -65,6 +65,7 @@ a {
   border-radius: var(--vt-radius-button);
   background: var(--vt-color-base);
   color: var(--vt-color-accent-deep);
+  font-size: var(--vt-fs-card-title);
   transform: translateY(-200%);
 }
 
@@ -77,12 +78,13 @@ a {
   width: 100%;
   max-width: var(--vt-max-width);
   margin-inline: auto;
-  padding-inline: var(--vt-space-md);
+  --gutter: var(--vt-space-md);
+  padding-inline: var(--gutter);
 }
 
 @media (min-width: 600px) {
   .vt-container {
-    padding-inline: var(--vt-space-lg);
+    --gutter: var(--vt-space-lg);
   }
 }
 

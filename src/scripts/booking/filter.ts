@@ -2,7 +2,7 @@
 // masters who perform it and opens that tab; a tap on the active service (or the chip's ×) clears the filter. The coverage is the salon
 // info's `serviceCoverage` (the one source the wizard uses too), fetched on the first sign of intent on a tile. Without script the tiles
 // are plain rows and every master shows.
-import { loadSalonInfo } from "./salon-info";
+import { imgOriginsOf, loadSalonInfo } from "./salon-info";
 
 export function initFilter(): void {
   const panel = document.querySelector<HTMLElement>("[data-svc-filter]");
@@ -24,7 +24,7 @@ export function initFilter(): void {
 
   const warm = async (): Promise<boolean> => {
     if (coverage) return true;
-    const info = await loadSalonInfo(api, slug);
+    const info = await loadSalonInfo(api, slug, imgOriginsOf(root));
     if (!info) return false;
     coverage = new Map(info.serviceCoverage.map((c) => [c.serviceId, new Set(c.masters.map((m) => m.masterId))]));
     return true;

@@ -1,0 +1,141 @@
+---
+// A real app screenshot inside the phone frame of the Play store images (tools/frame.py of the store set): golden edge #8A6840 (radius 96 on a
+// 733 px phone), near-black bezel, screen inset with radius 68, camera dot, side button. Every length is a fraction of the phone width
+// (container units on `.phone`), so the same frame renders at 124 px and at 280 px, on every page and width.
+// The raw 720x1600 Android capture is cropped to y 60..1500 (status bar and navigation bar out) in CSS; the image file is untouched.
+// `poster` (phase 069): the image IS the framed 1080 x 1920 Play store poster, so no phone chrome and no crop: a rounded 9:16 card with the extruded shadow.
+// A page that renders `poster` imports `src/styles/poster.css` (kept out of the component so the other pages do not inline it).
+// The default slot (phone frame only) lands inside `.phone`, so a child may position itself in `cqw` of the phone width (phase 070: ProfileAnatomy highlight rings).
+// AVIF + WebP via astro:assets with explicit dimensions; lazy unless `priority` (the hero image: eager + fetchpriority high).
+import { Picture } from "astro:assets";
+
+interface Props {
+  src: ImageMetadata;
+  alt: string;
+  /** The LCP image of the page: eager, high priority. Default false (lazy). */
+  priority?: boolean;
+  /** CSS width the frame is shown at, in px (the card width on desktop; sets srcset 1x / 2x and `sizes`). */
+  width: number;
+  /** Phones (< 768 px) show the shot small beside its text: its rendered CSS width in px. Adds the matching srcset widths and a `sizes` switch. */
+  phoneWidth?: number;
+  /** The image is a finished store poster (1080 x 1920): shown as a rounded card, no phone frame, no crop. Default false. */
+  poster?: boolean;
+  /** Override of the computed `sizes` for a poster whose real rendered width differs from `width`/`phoneWidth` (the hero poster is `min(72vw, 280px)` below 1024 px, 240 px after). Default: computed. */
+  sizes?: string;
+  /** Poster only: explicit srcset widths (px) instead of [phoneWidth, width, 2 x width], e.g. a smaller candidate for a narrow phone. Default: computed. */
+  widths?: number[];
+  /** Not the LCP and not needed at once (a below-the-fold gallery): `fetchpriority="low"` so it starts after the LCP image. Default false (browser decides). */
+  lowPriority?: boolean;
+  /** Above the fold but not the LCP (home poster 2, W076): `loading="eager"` without `fetchpriority="high"`; combine with `lowPriority`. Default false (lazy). */
+  eager?: boolean;
+  class?: string;
+}
+const { src, alt, priority = false, width, phoneWidth, poster = false, sizes: sizesOverride, widths: widthsOverride, lowPriority = false, eager = false, class: className } = Astro.props;
+const imgW = width;
+const fetchPriority = priority ? "high" : lowPriority ? "low" : undefined;
+const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), imgW, imgW * 2])].sort((a, b) => a - b);
+// Phones: the frame is min(52 vw, phoneWidth) wide (the home handshake cards) and the screen image is 92.9% of it
+// (bezel 3 + edge 0.55 per side, in % of the frame): 0.93 rounds up so the pick never undershoots.
+const sizes = phoneWidth ? `(max-width: 767px) calc(min(52vw, ${phoneWidth}px) * 0.93), ${imgW}px` : `${imgW}px`;
+---
+
+{
+  poster ? (
+    <div class:list={["shot-frame", "poster", className]}>
+      <Picture
+        src={src}
+        alt={alt}
+        width={width * 2}
+        widths={widthsOverride ?? [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), width, width * 2])].sort((a, b) => a - b)}
+        sizes={sizesOverride ?? (phoneWidth ? `(max-width: 767px) ${phoneWidth}px, ${width}px` : `${width}px`)}
+        formats={["avif", "webp"]}
+        fallbackFormat="webp"
+        loading={priority || eager ? "eager" : "lazy"}
+        fetchpriority={fetchPriority}
+        decoding="async"
+      />
+    </div>
+  ) : (
+<div class:list={["shot-frame", className]}>
+  <div class="phone">
+  <div class="body">
+  <div class="screen">
+  <Picture
+    src={src}
+    alt={alt}
+    width={imgW * 2}
+    widths={widths}
+    sizes={sizes}
+    formats={["avif", "webp"]}
+    fallbackFormat="webp"
+    loading={priority || eager ? "eager" : "lazy"}
+    fetchpriority={fetchPriority}
+    decoding="async"
+  />
+  </div>
+  <i class="cam" aria-hidden="true"></i>
+  </div>
+  <i class="btn" aria-hidden="true"></i>
+  <slot />
+  </div>
+</div>
+  )
+}
+
+<style>
+  .shot-frame {
+    --shot-h: 1600; /* capture height, px of the 720 x 1600 source */
+    --shot-top: 60; /* status bar cropped (frame.py RAW_CROP_TOP) */
+    --shot-bottom: 100; /* navigation bar cropped (1600 - RAW_CROP_BOTTOM 1500) */
+    margin: 0;
+  }
+  /* The phone: 733 x 1413 reference px (frame.py EDGE_BOX); `cqw` = 1/100 of the phone width. */
+  .phone {
+    position: relative;
+    container-type: inline-size;
+  }
+  .body {
+    position: relative;
+    box-sizing: border-box;
+    padding: 3cqw; /* bezel 22 / 733 */
+    border: 0.55cqw solid var(--vt-color-accent-latte); /* edge #8A6840, 4 / 733 */
+    border-radius: 13.1cqw; /* 96 / 733 */
+    background: color-mix(in srgb, var(--vt-color-text) 50%, black); /* bezel #241912 */
+    box-shadow: var(--vt-shadow-extruded-card);
+  }
+  .screen {
+    position: relative;
+    overflow: hidden;
+    aspect-ratio: 1 / 2; /* screen 680 x 1360 */
+    border-radius: 9.3cqw; /* 68 / 733 */
+    background: var(--vt-color-base);
+  }
+  .screen :global(img) {
+    position: absolute;
+    left: 0;
+    width: 100%;
+    height: calc(var(--shot-h) / (var(--shot-h) - var(--shot-top) - var(--shot-bottom)) * 100%);
+    top: calc(var(--shot-top) / (var(--shot-h) - var(--shot-top) - var(--shot-bottom)) * -100%);
+    display: block;
+    max-width: none;
+  }
+  .cam {
+    position: absolute;
+    top: 5.18cqw; /* camera box y 478 - edge y 436 - border 4 */
+    left: 50%;
+    width: 3cqw; /* 22 / 733 */
+    height: 3cqw;
+    border-radius: 50%;
+    transform: translateX(-50%);
+    background: color-mix(in srgb, var(--vt-color-text) 25%, black); /* #120C08 */
+  }
+  .btn {
+    position: absolute;
+    top: 41.5cqw; /* 740 - 436 */
+    left: 99.6cqw; /* 904 - 174 */
+    width: 0.82cqw;
+    height: 16.4cqw;
+    border-radius: 0.41cqw;
+    background: var(--vt-color-accent-deep);
+  }
+</style>

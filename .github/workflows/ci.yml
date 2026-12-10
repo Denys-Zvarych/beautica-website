@@ -144,7 +144,7 @@ jobs:
       - name: Responsive check (all pages)
         env:
           CHROMIUM_PATH: /usr/bin/google-chrome
-        run: node scripts/check-responsive.mjs --routes /,/404,/privacy,/terms,/support,/delete-account,/l/invite,/l/booking,/l/review,/l/cancel,/l/cancel-confirmed
+        run: node scripts/check-responsive.mjs --routes /,/dlia-kliientiv,/dlia-maistriv,/porady,/porady/yak-obraty-maistra-manikiuru,/404,/privacy,/terms,/support,/delete-account,/l/invite,/l/booking,/l/review,/l/cancel,/l/cancel-confirmed
 
       # Build-output checks that need no server: CSP-safe markup, size budgets, _headers == securityHeaders.ts, rewrites.
       - name: Static build checks (CSP-safe markup, budgets, header parity)
@@ -155,7 +155,7 @@ jobs:
           REQUIRE_MOBILE: ${{ steps.mobile.outcome == 'success' && '1' || '0' }}
 
       # Site <-> backend contract (phases 008/009): the mock backend, the parsers and every request body are compared with the backend's
-      # Java records, and the numbers the pages state (2 h cancel, 60 days, 10 services) with the backend constants. The backend repo is
+      # Java records, and the numbers the pages state (2 h cancel, 730 days, 10 services) with the backend constants. The backend repo is
       # public until release; its ref is the PR's same-named branch when it exists, else dev (repo variable BACKEND_CONTRACT_REF overrides).
       # No server, no browser: ~1 s. When the checkout fails the backend-dependent specs skip and a warning is printed.
       - name: Checkout backend sources (contract source)
@@ -257,10 +257,10 @@ jobs:
       # stress profile (360/320 px, fonts delayed) on the home page, the four legal pages and the token shell.
       - name: CLS probe - Lighthouse-like profile
         timeout-minutes: 5
-        run: node scripts/measure-cls.mjs --profiles lighthouse --runs 1 --routes /,/privacy,/delete-account,/l/cancel
+        run: node scripts/measure-cls.mjs --profiles lighthouse --runs 1 --routes /,/dlia-maistriv,/privacy,/delete-account,/l/cancel
       - name: CLS probe - late-font stress profile
         timeout-minutes: 5
-        run: node scripts/measure-cls.mjs --profiles stress --runs 1 --routes /,/privacy,/terms,/support,/delete-account,/l/cancel
+        run: node scripts/measure-cls.mjs --profiles stress --runs 1 --routes /,/dlia-maistriv,/privacy,/terms,/support,/delete-account,/l/cancel
 
   # The slow browser specs of the booking pages (salon wizard, axe sweeps) and Lighthouse on the SSR link pages, against `wrangler dev` + the mock
   # backend. A job of its own so the two e2e jobs run side by side (both are required checks).
@@ -328,12 +328,12 @@ jobs:
           LH_PAGES='["/book/rail-8888","/book/oksana-ab12?sort=OLDEST"]' node scripts/lighthouse-ssr.mjs --runs 3
 
   # Lighthouse over every page (3 runs, median): perf >= 95, a11y 100, SEO 100 (0.66 on the noindex pages, where only
-  # is-crawlable fails by design), CLS/LCP/TBT, and resource budgets. Own job: ~4 min of Chrome runs stay off the critical path.
+  # is-crawlable fails by design), CLS/LCP/TBT, and resource budgets. Own job: ~16 min (lhci 15 pages × 3 runs + 2 admin gates); job timeout 20 (phase 064) stay off the critical path.
   lighthouse:
     needs: changes
     if: needs.changes.outputs.heavy == 'true'
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
@@ -350,6 +350,22 @@ jobs:
       - name: Lighthouse budget (mobile; every page)
         timeout-minutes: 12
         run: npx --no-install lhci autorun
+
+      # Phase 073: lhci prints only failed assertions, so a green run hid each page's LCP. `if: always()`: also read the medians of a red run.
+      - name: Lighthouse medians per URL (LCP, CLS, TBT, perf)
+        if: always()
+        timeout-minutes: 2
+        run: node scripts/ci/lhci-medians.mjs
+
+      - name: Upload Lighthouse reports
+        if: always()
+        timeout-minutes: 2
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci
+          if-no-files-found: warn
+          retention-days: 14
 
       # /admin (phase 039) is behind Cloudflare Access, so lhci cannot reach it: the test-only harness (scripts/render-admin.mjs) serves it with a
       # throwaway JWT; responsive + axe + Lighthouse (scripts/lighthouserc-admin.json).

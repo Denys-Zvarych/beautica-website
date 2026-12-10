@@ -1,0 +1,4 @@
+/* Deferred Nunito Latin sheet (Layout `deferLatin`): full face first, basic face second (the later rule wins), same order as the static routes.
+   Loaded after window load by the page script of /, /dlia-kliientiv, /dlia-maistriv; the Comfortaa Latin faces stay static. */
+@import "./fonts-latin.css";
+@import "./fonts-legal-nunito.css";

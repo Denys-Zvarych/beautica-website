@@ -20,7 +20,10 @@ const jobBody = (id) => new RegExp(`^  ${id}:\\n([\\s\\S]*?)(?=^  [\\w-]+:\\n|(?
 const stepText = (id) => jobBody(id).split(/^    steps:\n/m)[1].split("\n").filter((l) => l.trim() && !/^\s*#/.test(l) && !/TEST_CONCURRENCY/.test(l)).join("\n");
 
 describe("Q2: the `site` job step list is unchanged (pinned from the pre-phase-055 ci.yml)", () => {
-  const SITE = "8f9613beda6169a0efc8684165f82699117e7e554ce53c00334d3fc2b4787caa";
+  // Re-pinned on purpose: the responsive check now also covers /dlia-maistriv (phase 059 page).
+  // Re-pinned on purpose (phase 070): the responsive check also covers /dlia-kliientiv.
+  // Re-pinned on purpose (phase 076 follow-up): the responsive check now also covers /porady and one guide page (/porady/yak-obraty-maistra-manikiuru).
+  const SITE = "d855441b98ac4341440ce3e6e3e65ac3c3e4ce0f6a248164f9a7e3ed46927762";
   test("site steps byte-pinned (change on purpose: update the pin in the same PR and say why)", () => assert.equal(sha(stepText("site")), SITE, `current: ${sha(stepText("site"))}`));
   test("site still runs build, audit, lychee, html-validate, tokens, claims, responsive, static + contract suites", () => {
     const s = stepText("site");

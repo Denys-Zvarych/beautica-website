@@ -4,6 +4,11 @@
       "staticDistDir": "./dist/client",
       "url": [
         "http://localhost/index.html",
+        "http://localhost/dlia-kliientiv.html",
+        "http://localhost/dlia-maistriv.html",
+        "http://localhost/porady.html",
+        "http://localhost/porady/yak-obraty-maistra-manikiuru.html",
+        "http://localhost/porady/zapys-na-manikiur-onlain.html",
         "http://localhost/privacy.html",
         "http://localhost/terms.html",
         "http://localhost/support.html",
@@ -24,7 +29,8 @@
     "assert": {
       "assertMatrix": [
         {
-          "matchingUrlPattern": "http://[^/]+/index\\.html$",
+          "matchingUrlPattern": "http://[^/]+/(index|dlia-kliientiv|dlia-maistriv)\\.html$",
+          "_comment": "Image-LCP pages (phase 073): the poster hero reads ~2.0 s under Lantern although the observed LCP is ~0.2 s. One shared 2000 ms gate, CI median target <= 1900 ms; the three per-page exceptions of 069 D13 / 070 D1 / 071 are replaced by this one shared entry (WEB-27).",
           "aggregationMethod": "median",
           "assertions": {
             "categories:performance": ["error", { "minScore": 0.95 }],
@@ -40,7 +46,7 @@
           }
         },
         {
-          "matchingUrlPattern": "http://[^/]+/(privacy|terms|support|delete-account)\\.html$",
+          "matchingUrlPattern": "http://[^/]+/(privacy|terms|support|delete-account|porady|porady/(yak-obraty-maistra-manikiuru|yak-zapysatysia-do-maistra-onlain|yak-vesty-zapys-klientiv|posylannia-dlia-zapysu-v-instagram))\\.html$",
           "aggregationMethod": "median",
           "assertions": {
             "categories:performance": ["error", { "minScore": 0.95 }],
@@ -52,6 +58,23 @@
             "resource-summary:script:size": ["error", { "maxNumericValue": 5120 }],
             "resource-summary:font:count": ["error", { "maxNumericValue": 4 }],
             "resource-summary:font:size": ["error", { "maxNumericValue": 112640 }],
+            "resource-summary:total:size": ["error", { "maxNumericValue": 153600 }]
+          }
+        },
+        {
+          "_comment": "Guide articles that render ₴ («від ₴» in the price section; phase 064): the two U+20B4 cyrillic-ext faces load on top of the 4 base files (6 files / 155 KB, README § 8). Every guide whose text contains ₴ must match this pattern (tests/ci-wiring.test.mjs); the rest of the guides and the hub sit in the legal-page block above.",
+          "matchingUrlPattern": "http://[^/]+/porady/(zapys-na-manikiur-onlain|oformlennia-briv-zapys-onlain|naroshchuvannia-viy-zapys-onlain|zapys-do-perukaria-onlain|zapys-do-vizazhysta-onlain)\\.html$",
+          "aggregationMethod": "median",
+          "assertions": {
+            "categories:performance": ["error", { "minScore": 0.95 }],
+            "categories:accessibility": ["error", { "minScore": 1 }],
+            "categories:seo": ["error", { "minScore": 1 }],
+            "cumulative-layout-shift": ["error", { "maxNumericValue": 0.005 }],
+            "largest-contentful-paint": ["error", { "maxNumericValue": 2000 }],
+            "total-blocking-time": ["error", { "maxNumericValue": 50 }],
+            "resource-summary:script:size": ["error", { "maxNumericValue": 5120 }],
+            "resource-summary:font:count": ["error", { "maxNumericValue": 6 }],
+            "resource-summary:font:size": ["error", { "maxNumericValue": 158720 }],
             "resource-summary:total:size": ["error", { "maxNumericValue": 153600 }]
           }
         },

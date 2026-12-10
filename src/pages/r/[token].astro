@@ -5,6 +5,7 @@
 export const prerender = false;
 
 import Layout from "../../components/Layout.astro";
+import "../../styles/fonts-latin.css"; // after Layout: full Nunito Latin face (split from fonts.css, W076 deferLatin); must precede any basic/core face
 import "../../styles/book.css"; // after Layout: its @font-face latin core must come after the full faces of fonts.css (the later rule wins)
 import "../../styles/book-flow.css";
 import "../../styles/review.css";
@@ -14,6 +15,7 @@ import { t } from "../../i18n/t";
 import { bookingConfig } from "../../lib/booking/config";
 import { fetchInvite } from "../../lib/review/invite";
 import { imageOrigins, noticeResponse } from "../../lib/booking/respond";
+import { imgOriginsFor } from "../../lib/mediaOrigin";
 import { reviewCsp } from "../../lib/securityHeaders";
 
 // Only GET/HEAD read the invite: any other method is refused BEFORE the upstream call (a POST must not cost a backend request).
@@ -32,7 +34,7 @@ if (result.kind === "invalid") noticeResponse(Astro.response, 404);
 else if (result.kind === "rate-limited") noticeResponse(Astro.response, 429, result.retryAfter);
 else if (result.kind === "unavailable") noticeResponse(Astro.response, 503, result.retryAfter);
 if (result.kind === "open") {
-  Astro.response.headers.set("Content-Security-Policy", reviewCsp({ apiOrigin: cfg.apiOrigin, imgOrigins: imageOrigins([result.data.avatarUrl]), turnstile: cfg.turnstileSiteKey !== "" }));
+  Astro.response.headers.set("Content-Security-Policy", reviewCsp({ apiOrigin: cfg.apiOrigin, imgOrigins: imageOrigins([result.data.avatarUrl], imgOriginsFor(cfg)), turnstile: cfg.turnstileSiteKey !== "" }));
 }
 // A same-document reload ("?"): the token is never repeated in the markup.
 const retry = { href: "?", label: t("review.unavailableCta") };

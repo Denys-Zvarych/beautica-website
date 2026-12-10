@@ -1,4 +1,4 @@
-// Phase 008/009 QA: the numbers the booking pages state (2-hour cancel rule, 60-day window, 10-service cap, comment limit) are
+// Phase 008/009 QA: the numbers the booking pages state (2-hour cancel rule, 730-day window, 10-service cap, comment limit) are
 // compared with the backend / app source they come from. scripts/check-claims.mjs only proves a ledger row's line is IN RANGE; this
 // proves the line still says what the page says, and that every page copy of the number agrees with the backend value.
 import { test, describe } from "node:test";
@@ -31,15 +31,15 @@ describe("stated numbers equal the backend's", gate, () => {
       assert.equal(hours(text), backend, `${where} says ${hours(text)} h, the backend ${backend} h`);
     }
   });
-  test("booking window: calendar WINDOW_DAYS equals availabilityMaxDays", () => {
-    assert.equal(Number(/WINDOW_DAYS = (\d+)/.exec(read("src/scripts/booking/calendar.ts"))[1]), javaInt("BookingSmsProperties", "availabilityMaxDays"));
+  test("booking window: calendar WINDOW_DAYS equals BookingWindow.DEFAULT_MAX_DAYS_AHEAD", () => {
+    assert.equal(Number(/WINDOW_DAYS = (\d+)/.exec(read("src/scripts/booking/calendar.ts"))[1]), javaInt("BookingWindow", "DEFAULT_MAX_DAYS_AHEAD"));
   });
   test("visit size: the picker's cap equals MAX_SERVICES_PER_VISIT", () => {
     assert.equal(Number(/st\.picked\.size >= (\d+)\)/.exec(read("src/scripts/booking/app.ts"))[1]), javaInt("SlotCalculationService", "MAX_SERVICES_PER_VISIT"));
   });
   test("no user-visible copy states a window or cap the code does not have", () => {
     const strings = flatten(uk.book).join("\n");
-    for (const m of strings.matchAll(/(\d+)\s*(?:днів|дні|послуг)/g)) assert.ok([60, 10].includes(Number(m[1])), `copy mentions «${m[0]}»: add a claims row and a pin`);
+    for (const m of strings.matchAll(/(\d+)\s*(?:днів|дні|послуг)/g)) assert.ok([730, 10].includes(Number(m[1])), `copy mentions «${m[0]}»: add a claims row and a pin`);
   });
 });
 
@@ -48,7 +48,7 @@ describe("the ledger rows added for the booking pages still point at the line th
   const cases = [
     // phase 025 removed the cancel rule from the done page: the 2-hour window now lives on the privacy page (and l/cancel#st-closed)
     ["privacy#guest", /cancelWindowHours\s*=\s*2\b/, "Guest booking: privacy page states the same 2-hour"],
-    ["calendar.ts", /availabilityMaxDays\s*=\s*60\b/],
+    ["calendar.ts", /DEFAULT_MAX_DAYS_AHEAD\s*=\s*730\b/],
     ["app.ts#st.picked", /MAX_SERVICES_PER_VISIT\s*=\s*10\b/],
     ["BookingFlow.astro", /_maxComment\s*=\s*500\b/],
   ];

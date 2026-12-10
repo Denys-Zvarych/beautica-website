@@ -14,7 +14,7 @@ import { chromium } from "playwright-core";
 const arg = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
 const ROUTES = arg("--routes", "/,/404").split(",");
 const SHOTS = arg("--shots", "");
-const WIDTHS = [320, 360, 768, 1280];
+const WIDTHS = [320, 360, 375, 400, 412, 430, 480, 768, 1280];
 const DIST = resolve("dist/client");
 const MIME = { ".html": "text/html; charset=utf-8", ".css": "text/css", ".png": "image/png", ".webp": "image/webp", ".woff2": "font/woff2", ".ico": "image/x-icon", ".xml": "application/xml", ".txt": "text/plain" };
 
@@ -64,7 +64,7 @@ for (const route of ROUTES) {
           const top = document.elementFromPoint(cx, cy);
           return !top || t.el.contains(top) || top.contains(t.el);
         })
-        .map((t) => ({ row: !!t.el.closest(".site-footer .links, .toc"), tag: t.el.tagName + (t.el.className ? "." + String(t.el.className).split(" ")[0] : ""), x: t.b.x, y: t.b.y, w: t.b.width, h: t.b.height }));
+        .map((t) => ({ row: !!t.el.closest(".site-footer .links, .site-footer .ft-nav ul, .site-header .seg, .toc"), tag: t.el.tagName + (t.el.className ? "." + String(t.el.className).split(" ")[0] : ""), x: t.b.x, y: t.b.y, w: t.b.width, h: t.b.height }));
       return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, targets };
     });
     const tag = `${route} @${width}`;
@@ -76,9 +76,19 @@ for (const route of ROUTES) {
       const a = r.targets[i], b = r.targets[j];
       const gapX = Math.max(b.x - (a.x + a.w), a.x - (b.x + b.w));
       const gapY = Math.max(b.y - (a.y + a.h), a.y - (b.y + b.h));
-      // Footer links and contents rows are full-size (>= 48 px) rows that tile edge to edge: WCAG 2.5.8 is met by the target size.
+      // Footer links, the header tab track (a segmented control, 4 px between 48 px tabs) and contents rows are full-size (>= 48 px) rows that tile edge to edge: WCAG 2.5.8 is met by the target size.
       if (a.row && b.row && a.h >= 48 && b.h >= 48 && Math.max(gapX, gapY) >= 0) continue;
       if (Math.max(gapX, gapY) < 8) problems.push(`${tag}: targets ${a.tag} and ${b.tag} are < 8 px apart`);
+    }
+    if (SHOTS && width !== 320) {
+      // Lazy images (anatomy crops, CtaBand phones) never load without scrolling and a full-page shot would show them blank: walk to the bottom, wait for every image, go back to the top.
+      await page.evaluate(async () => {
+        for (let y = 0; y < document.documentElement.scrollHeight; y += innerHeight / 2) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 60)); }
+        scrollTo(0, document.documentElement.scrollHeight);
+        await Promise.all([...document.images].map((i) => (i.complete ? null : new Promise((r) => { i.onload = i.onerror = r; setTimeout(r, 3000); }))));
+        scrollTo(0, 0);
+        await new Promise((r) => setTimeout(r, 150));
+      });
     }
     if (SHOTS && width !== 320) await page.screenshot({ path: join(SHOTS, `${route === "/" ? "index" : route.slice(1).replace(/\//g, "-")}-${width}.png`), fullPage: true });
     console.log(`${tag}: scrollWidth ${r.scrollWidth} <= ${r.innerWidth}, ${r.targets.length} targets`);

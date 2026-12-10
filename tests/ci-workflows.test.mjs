@@ -178,7 +178,12 @@ describe("workflow wiring: heavy jobs, the gate, triggers (Q1-Q4)", () => {
 
 describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () => {
   test("Lighthouse configs byte-identical (sha256) with 3 runs and the median", () => {
-    assert.equal(sha(read("lighthouserc.json")), "4cad418610826c081464d65c265f39ebc950442bc5d84863ad15d23be1ddc160");
+    // Re-pinned on purpose: lighthouserc.json now audits /dlia-maistriv with the home page budget (phase 059 page).
+    // Re-pinned on purpose (phase 064): /porady + 2 guide URLs audited, guides join the legal-page block, a ₴ font-allowance block (6 files / 155 KB) for the 5 per-service guides; runs 3 and median unchanged, no existing budget loosened.
+    // Re-pinned on purpose (phase 069 D13): /dlia-maistriv gets its own block with LCP 2100 ms, TEMPORARY until phase 072 restores 2000; / keeps 2000, nothing else changed.
+    // Re-pinned on purpose (phase 070 D1): /dlia-kliientiv audited with its own block, LCP 2200 ms, TEMPORARY until phase 073; the index block is now /index only, nothing else changed.
+    // Re-pinned on purpose (phase 073): the three TEMPORARY LCP entries (/, /dlia-maistriv, /dlia-kliientiv) are one shared (index|dlia-kliientiv|dlia-maistriv) entry at LCP 2000, other budgets identical. The lighthouse job also prints per-URL medians and uploads the reports (step pin). Re-pinned again (073 audit fix): only the _comment wording changed, no TEMPORARY word, no budget touched.
+    assert.equal(sha(read("lighthouserc.json")), "98a640ff20dac858a821387d7a1d5ec1dd9619878dc609ba3a5142f575e4bf90");
     assert.equal(sha(read("scripts/lighthouserc-admin.json")), "34c025bc1af58476a19f13988d308b87e8681a1b088850446584fd4034de7c62");
     for (const f of ["lighthouserc.json", "scripts/lighthouserc-admin.json"]) {
       const c = JSON.parse(read(f)).ci;
@@ -204,15 +209,16 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
   };
   // Pinned from the pre-phase-055 ci.yml (identical hashes before and after the phase: no step was added, removed, reordered or edited).
   const PINNED = {
-    e2e: "c87c757b7e50484ed7d41c62aa88b6c8120cc990db271efeb02987c698449bad",
+    // e2e re-pinned on purpose: both CLS probe steps now include /dlia-maistriv (phase 059 page).
+    e2e: "3d4444e99d3999ed1740204968782cc366419cb14a36cca679ad092257094756",
     e2e_booking: "cd7748bf41ac1fbd04a353822f801cf1c57ec1447366b12be5f384895a137751",
-    lighthouse: "cf2b4b827cd13fe7560f8493682c4aa5deaa112f0b8a660e4d60a366857f8039",
+    lighthouse: "31923f6e6ab86ba4ff00a24f38a631d78d1f7735c84c63b4c5d1888db2eba578",
   };
   for (const id of Object.keys(PINNED))
     test(`${id}: step list pinned (change it on purpose: update the pin in the same PR and say why)`, () => assert.equal(sha(stepText(id)), PINNED[id], `current ${id} step hash: ${sha(stepText(id))}`));
   // Job-level knobs are outside the step hash: pin them too (a shortened timeout or a dropped CHROMIUM_PATH would silently weaken the heavy jobs).
   const jobHead = (id) => (new RegExp(`^  ${id}:\\n([\\s\\S]*?)(?=^  [\\w-]+:\\n|(?![\\s\\S]))`, "m").exec(ci)?.[1] ?? "").split(/^    steps:/m)[0].split("\n").filter((l) => !/^\s*#/.test(l)).join("\n");
-  const JOB_KNOBS = { e2e: { timeout: 20, chromium: true }, e2e_booking: { timeout: 25, chromium: true }, lighthouse: { timeout: 15, chromium: false } };
+  const JOB_KNOBS = { e2e: { timeout: 20, chromium: true }, e2e_booking: { timeout: 25, chromium: true }, lighthouse: { timeout: 20, chromium: false } };
   const knobOffences = (head, id) => {
     const k = JOB_KNOBS[id];
     const out = [];
@@ -272,5 +278,19 @@ describe("TC-10 every tests/*.test.mjs runs in some job (Q7)", () => {
   test("falsified: a new spec that is excluded and never named is reported uncovered", () => {
     assert.deepEqual(runners("zz-new.test.mjs", { excl: ["zz-new"] }), []);
     assert.deepEqual(runners("zz-new.test.mjs"), ["npm test"]);
+  });
+});
+
+describe("measure-cls.mjs: the strict stress probe is scoped to the pages the redesign changed", () => {
+  const src = read("scripts/measure-cls.mjs");
+  const strictOf = (t) => /const STRICT_ROUTES = \[("\/"), ("\/dlia-maistriv")\];[\s\S]*strict: \{ widths: \[\[320, 700\], \[360, 700\], \[390, 800\], \[768, 1000\], \[1024, 800\], \[1280, 800\]\], delay: 600, limit: 0\.005 \},\s*base: \{ widths: \[\[320, 700\], \[360, 700\]\], delay: 400, limit: 0\.02 \}/.test(t);
+  test("/ and /dlia-maistriv: 320-1280 px, 600 ms, 0.005; every other route: origin/dev's 320/360 px, 400 ms, 0.02", () => {
+    assert.ok(strictOf(src));
+  });
+  test("falsified: widening STRICT_ROUTES, a looser strict limit, or a changed base probe is flagged", () => {
+    assert.ok(!strictOf(src.replace('"/dlia-maistriv"]', '"/dlia-maistriv", "/terms"]')));
+    assert.ok(!strictOf(src.replace("delay: 600, limit: 0.005", "delay: 600, limit: 0.02")));
+    assert.ok(!strictOf(src.replace("delay: 400, limit: 0.02", "delay: 600, limit: 0.005")));
+    assert.ok(!strictOf(src.replace("[1280, 800]", "[1024, 800]")));
   });
 });

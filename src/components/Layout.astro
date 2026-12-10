@@ -13,6 +13,7 @@ import Header from "./Header.astro";
 import Footer from "./Footer.astro";
 import { t, defaultLocale } from "../i18n/t";
 import Analytics from "./Analytics.astro";
+import footerCss from "../styles/footer.css?raw";
 
 interface Props {
   title: string;
@@ -28,12 +29,18 @@ interface Props {
   jsonLd?: Record<string, unknown> | Record<string, unknown>[];
   /** Hide the header (a hero page that already shows the logo). Default false. */
   hideHeader?: boolean;
+  /** Tab header (phase 069): sticky tab row. Default false. */
+  headerSticky?: boolean;
+  /** Footer B: the current section's row gets aria-current="page". Default none. */
+  footerCurrent?: "home" | "clients" | "masters" | "guides";
   /** Hide the footer (the booking-link pages are one app-like column with its own bottom bar). Default false. */
   hideFooter?: boolean;
   /** Preload the two Latin font files too (default true). The link pages skip them: their Latin glyphs are digits and punctuation, which their small Latin core (book.css) covers, so the big files are never requested there. */
   preloadLatin?: boolean;
   /** Legal pages: preload the small "latin basic" files (fonts-legal.css, ~44 KB for both) instead of the full Latin faces (~72 KB). The page must import fonts-legal.css after Layout. Default false. */
   basicLatin?: boolean;
+  /** Image-LCP pages: skip the Nunito Latin preload; the PAGE's own <script> appends fonts-deferred.css after the window load event (see index.astro), so the bytes never compete with the hero poster; the Comfortaa Latin preload stays eager (the wordmark never flashes). The page imports fonts-legal-comfortaa.css instead of fonts-legal.css. Default false. */
+  deferLatin?: boolean;
   /** `<meta name="referrer" content="no-referrer">` so sub-resource requests never carry a token URL (token routes). Default false. */
   noReferrer?: boolean;
   /** Value of that meta tag. Only applies when `noReferrer` is set (no tag is emitted otherwise). Default "no-referrer"; /admin passes "same-origin" (no-referrer makes browsers send `Origin: null` on form POSTs, which the CSRF check rejects). */
@@ -46,17 +53,19 @@ interface Props {
   analytics?: boolean;
   /** A modal dialog is open and the page behind it is inert: omit the skip link (it would be the first Tab stop, pointing at inert content). Default false. */
   modal?: boolean;
+  /** Info-header pages (W076): `viewport-fit=cover` + html.edge (safe-area gutters, scroll-padding under the pinned header, touch-action). Off elsewhere: `/book/*` keeps its env() insets dormant. Default false. */
+  edgeToEdge?: boolean;
 }
 
-const { hideHeader = false, hideFooter = false, noReferrer = false, referrerPolicy = "no-referrer", preloadLatin = true, basicLatin = false, preconnect, preconnectImage, analytics = true, modal = false, ...seo } = Astro.props;
+const { hideHeader = false, hideFooter = false, headerSticky = false, footerCurrent, noReferrer = false, referrerPolicy = "no-referrer", preloadLatin = true, basicLatin = false, deferLatin = false, preconnect, preconnectImage, analytics = true, modal = false, edgeToEdge = false, ...seo } = Astro.props;
 const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) must never carry analytics, even if a caller forgets the prop
 ---
 
 <!doctype html>
-<html lang={defaultLocale}>
+<html lang={defaultLocale} class={edgeToEdge ? "edge" : undefined}>
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content={edgeToEdge ? "width=device-width, initial-scale=1, viewport-fit=cover" : "width=device-width, initial-scale=1"} />
     {noReferrer && <meta name="referrer" content={referrerPolicy} />}
     {preconnect && <link rel="preconnect" href={preconnect} crossorigin />}
     {preconnectImage && <link rel="preconnect" href={preconnectImage} />}
@@ -64,7 +73,7 @@ const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) mu
     <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <link rel="preload" as="font" type="font/woff2" href={nunitoCyr} crossorigin />
-    {preloadLatin && <link rel="preload" as="font" type="font/woff2" href={basicLatin ? nunitoBasic : nunitoLat} crossorigin />}
+    {preloadLatin && !deferLatin && <link rel="preload" as="font" type="font/woff2" href={basicLatin ? nunitoBasic : nunitoLat} crossorigin />}
     <!-- Latin too: « » digits and brand names inside Ukrainian prose use it, and a late arrival reflowed lines (CLS). -->
     <link rel="preload" as="font" type="font/woff2" href={comfortaaCyr} crossorigin />
     <!-- Comfortaa Latin: the "Beautica" wordmark/headings render with it on every route, so it arrives with the first paint
@@ -76,8 +85,15 @@ const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) mu
   </head>
   <body>
     {!modal && <a class="skip-link" href="#main">{t("a11y.skipToContent")}</a>}
-    {!hideHeader && <Header />}
+    {!hideHeader && (
+      <Header actions={Astro.slots.has("header-actions")} sticky={headerSticky}>
+        <slot name="header-actions" />
+      </Header>
+    )}
     <slot />
-    {!hideFooter && <Footer />}
+    {/* Below-the-fold rules sit AFTER the content, not in <head>: fewer bytes before the H1 (the footer is under the fold). */}
+    {/* html-validate: <style> in <body> is deliberate (below-fold CSS kept out of the critical path, phase 076 decision); the directives below allow only that rule on only the next element. */}
+    {!hideFooter && (<Fragment><Fragment set:html="<!-- [html-validate-disable-next element-permitted-content -- below-fold CSS kept out of the critical path, phase 076] -->" /><style is:inline set:html={footerCss} /></Fragment>)}
+    {!hideFooter && <Footer current={footerCurrent} />}
   </body>
 </html>

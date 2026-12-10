@@ -31,7 +31,7 @@ if (root?.hasAttribute("data-booking") && cta) {
   // enough). A failure (offline, API down) is shown under the button and the next tap tries again.
   const load = () =>
     (island ??= (async () => {
-      if (salon) void import("./salon-info").then((m) => m.prefetch(root.dataset.api ?? "", root.dataset.slug ?? ""));
+      if (salon) void import("./salon-info").then((m) => m.prefetch(root.dataset.api ?? "", root.dataset.slug ?? "", m.imgOriginsOf(root)));
       const [app] = await Promise.all([import("./app"), ...(salon ? [import("./salon")] : [])]);
       return app.initBooking(root);
     })().catch((e) => {

@@ -1,0 +1,189 @@
+---
+// Guides hub (phase 064): /porady. Cards grouped as in the approved design (seo-guide.html #hub).
+import { siteTabs } from "../lib/nav";
+import { getCollection } from "astro:content";
+import Layout from "../components/Layout.astro";
+import "../styles/edge.css"; // after Layout: W076 phone layer (html.edge rules), kept out of non-info pages
+import "../styles/fonts-latin.css"; // after Layout: full Nunito Latin face (split from fonts.css, W076 deferLatin); must precede any basic/core face
+import HeaderActions from "../components/HeaderActions.astro";
+import CtaBand from "../components/CtaBand.astro";
+import Chip from "../components/Chip.astro";
+import Icon from "../components/Icon.astro";
+import { t } from "../i18n/t";
+import { breadcrumbList } from "../lib/jsonld";
+import "../styles/guides-display.css"; // after Layout: the hub H1 fallback
+import "../styles/info.css";
+import "../styles/fonts-legal.css"; // after Layout: small Latin basic faces (hub text is Cyrillic + ASCII), same as the articles
+
+const all = (await getCollection("guides")).sort((a, b) => a.data.order - b.data.order);
+const groups = [
+  { id: "g-clients", key: "clients", title: t("guides.groupClients"), chip: t("guides.groupClients") },
+  { id: "g-services", key: "services", title: t("guides.groupServices"), chip: t("guides.chipServices") },
+  { id: "g-masters", key: "masters", title: t("guides.groupMasters"), chip: t("guides.groupMasters") },
+].map((g) => ({ ...g, items: all.filter((e) => e.data.group === g.key) }));
+const siteUrl = new URL("/", Astro.site as URL).href;
+const url = new URL("/porady", Astro.site as URL).href;
+const jsonLd = breadcrumbList([
+  { name: t("guides.crumbHome"), url: siteUrl },
+  { name: t("guides.crumbHub"), url },
+]);
+---
+
+<Layout title={t("guides.hubMetaTitle")} description={t("guides.hubDescription")} canonicalPath="/porady" jsonLd={jsonLd} basicLatin headerSticky edgeToEdge footerCurrent="guides">
+  <HeaderActions slot="header-actions" store links={siteTabs("guides")} />
+  <main id="main">
+    <div class="vt-container">
+      <nav aria-label={t("guides.crumbsLabel")}>
+        <ol class="crumbs vt-label">
+          <li><a href="/"><span class="vt-u">{t("guides.crumbHome")}</span></a></li>
+          <li aria-current="page">{t("guides.crumbHub")}</li>
+        </ol>
+      </nav>
+      <header class="intro">
+        <h1 class="vt-display">{t("guides.hubTitle")}</h1>
+        <p class="vt-prose lead">{t("guides.hubLead")}</p>
+      </header>
+      {
+        groups.map((g) => (
+          <section class="section" aria-labelledby={g.id}>
+            <h2 class="vt-heading" id={g.id}>{g.title}</h2>
+            <ul class="hub">
+              {g.items.map((e) => (
+                <li data-reveal>
+                  <a class="hub-card" href={`/porady/${e.id.replace(/^uk\//, "")}`}>
+                    <Chip>{g.chip}</Chip>
+                    <h3 class="vt-card-title">{e.data.title}</h3>
+                    <p class="vt-prose">{e.data.excerpt}</p>
+                    <span class="more vt-label">
+                      <span class="vt-u">{t("guides.read")}</span>
+                      <Icon name="arrow-forward" />
+                    </span>
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))
+      }
+      <section class="section">
+        <CtaBand title={t("guides.ctaTitle")} text={t("guides.ctaText")} id="h-cta2" cta />
+      </section>
+    </div>
+  </main>
+</Layout>
+
+<script>
+  import { initReveal } from "../scripts/reveal";
+  import { initClickEvents } from "../scripts/track";
+  initReveal();
+  initClickEvents(); // store_click of the closing CtaBand (CtaBand carries no script of its own: one fewer request on the 3 image-LCP pages)
+</script>
+
+<style>
+  main {
+    padding-block: var(--vt-space-lg) var(--vt-space-xl); /* band/text -> footer 32 px (footer B, W076) */
+  }
+  .crumbs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--vt-space-xs) var(--vt-space-sm);
+    margin: 0 0 var(--vt-space-md);
+    padding: 0;
+    list-style: none;
+  }
+  .crumbs li {
+    display: flex;
+    align-items: center;
+    white-space: nowrap; /* the "/" separator stays with its item (W076) */
+  }
+  .crumbs li + li::before {
+    content: "/";
+    margin-inline-end: var(--vt-space-sm);
+    color: var(--vt-color-muted);
+  }
+  .crumbs a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: var(--vt-touch-min);
+    min-width: var(--vt-touch-min);
+    color: var(--vt-color-accent-deep);
+  }
+  .intro {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-sm);
+  }
+  .lead {
+    max-width: 56ch;
+    margin: 0;
+    color: var(--vt-color-text);
+  }
+  .hub {
+    display: grid;
+    gap: var(--vt-space-lg);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+  .hub li {
+    display: flex;
+  }
+  /* The card is one link: NeuCard's look (radius, padding, extruded shadow) from tokens, lift on hover like the feature cards. */
+  .hub-card {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: var(--vt-space-sm);
+    width: 100%;
+    padding: var(--vt-space-lg);
+    border-radius: var(--vt-radius-card);
+    background: var(--vt-color-base);
+    box-shadow: var(--vt-shadow-extruded-card);
+    color: inherit;
+    text-decoration: none;
+    transition: transform var(--vt-dur-base) var(--vt-ease);
+  }
+  .hub-card:focus-visible {
+    transform: translateY(calc(var(--vt-lift) * -1));
+  }
+  @media (hover: hover) {
+    .hub-card:hover {
+      transform: translateY(calc(var(--vt-lift) * -1));
+    }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .hub-card {
+      transition: none;
+    }
+    .hub-card:focus-visible,
+    .hub-card:hover {
+      transform: none;
+    }
+  }
+  .hub-card h3,
+  .hub-card p {
+    margin: 0;
+  }
+  .more {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--vt-space-sm);
+    min-height: var(--vt-touch-min);
+    margin-top: auto;
+    color: var(--vt-color-accent-deep);
+  }
+  .more :global(.icon) {
+    margin: 0;
+  }
+  @media (min-width: 600px) {
+    .hub {
+      grid-template-columns: 1fr 1fr;
+    }
+  }
+  @media (min-width: 1024px) {
+    .hub {
+      grid-template-columns: repeat(3, 1fr);
+    }
+  }
+</style>

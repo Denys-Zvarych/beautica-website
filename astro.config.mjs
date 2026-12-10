@@ -2,6 +2,7 @@
 import { defineConfig } from "astro/config";
 import cloudflare from "@astrojs/cloudflare";
 import sitemap from "@astrojs/sitemap";
+import { sitemapLastmod } from "./src/lib/seoDates.ts";
 
 // Static by default, deployed as a Cloudflare Worker with static assets (wrangler.jsonc, Workers Builds).
 // SSR routes (/book/{slug}, phase 008) only need `export const prerender = false`.
@@ -21,6 +22,11 @@ export default defineConfig({
   adapter: cloudflare({ imageService: "compile" }),
   integrations: [
     sitemap({
+      // Real content dates only (src/lib/seoDates.ts), never the build time.
+      serialize: (item) => {
+        const lastmod = sitemapLastmod(item.url);
+        return lastmod ? { ...item, lastmod } : item;
+      },
       // 404, the token-route shells (/l/*) and the wizard fragment (/book-steps/*) must never reach the sitemap.
       filter: (page) => !/\/404$/.test(page) && !/\/l\//.test(page) && !/\/book-steps\//.test(page) && !/\/admin(\/|$)/.test(page),
     }),

@@ -7,7 +7,11 @@ import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
 import { ROOT } from "./helpers/env.mjs";
 import { isValidSlug } from "../src/lib/booking/slug.ts";
-import { parseMasterInfo, parseSalonInfo, parseReviewsPage, safeImageUrl, imageOrigin } from "../src/lib/booking/types.ts";
+import { parseMasterInfo, parseSalonInfo, parseReviewsPage, safeImageUrl, imageOrigin, pinMasterPhotos, pinSalonPhotos } from "../src/lib/booking/types.ts";
+import { parseInvite } from "../src/lib/review/invite.ts";
+import { imageOrigins } from "../src/lib/booking/respond.ts";
+import { reviewCsp } from "../src/lib/securityHeaders.ts";
+import { launch } from "./helpers/browser.mjs";
 import { groupByCategory, parseSort, streetLine, formatPriceFrom, formatDuration, pluralServices, pluralReviews, formatRating, fitTitle, fitDescription, relativeUk } from "../src/lib/booking/format.ts";
 import { upstreamTtl } from "../src/lib/booking/cache.ts";
 import { categoryIconUrl, categoryIconFor, KNOWN_KEYS, CATEGORY_ICON_TARGETS } from "../src/lib/categoryIcon.ts";
@@ -294,5 +298,100 @@ describe("parity data (backend 383-385)", () => {
     assert.equal(streetLine("вул. Хрещатик", null), "вул. Хрещатик");
     assert.equal(streetLine(null, "22"), "22");
     assert.equal(streetLine(null, null), null);
+  });
+});
+
+// WEB-SEC: user photos are rendered only from the pinned media origin, user text only as text.
+const MEDIA = ["https://media.beautica.app"];
+const GOOD = "https://media.beautica.app/a.jpg";
+const BAD_PHOTOS = ["https://evil.example/a.jpg", "javascript:alert(1)", "data:image/svg+xml,<svg/>", "http://media.beautica.app/a.jpg"];
+const masterRaw = (avatarUrl, portfolio) => ({ masterName: "A", masterId: "i", avatarUrl, portfolio: portfolio.map((url) => ({ url })) });
+const salonRaw = (avatarUrl) => ({ salonId: "i", name: "S", avatarUrl, coverImageUrl: avatarUrl, portfolio: [{ url: avatarUrl }, { url: GOOD }], masters: [{ masterSlug: "m-1", masterId: "i", name: "M", avatarUrl }, { masterSlug: "g-1", masterId: "j", name: "G", avatarUrl: GOOD }] });
+
+describe("photo URL pinning", () => {
+  test("pinMasterPhotos rejects off-pin, javascript:, data: and http: photos", () => {
+    for (const bad of BAD_PHOTOS) {
+      const m = pinMasterPhotos(parseMasterInfo("x-1", masterRaw(bad, [bad, GOOD])), MEDIA);
+      assert.equal(m.avatarUrl, null, bad);
+      assert.deepEqual(m.portfolio, [GOOD], bad);
+    }
+    assert.equal(pinMasterPhotos(parseMasterInfo("x-1", masterRaw(GOOD, [])), MEDIA).avatarUrl, GOOD);
+  });
+  test("pinSalonPhotos rejects them too, masters' avatars included (the client-side /info path)", () => {
+    for (const bad of BAD_PHOTOS) {
+      const s = pinSalonPhotos(parseSalonInfo("s-1", salonRaw(bad)), MEDIA);
+      assert.deepEqual([s.avatarUrl, s.coverImageUrl, s.masters[0].avatarUrl], [null, null, null], bad);
+      assert.deepEqual(s.portfolio, [GOOD], bad);
+      assert.equal(s.masters[1].avatarUrl, GOOD);
+    }
+  });
+  test("no allowed origin at all (script without data-img-origins) drops every photo", () => {
+    const s = pinSalonPhotos(parseSalonInfo("s-1", salonRaw(GOOD)), []);
+    assert.deepEqual([s.avatarUrl, s.masters[1].avatarUrl, s.portfolio.length], [null, null, 0]);
+  });
+  test("review invite: an off-pin avatar is dropped and img-src stays 'self' data: only", () => {
+    const raw = (avatarUrl) => ({ state: "OPEN", providerName: "P", visitDate: "2026-12-01", displayName: "D", avatarUrl, items: [{ bookingId: "11111111-1111-1111-1111-111111111111", serviceName: "S" }] });
+    for (const bad of ["https://evil.example/a.jpg", ...BAD_PHOTOS]) {
+      const inv = parseInvite(raw(bad), MEDIA[0]);
+      assert.equal(inv.data.avatarUrl, null, bad);
+      const csp = reviewCsp({ apiOrigin: "https://api.beautica.app", imgOrigins: imageOrigins([inv.data.avatarUrl], MEDIA), turnstile: false });
+      assert.match(csp, /(^|; )img-src 'self' data:(;|$)/, bad);
+    }
+    const ok = parseInvite(raw(GOOD), MEDIA[0]);
+    assert.equal(ok.data.avatarUrl, GOOD);
+    assert.match(reviewCsp({ apiOrigin: "https://api.beautica.app", imgOrigins: imageOrigins([ok.data.avatarUrl], MEDIA), turnstile: false }), /img-src 'self' data: https:\/\/media\.beautica\.app;/);
+  });
+  test("imageOrigins without the allowed list would let an evil origin into img-src (the reason the pages pass it)", () => {
+    assert.deepEqual(imageOrigins(["https://evil.example/a.jpg"], MEDIA), []);
+  });
+});
+
+describe("API text is never markup", () => {
+  const PAYLOAD = "<img src=x onerror=alert(1)>";
+  test("lrow renders a name / note / address as text, no element", async (t) => {
+    let browser;
+    try { browser = await launch(); } catch { return t.skip("no Chromium"); }
+    try {
+      const { stripTypeScriptTypes } = await import("node:module");
+      const src = stripTypeScriptTypes(readFileSync(join(ROOT, "src/scripts/booking/recap-row.ts"), "utf8")).replace(/export /g, "");
+      const page = await browser.newPage();
+      await page.setContent("<div id=o></div>");
+      const out = await page.evaluate(([code, p]) => {
+        const lrow = new Function(`${code}; return lrow;`)();
+        const o = document.getElementById("o");
+        o.innerHTML = lrow(p, p, p);
+        return { imgs: o.querySelectorAll("img").length, text: o.textContent, evt: o.querySelectorAll("[onerror]").length };
+      }, [src, PAYLOAD]);
+      assert.deepEqual([out.imgs, out.evt], [0, 0]);
+      assert.equal(out.text.split(PAYLOAD).length - 1, 3);
+    } finally {
+      await browser.close();
+    }
+  });
+  test("grep gate: set:html / innerHTML / outerHTML / insertAdjacentHTML only in the known build-time or static uses", () => {
+    const walk = (d) => readdirSync(d, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(d, e.name)) : [join(d, e.name)]));
+    const RE = /set:html|innerHTML|outerHTML|insertAdjacentHTML/;
+    // file -> why it is safe; every innerHTML there takes bundled icon markup, a static asset, a constant or build-time JSON (never API text).
+    const ALLOW = {
+      "src/components/Icon.astro": "bundled brand marks",
+      "src/components/Seo.astro": "safeJson of our own JSON-LD, build-time",
+      "src/components/Layout.astro": "build-time css (src/styles/footer.css ?raw)",
+      "src/components/book/BookingFlow.astro": "build-time i18n JSON",
+      "src/components/book/ReviewFlow.astro": "build-time i18n JSON",
+      "src/scripts/booking/recap-row.ts": "outerHTML of a textContent-built row",
+      "src/scripts/booking/uncertain.ts": "constant svg path",
+      "src/scripts/booking/calendar-button.ts": "constant svg marks",
+      "src/scripts/booking/salon.ts": "icon() markup and lrow() (textContent-built) only",
+      "src/scripts/booking/app.ts": "icon(), i18n labels, pluralServices(number), our own static steps asset, lrow()",
+    };
+    const hits = walk(join(ROOT, "src")).filter((f) => /\.(astro|ts)$/.test(f)).flatMap((f) => readFileSync(f, "utf8").split("\n").flatMap((l, i) => (RE.test(l) ? [[f.slice(ROOT.length + 1), i + 1, l]] : [])));
+    assert.deepEqual(hits.filter(([f]) => !ALLOW[f]).map(([f, n]) => `${f}:${n}`), [], "new HTML sink: allow-list it only if it can never take API data");
+    // inside the allow-listed script files an assignment may interpolate only icon()/i18n/numbers, never a master/salon/service field.
+    const API_FIELD = /\b(m|sv|svc|info|master|data|core)\.(name|title|avatarUrl|note|address|city|salonName|description)\b|\$\{(S\.)?(?:name|note|address|city)\b/;
+    for (const [f, n, l] of hits.filter(([f]) => f.startsWith("src/scripts/"))) {
+      if (f.endsWith("recap-row.ts") || /core\.lrow\(/.test(l)) continue; // lrow() builds its row with textContent
+      const rhs = l.slice(l.search(RE));
+      assert.doesNotMatch(rhs, API_FIELD, `${f}:${n}`);
+    }
   });
 });

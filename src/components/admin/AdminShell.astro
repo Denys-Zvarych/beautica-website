@@ -2,6 +2,7 @@
 // The private /admin shell (W052): sidebar (bottom bar < 600 px, rail 600-1023, sidebar 1024+) from ADMIN_NAV, top bar with crumbs, the signed-in actor and «Вийти»,
 // the page content, and the flash toast. Wraps Layout with the same props every /admin page used (noindex, no analytics, no header / footer). No script.
 import Layout from "../Layout.astro";
+import "../../styles/fonts-latin.css"; // after Layout: full Nunito Latin face (split from fonts.css, W076 deferLatin); must precede any basic/core face
 import "../../styles/fonts-legal.css"; // after Layout (its later @font-face wins): the small Latin subset, like the legal pages
 import "../../styles/admin.css";
 import Icon from "../Icon.astro";

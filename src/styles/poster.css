@@ -1,0 +1,15 @@
+/* ShotFrame `poster` (phase 069): the store image as a rounded 9:16 card (kit .shot-frame, seo.css:185-186). Import from the page that renders `poster`;
+   not inlined on pages without one. */
+.shot-frame.poster {
+  overflow: hidden;
+  aspect-ratio: 9 / 16;
+  border-radius: var(--vt-radius-card);
+  box-shadow: var(--vt-shadow-extruded-card);
+  background: var(--vt-color-base-emphasis);
+}
+.shot-frame.poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}

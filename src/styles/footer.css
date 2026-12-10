@@ -1,0 +1,27 @@
+/* Footer B rules (W076, Footer.astro; preview mobile-nav mobile.css § 4), mobile-first, inlined into <head> by Layout only when the footer renders. */
+.ft{margin-top:0;padding-bottom:calc(var(--vt-space-md) + env(safe-area-inset-bottom, 0px));overflow-wrap:normal}
+.ft p{margin:0}
+.ft ul{display:grid;align-content:start;justify-items:start;gap:0;margin:0;padding:0;list-style:none}
+/* brand = the header brand 1:1 (LogoTile + .vt-wordmark.word), same width steps: 14 px, 16 px from 400, 19 px from 500 */
+.ft .brand{grid-area:brand;justify-self:start;display:inline-flex;align-items:center;gap:var(--vt-space-xs);min-height:var(--vt-touch-min);text-decoration:none}
+.ft .vt-wordmark.word{text-transform:uppercase;white-space:nowrap;font-size:var(--vt-fs-card-title);letter-spacing:calc(var(--vt-ls-wordmark) / 4);transform:translateY(calc(var(--vt-space-xs) / 2))}
+.ft .neu-card.ft-face{display:grid;grid-template-areas:"brand" "cols" "legal";row-gap:var(--vt-space-sm);padding:var(--vt-space-sm) var(--vt-space-md)}
+.ft-nav{grid-area:cols;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:var(--vt-space-sm);margin-inline:calc(var(--vt-space-xs) * -1)}
+.ft-l{display:inline-flex;align-items:center;justify-content:flex-start;min-height:var(--vt-touch-min);min-width:var(--vt-touch-min);padding-inline:var(--vt-space-xs);border-radius:var(--vt-radius-field);font-size:var(--vt-fs-card-title);line-height:1.3;color:var(--vt-color-text);text-decoration:none}
+.ft-l[aria-current="page"]{font-weight:700;color:var(--vt-color-accent-deep)}
+.ft-l[aria-current="page"] .vt-u::after{transform:scaleX(1)}
+.ft-legal{grid-area:legal;display:flex;flex-direction:column;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:0 var(--vt-space-md);padding-top:var(--vt-space-xs);border-top:var(--vt-app-hair) solid var(--vt-color-base-emphasis);margin-inline:calc(var(--vt-space-xs) * -1)}
+@media (min-width: 360px){.ft-legal{flex-direction:row;align-items:center}.ft-nav{grid-template-columns:1fr 1fr;column-gap:var(--vt-space-md)}.ft-nav .ft-l{white-space:nowrap}}
+.ft-email{font-weight:700;color:var(--vt-color-accent-deep)}
+.ft-rights{padding-inline:var(--vt-space-xs);font-size:var(--vt-fs-card-title);color:var(--vt-color-text-secondary);white-space:nowrap}
+@media (min-width: 400px){.ft .vt-wordmark.word{font-size:var(--vt-fs-prose);letter-spacing:calc(var(--vt-ls-wordmark) / 2)}}
+@media (min-width: 500px){.ft .brand{gap:var(--vt-space-md)}.ft .vt-wordmark.word{font-size:var(--vt-fs-wordmark);letter-spacing:var(--vt-ls-wordmark)}}
+@media (min-width: 768px){
+.ft .neu-card.ft-face{grid-template-columns:minmax(0,1fr) auto;grid-template-areas:"brand legal" "cols cols";column-gap:var(--vt-space-lg);row-gap:var(--vt-space-sm);padding:var(--vt-space-md) var(--vt-space-lg)}
+.ft-legal{border-top:0;padding-top:0;margin-inline:0 calc(var(--vt-space-xs) * -1)}
+.ft-nav ul{grid-template-columns:1fr 1fr;column-gap:0}
+}
+@media (min-width: 1024px){
+.ft .neu-card.ft-face{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"brand cols" "legal cols";column-gap:var(--vt-space-xxl);align-items:center;padding:var(--vt-space-lg) var(--vt-space-xl)}
+.ft-legal{justify-content:flex-start;margin-inline:calc(var(--vt-space-xs) * -1) 0}
+}

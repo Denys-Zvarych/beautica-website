@@ -71,6 +71,13 @@ describe("every spec runs on pull requests", () => {
   });
 });
 
+describe("the responsive gate (no horizontal scroll, targets >= 48 px) covers the guide pages", () => {
+  test("the check-responsive --routes list in ci.yml has /porady and /porady/yak-obraty-maistra-manikiuru (phase 076: 360 px nav clipping)", () => {
+    const routes = (/check-responsive\.mjs --routes (\S+)/.exec(ci)?.[1] ?? "").split(",");
+    for (const r of ["/porady", "/porady/yak-obraty-maistra-manikiuru"]) assert.ok(routes.includes(r), `${r} is not in the check-responsive --routes list`);
+  });
+});
+
 describe("every route is under Lighthouse", () => {
   const routes = (dir, base = "") => readdirSync(join(ROOT, "src/pages", dir), { withFileTypes: true }).flatMap((e) =>
     e.isDirectory() ? (e.name === "api" ? [] : routes(join(dir, e.name), `${base}/${e.name}`)) : [`${base}/${e.name.replace(/\.(astro|ts)$/, "")}`]);
@@ -113,8 +120,26 @@ describe("every route is under Lighthouse", () => {
       assert.equal(lhci.ci.collect.numberOfRuns, 3);
       assert.ok(lhci.ci.assert.assertMatrix.some((a) => new RegExp(a.matchingUrlPattern).test(`http://localhost${r}.html`) && a.aggregationMethod === "median"), `${r} matches no median assertion block`);
     });
+  // Guide articles (phase 064): /porady/[slug] is prerendered (one file per content-collection entry). A representative set is under Lighthouse
+  // (CI time); every guide must still match a median budget block, and a guide that renders ₴ must match the 6-font / 155 KB block.
+  const GUIDES = readdirSync(join(ROOT, "src/content/guides/uk")).filter((f) => f.endsWith(".md")).map((f) => f.replace(/\.md$/, ""));
+  const blockFor = (slug) => lhci.ci.assert.assertMatrix.find((a) => new RegExp(a.matchingUrlPattern).test(`http://localhost/porady/${slug}.html`));
+  test("the guide articles: a representative set (one with ₴, one without) + the hub are in lighthouserc.json", () => {
+    const measured = lhciUrls.filter((u) => u.startsWith("/porady/"));
+    assert.ok(measured.length >= 2);
+    assert.ok(measured.some((u) => /₴/.test(readFileSync(join(ROOT, `src/content/guides/uk/${u.slice(8)}.md`), "utf8"))), "no guide with ₴ is measured");
+    assert.ok(measured.some((u) => !/₴/.test(readFileSync(join(ROOT, `src/content/guides/uk/${u.slice(8)}.md`), "utf8"))), "no guide without ₴ is measured");
+  });
+  for (const g of GUIDES)
+    test(`guide ${g}: matches a median budget block; ₴ guides get the 6-font / 155 KB allowance, the others 4 files / 110 KB`, () => {
+      const a = blockFor(g);
+      assert.ok(a && a.aggregationMethod === "median", `${g} matches no median assertion block`);
+      const hasHryvnia = /₴/.test(readFileSync(join(ROOT, `src/content/guides/uk/${g}.md`), "utf8"));
+      assert.equal(a.assertions["resource-summary:font:count"][1].maxNumericValue, hasHryvnia ? 6 : 4);
+      assert.equal(a.assertions["resource-summary:font:size"][1].maxNumericValue, hasHryvnia ? 158720 : 112640);
+    });
   test("the SSR routes (no built HTML for LHCI) are covered by scripts/lighthouse-ssr.mjs: master, 12-photo rail, salon, sorted view; run in CI with 3 runs", () => {
-    assert.deepEqual(dynamicRoutes.sort(), ["/book/[slug]", "/book/cancel/[token]", "/book/s/[slug]", "/c/[token]", "/r/[token]"]);
+    assert.deepEqual(dynamicRoutes.sort(), ["/book/[slug]", "/book/cancel/[token]", "/book/s/[slug]", "/c/[token]", "/porady/[slug]", "/r/[token]"]);
     const script = read("scripts/lighthouse-ssr.mjs");
     const pages = JSON.parse(/const PAGES = (\[.*?\]);/.exec(script)[1]);
     assert.ok(pages.some((p) => /^\/book\/[a-z0-9-]+$/.test(p)), "a master page");
@@ -226,8 +251,8 @@ describe("media origin per environment", () => {
 });
 
 describe("phase 032: the Lighthouse script budget of every built page is checked against the built output", () => {
-  // The lhci static server gzips; a request costs ~400 B of headers on top (measured: /l/cancel-confirmed 8140 B gz + 8 requests = 11593 B transferred).
-  // The estimate is gz + 400 B/request, never above the real transfer, so a page over its cap here is over it in lhci too.
+  // The lhci static server gzips; a request costs ~432 B of headers on top (measured: /l/cancel-confirmed 8140 B gz + 8 requests = 11593 B transferred, (11593-8140)/8 = 432).
+  // The estimate is gz + 432 B/request, never above the real transfer, so a page over its cap here is over it in lhci too.
   const dist = join(ROOT, "dist/client");
   const scriptsOf = (rel) => {
     const seen = new Set();
@@ -248,7 +273,7 @@ describe("phase 032: the Lighthouse script budget of every built page is checked
     test(`${rel}: estimated script transfer fits its lighthouserc cap`, () => {
       assert.ok(existsSync(join(dist, rel)), `${rel} is not built: run npm run build first`);
       const files = scriptsOf(rel);
-      const est = files.reduce((n, f) => n + gzipSync(readFileSync(join(dist, f))).length + 400, 0);
+      const est = files.reduce((n, f) => n + gzipSync(readFileSync(join(dist, f))).length + 432, 0);
       const c = cap(url);
       assert.ok(c !== undefined, `${rel} has no script:size cap`);
       assert.ok(est <= c, `${rel}: ${files.length} scripts, ~${est} B transferred > cap ${c} B (give the page its own assert entry with a measured _comment)`);
@@ -260,5 +285,29 @@ describe("phase 032: the Lighthouse script budget of every built page is checked
     assert.match(own[0].matchingUrlPattern, /cancel-confirmed/);
     assert.ok(own[0].assertions["resource-summary:script:size"][1].maxNumericValue > 5120);
     assert.match(own[0]._comment, /gz/);
+  });
+});
+
+describe("phase 073: one shared image-LCP assertion at 2000 ms, no TEMPORARY leftovers", () => {
+  const imagePages = ["index", "dlia-kliientiv", "dlia-maistriv"].map((p) => `http://localhost/${p}.html`);
+  const lcpOf = (a) => a.assertions["largest-contentful-paint"];
+  test("exactly one assert entry covers index, dlia-kliientiv and dlia-maistriv, and it is the only one for each", () => {
+    for (const u of imagePages) assert.equal(lhci.ci.assert.assertMatrix.filter((a) => new RegExp(a.matchingUrlPattern).test(u)).length, 1, u);
+    const shared = lhci.ci.assert.assertMatrix.filter((a) => imagePages.every((u) => new RegExp(a.matchingUrlPattern).test(u)));
+    assert.equal(shared.length, 1);
+    assert.equal(shared[0].aggregationMethod, "median");
+  });
+  test("its LCP budget is error / 2000 ms (the 2100 / 2200 ms exceptions are gone)", () => {
+    const shared = lhci.ci.assert.assertMatrix.find((a) => imagePages.every((u) => new RegExp(a.matchingUrlPattern).test(u)));
+    assert.deepEqual(lcpOf(shared), ["error", { maxNumericValue: 2000 }]);
+  });
+  test("no LCP assertion anywhere is above 2000 ms and no entry or comment says TEMPORARY", () => {
+    for (const a of lhci.ci.assert.assertMatrix) assert.ok(lcpOf(a)[1].maxNumericValue <= 2000, a.matchingUrlPattern);
+    assert.ok(!/TEMPORARY/i.test(JSON.stringify(lhci)), "lighthouserc.json still says TEMPORARY (reword the phase-073 _comment)");
+  });
+  test("the lighthouse job prints the per-URL medians even after a red lhci step", () => {
+    const s = steps.find((x) => x.job === "lighthouse" && /lhci-medians\.mjs/.test(x.text));
+    assert.ok(s, "no lhci-medians step in the lighthouse job");
+    assert.match(s.text, /if: always\(\)/);
   });
 });
