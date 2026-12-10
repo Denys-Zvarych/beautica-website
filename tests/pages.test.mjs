@@ -176,7 +176,7 @@ describe("Google Play chip", () => {
         assert.match(await link.getAttribute("href"), /^https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.beautica\.app$/);
         // every store-chip group (hero, closing band) pairs one Google Play link with one «скоро» App Store chip
         const groups = await page.getByRole("link", { name: uk.index.getGooglePlay }).count();
-        assert.equal(await page.getByText(uk.index.soonAppStore).count(), groups, "App Store chip must stay «скоро»");
+        assert.equal(await page.getByText(uk.index.soonAppStore).locator("visible=true").count(), groups, "App Store chip must stay «скоро»");
       } finally {
         await context.close();
       }

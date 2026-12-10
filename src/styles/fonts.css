@@ -1,6 +1,6 @@
 /*
  * Self-hosted variable WOFF2 (@fontsource-variable 5.3.0, OFL; same designs Google serves). Hand-written on purpose:
- * Fontsource CSS would declare every subset. Per family: cyrillic + latin (Google unicode-ranges; the link pages add a small "latin core" in book.css) and a face for U+20B4 only
+ * Fontsource CSS would declare every subset. Per family: cyrillic + latin (Google unicode-ranges; the full Nunito Latin face lives in fonts-latin.css so the image-LCP pages can load it after the poster; the link pages add a small "latin core" in book.css) and a face for U+20B4 only
  * (the hryvnia sign lives only in Google's cyrillic-ext file; src/fonts/*-hryvnia-* is a pyftsubset of it made by scripts/subset-fonts.mjs, about 1.3 KB instead of 15-29 KB), so browsers fetch it only on pages that render it.
  * The app's static weights (Comfortaa 600/700, Nunito 400/600/700/800) are instances of the wght axis.
  * "<Family> Fallback" faces carry size-adjust/ascent/descent overrides measured against Arial (Liberation Sans / Arimo are metric-identical, listed for Linux, where Chrome does not alias Arial) so the swap does not shift layout.
@@ -9,7 +9,7 @@
   font-family: "Nunito";
   font-style: normal;
   font-display: swap;
-  font-weight: 200 1000;
+  font-weight: 400 800;
   src: url("../../node_modules/@fontsource-variable/nunito/files/nunito-cyrillic-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
 }
@@ -17,15 +17,7 @@
   font-family: "Nunito";
   font-style: normal;
   font-display: swap;
-  font-weight: 200 1000;
-  src: url("../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2") format("woff2-variations");
-  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
-}
-@font-face {
-  font-family: "Nunito";
-  font-style: normal;
-  font-display: swap;
-  font-weight: 200 1000;
+  font-weight: 400 800;
   src: url("../fonts/nunito-hryvnia-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+20B4;
 }
@@ -97,7 +89,7 @@
   font-family: "Comfortaa";
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
+  font-weight: 600 700;
   src: url("../../node_modules/@fontsource-variable/comfortaa/files/comfortaa-cyrillic-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0301,U+0400-045F,U+0490-0491,U+04B0-04B1,U+2116;
 }
@@ -105,7 +97,7 @@
   font-family: "Comfortaa";
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
+  font-weight: 600 700;
   src: url("../../node_modules/@fontsource-variable/comfortaa/files/comfortaa-latin-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
@@ -113,7 +105,7 @@
   font-family: "Comfortaa";
   font-style: normal;
   font-display: swap;
-  font-weight: 300 700;
+  font-weight: 600 700;
   src: url("../fonts/comfortaa-hryvnia-wght-normal.woff2") format("woff2-variations");
   unicode-range: U+20B4;
 }
@@ -123,5 +115,26 @@
   size-adjust: 117.54%;
   ascent-override: 74.95%;
   descent-override: 19.91%;
+  line-gap-override: 0%;
+}
+/* W076: Comfortaa 700 had no bold fallback (headings were synthesised from Arial Regular x 117.54%), so the H1 / H2 / tab track reflowed on swap.
+   Bold faces: Latin 109.2%, Cyrillic 114.18% of Arial Bold; ascent / descent re-scaled to the same absolute values (74.95 / 19.91 x 117.54 / size-adjust). */
+@font-face {
+  font-family: "Comfortaa Fallback";
+  font-weight: 700;
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arimo Bold");
+  size-adjust: 109.2%;
+  ascent-override: 80.67%;
+  descent-override: 21.43%;
+  line-gap-override: 0%;
+}
+@font-face {
+  font-family: "Comfortaa Fallback";
+  font-weight: 700;
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arimo Bold");
+  unicode-range: U+0400-04FF,U+2116;
+  size-adjust: 114.18%;
+  ascent-override: 77.16%;
+  descent-override: 20.5%;
   line-gap-override: 0%;
 }

@@ -303,17 +303,17 @@ const playLinks = (html) => [...html.matchAll(/<a\b[^>]*href="https:\/\/play\.go
 const APP_LINK_ROUTES = ["/invite/accept?token=abc123", `/bookings/${TOKEN}`, `/bookings/${TOKEN}/review`];
 
 describe("Google Play link", () => {
-  test("/ has two Play links (header chip + closing band button, no hero chip): exact href, label from uk.json, noopener, store_click data attrs", async () => {
+  test("/ has three Play links (header chip + burger-menu button + closing band button, no hero chip): exact href, label from uk.json, noopener, store_click data attrs", async () => {
     const { body } = await rawRequest("/");
     const links = playLinks(body);
-    assert.equal(links.length, 2);
+    assert.equal(links.length, 3);
     for (const l of links) {
       assert.ok(l.includes(`href="${PLAY_URL.replace(/&/g, "&amp;")}"`), l);
       assert.match(l, /rel="noopener noreferrer"/);
       assert.match(l, /data-event="store_click"/);
       assert.match(l, /data-store="google_play"/);
     }
-    assert.deepEqual(links.map((l) => /data-placement="(\w+)"/.exec(l)[1]).sort(), ["header", "home_band"]);
+    assert.deepEqual(links.map((l) => /data-placement="(\w+)"/.exec(l)[1]).sort(), ["header", "home_band", "menu"]);
     assert.ok(body.includes(`>${uk.index.getGooglePlay}<`) || body.includes(uk.index.getGooglePlay));
   });
 
@@ -469,15 +469,17 @@ describe("phase 071: home umbrella page (WEB-11)", () => {
     for (const [href] of links) assert.equal((await rawRequest(href)).status, 200, href);
   });
 
-  test("exactly ONE eager image inside <main>, the first duo poster, with fetchpriority=high", async () => {
+  test("two eager images inside <main>: the first duo poster (fetchpriority=high, the LCP) and the second (fetchpriority=low, W076 D2)", async () => {
     const imgs = mainOf(await home()).match(/<img\b[^>]*>/g);
     const eager = imgs.filter((i) => !/loading="lazy"/.test(i));
     assert.equal(imgs.length, 6, "phone images in main");
-    assert.equal(eager.length, 1, `eager images: ${eager.join(" | ")}`);
+    assert.equal(eager.length, 2, `eager images: ${eager.join(" | ")}`);
     assert.match(eager[0], /loading="eager"/);
     assert.match(eager[0], /fetchpriority="high"/);
-    assert.ok(eager[0].includes(`alt="${uk.shots.search}"`), "the eager image is the first duo poster");
-    assert.equal(imgs.filter((i) => /fetchpriority/.test(i)).length, 1, "fetchpriority only on the LCP image");
+    assert.ok(eager[0].includes(`alt="${uk.shots.search}"`), "the first eager image is the first duo poster");
+    assert.match(eager[1], /loading="eager"/);
+    assert.match(eager[1], /fetchpriority="low"/);
+    assert.equal(imgs.filter((i) => /fetchpriority="high"/.test(i)).length, 1, "fetchpriority=high only on the LCP image");
   });
 
   test("the closing band is placement home_band", async () => {
@@ -490,7 +492,8 @@ describe("phase 071: home umbrella page (WEB-11)", () => {
     const body = await home();
     for (const [name, block] of [["header", /<header[\s\S]*?<\/header>/], ["footer", /<footer[\s\S]*?<\/footer>/]]) {
       const cur = [...block.exec(body)[0].matchAll(/<a\b([^>]*aria-current="page"[^>]*)>([\s\S]*?)<\/a>/g)].map((m) => [/href="([^"]*)"/.exec(m[1])[1], strip(m[2]).trim()]);
-      assert.deepEqual(cur, [["/", name === "header" ? uk.nav.home : uk.footer.home]], name);
+      // header: the tab + the burger-menu row (W076); footer: one row
+      assert.deepEqual(cur, name === "header" ? [["/", uk.nav.home], ["/", uk.nav.home]] : [["/", uk.footer.home]], name);
     }
   });
 

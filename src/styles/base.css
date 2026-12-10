@@ -78,12 +78,40 @@ a {
   width: 100%;
   max-width: var(--vt-max-width);
   margin-inline: auto;
-  padding-inline: var(--vt-space-md);
+  --gutter: var(--vt-space-md);
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px)); /* inset is 0 without viewport-fit=cover */
 }
 
 @media (min-width: 600px) {
   .vt-container {
-    padding-inline: var(--vt-space-lg);
+    --gutter: var(--vt-space-lg);
+  }
+}
+
+/* W076 phone layer. --hdr-strip = the pinned strip: 8 + 48 + 8 + hairline (every width). */
+:root {
+  --hdr-strip: calc(var(--vt-touch-min) + var(--vt-space-md) + var(--vt-app-hair));
+}
+/*  Headings never leave an orphan word; paragraphs avoid a one-word last line (0 specificity: a component's own text-wrap wins). */
+:where(html.edge h1, html.edge h2, html.edge h3, html.edge h4) {
+  text-wrap: balance;
+}
+:where(html.edge p, html.edge li, html.edge figcaption) {
+  text-wrap: pretty;
+}
+/* Pages with the info header (Layout `edgeToEdge` adds html.edge): sticky strip = 8 + 48 + 8 + hairline, anchors and focus land below it; no double-tap wait; phone reading measure ~55-60 characters. */
+html.edge {
+  scroll-padding-top: calc(var(--hdr-strip) + var(--vt-space-sm) + env(safe-area-inset-top, 0px));
+}
+html.edge :is(a, button, summary, [tabindex]) {
+  touch-action: manipulation;
+}
+:where(html.edge main p.vt-prose) {
+  max-width: 30em;
+}
+@media (min-width: 768px) {
+  :where(html.edge main p.vt-prose) {
+    max-width: none;
   }
 }
 
@@ -106,10 +134,17 @@ a {
 
 .vt-display {
   font-family: var(--vt-font-display);
-  font-size: var(--vt-fs-display);
+  /* fluid 320 -> 768 (W076): 28 -> 32 px = 0.875 -> 1x --vt-fs-display, slope 1/112 per px of viewport; from 768 the token itself */
+  font-size: clamp(calc(var(--vt-fs-display) * 0.875), calc(var(--vt-fs-display) * 0.875 + (100vw - var(--vt-bp-floor)) / 112), var(--vt-fs-display));
   font-weight: var(--vt-fw-heading);
-  line-height: var(--vt-lh-heading);
+  line-height: 1.15;
   color: var(--vt-color-text);
+}
+@media (min-width: 768px) {
+  .vt-display {
+    font-size: var(--vt-fs-display);
+    line-height: var(--vt-lh-heading);
+  }
 }
 
 .vt-card-title {

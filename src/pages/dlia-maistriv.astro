@@ -3,7 +3,7 @@ import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
 import "../styles/info.css";
-import "../styles/fonts-legal.css"; // image-LCP page (phase 073): small Latin-basic faces + preloads, see Layout `basicLatin`
+import "../styles/fonts-legal-comfortaa.css"; // image-LCP page (phase 073/076): Comfortaa basic Latin stays static (wordmark); Nunito Latin is deferred, see Layout `deferLatin`
 import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
 import NeuCard from "../components/NeuCard.astro";
@@ -48,7 +48,9 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
 
 <Layout
   basicLatin
+  deferLatin
   headerSticky
+  edgeToEdge
   footerCurrent="masters"
   title={t("b2b.metaTitle")}
   description={t("b2b.metaDescription")}
@@ -56,7 +58,7 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
   image="/og/dlia-maistriv.png"
   imageAlt={t("b2b.h1")}
 >
-  <HeaderActions slot="header-actions" store links={siteTabs("masters")} />
+  <HeaderActions slot="header-actions" store menu links={siteTabs("masters")} />
   <main id="main">
     <div class="vt-container">
       <Hero h1={t("b2b.h1")} lead={t("b2b.lead")} shot={calendarPoster} shotAlt={t("b2b.heroAlt")} placement="b2b_hero" caption={t("b2b.heroCaption")} poster cta />
@@ -80,7 +82,7 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
 
       <section class="section" aria-labelledby="h-shots">
         <h2 class="vt-heading" id="h-shots">{t("b2b.shotsTitle")}</h2>
-        <div class="shots-track" tabindex="0" role="group" aria-label={t("b2b.shotsLabel")}>
+        <div class="swipe-track shots-track" tabindex="0" role="group" aria-label={t("b2b.shotsLabel")}>
           <ul class="shots-list">
           {
             shots.map((s) => (
@@ -144,26 +146,13 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
   .features h3 {
     text-wrap: balance;
   }
-  @media (min-width: 768px) {
-    h2,
-    .features h3 {
-      text-wrap: wrap;
-    }
-  }
-  /* The swipe track of the approved design below 1024 px (each card 72 vw up to its max, text under it); a grid from 1024. */
+  /* The swipe track of the approved design below 1024 px (each card 72 vw up to its max, text under it); a grid from 1024. The shared rules (snap, gutter-aligned
+     margin / padding / scroll-padding, overscroll, focus ring, scrollbar) are .swipe-track in info.css (W076). */
   .shots-track {
-    margin-inline: calc(var(--vt-space-md) * -1);
-    padding: var(--vt-space-md) var(--vt-space-md) var(--vt-space-lg);
-    overflow-x: auto;
-    scroll-snap-type: x mandatory;
-    scroll-padding-inline: var(--vt-space-md);
-    overscroll-behavior-x: contain;
+    padding-block: var(--vt-space-md) var(--vt-space-lg);
     /* Below the fold: not rendered (so its lazy images do not start during the hero's LCP) until it nears the viewport. Reserved height = poster 9:16 + gap + 4 text lines. */
     content-visibility: auto;
     contain-intrinsic-block-size: auto calc(min(72vw, calc(var(--vt-app-col) * 2 / 3)) * 16 / 9 + var(--vt-space-md) * 5 + var(--vt-space-lg) + var(--vt-space-md));
-  }
-  .shots-track:focus-visible {
-    outline-offset: calc(var(--vt-space-xs) * -1);
   }
   .shots-list {
     display: flex;
@@ -184,13 +173,6 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
   .shot p {
     margin: 0;
     max-width: 19.2em; /* = 32ch of 16 px Nunito (CLS: ch follows the font) */
-  }
-  @media (min-width: 600px) {
-    .shots-track {
-      margin-inline: calc(var(--vt-space-lg) * -1);
-      padding-inline: var(--vt-space-lg);
-      scroll-padding-inline: var(--vt-space-lg);
-    }
   }
   @media (min-width: 1024px) {
     .shots-track {
@@ -262,9 +244,13 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
       padding-inline: var(--vt-space-lg);
     }
   }
+  /* Band -> footer is 32 px at every width (footer B, W076); the top space is 32 on phones, 24 from 768. */
+  main {
+    padding-block: var(--vt-space-xl);
+  }
   @media (min-width: 768px) {
     main {
-      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+      padding-block: var(--vt-space-lg) var(--vt-space-xl);
     }
   }
 </style>

@@ -2,6 +2,7 @@
 // Shared layout for /privacy and /terms: H1, version + effective date, table of contents, prose body.
 // Reuses Layout (Seo/Header/Footer) and NeuCard; the Markdown body arrives through the default slot.
 import Layout from "./Layout.astro";
+import "../styles/fonts-latin.css"; // after Layout: full Nunito Latin face (split from fonts.css, W076 deferLatin); must precede any basic/core face
 import "../styles/fonts-legal.css"; // after Layout: its @font-face must come after the full faces of fonts.css (the later rule wins)
 import NeuCard from "./NeuCard.astro";
 import Icon from "./Icon.astro";
@@ -64,8 +65,8 @@ const jsonLd = [
 ];
 ---
 
-<Layout title={metaTitle} description={description} canonicalPath={path} jsonLd={jsonLd} ogType={ogType} basicLatin headerSticky={headerNav} footerCurrent={footerCurrent}>
-  {headerNav && <HeaderActions slot="header-actions" store links={siteTabs(path.startsWith("/porady") ? "guides" : undefined)} />}
+<Layout title={metaTitle} description={description} canonicalPath={path} jsonLd={jsonLd} ogType={ogType} basicLatin headerSticky={headerNav} edgeToEdge={headerNav} footerCurrent={footerCurrent}>
+  {headerNav && <HeaderActions slot="header-actions" store menu links={siteTabs(path.startsWith("/porady") ? "guides" : undefined)} />}
   <main id="main" class="legal">
     <div class="vt-container column">
       {
@@ -120,7 +121,7 @@ const jsonLd = [
 
 <style>
   .legal {
-    padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+    padding-block: var(--vt-space-lg) var(--vt-space-xl); /* band/text -> footer 32 px (footer B, W076) */
   }
   .column {
     display: flex;

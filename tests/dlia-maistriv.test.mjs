@@ -63,7 +63,7 @@ describe("/dlia-maistriv structured data and copy", () => {
 
   test("FAQ: exactly 3 items (q1, q2, q5) with the question and answer text of uk.json", async () => {
     const { body } = await rawRequest(B2B);
-    const items = [...body.matchAll(/<details[\s\S]*?<\/details>/g)].map((m) => ({ q: text(m[0].match(/<summary[\s\S]*?<\/summary>/)[0]), a: text(m[0].match(/<\/summary>([\s\S]*)<\/details>/)[1]) }));
+    const items = [...body.slice(body.indexOf("<main")).matchAll(/<details[\s\S]*?<\/details>/g)].map((m) => ({ q: text(m[0].match(/<summary[\s\S]*?<\/summary>/)[0]), a: text(m[0].match(/<\/summary>([\s\S]*)<\/details>/)[1]) }));
     assert.deepEqual(items, [1, 2, 5].map((n) => ({ q: norm(uk.b2b[`q${n}`]), a: norm(uk.b2b[`a${n}`]) })));
     for (const n of [3, 4]) assert.equal(`q${n}` in uk.b2b, false, `uk.b2b.q${n} should be deleted`);
   });
@@ -210,10 +210,11 @@ describe("phone layout", () => {
                 return { left: Math.round(r.left), top: r.top, right: r.right, w: r.width };
               }),
             );
-            assert.equal(rows.length, 2, "the handshake shows a client phone and a master phone");
-            assert.equal(new Set(rows.map((r) => r.left)).size, 1, "the phones do not share one left edge (not one column)");
-            assert.ok(rows[1].top > rows[0].top, "the second phone is not below the first");
-            for (const r of rows) assert.ok(r.w > 0 && r.right <= width, `phone ${r.w}px wide, right edge ${r.right}px`);
+            // W076 handshake A: below 768 the phones are not displayed (one card, two IconWell rows, their lazy images are never fetched).
+            assert.equal(rows.length, 2, "the handshake holds a client phone and a master phone");
+            for (const r of rows) assert.equal(r.w, 0, `a handshake phone is displayed below 768 (${r.w}px)`);
+            const wells = await page.locator(".hs .icon-well").evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().width)));
+            assert.deepEqual(wells, [48, 48], "two IconWells are visible below 768");
           } else {
             // content-visibility:auto skips layout (scrollWidth == clientWidth) until the track nears the viewport: bring it in first.
             await page.locator(".shots-track").scrollIntoViewIfNeeded();
@@ -240,7 +241,7 @@ describe("phone layout", () => {
 describe("poster gallery", () => {
   test("the 3 gallery posters carry fetchpriority=low and are lazy; the track is a keyboard stop of 3 items", async () => {
     const { body } = await rawRequest(B2B);
-    const track = body.match(/<div class="shots-track"[\s\S]*?<\/ul>/)[0];
+    const track = body.match(/<div class="swipe-track shots-track"[\s\S]*?<\/ul>/)[0];
     const imgs = track.match(/<img\b[^>]*>/g);
     assert.equal(imgs.length, 3);
     for (const t of imgs) {
@@ -306,7 +307,7 @@ describe("WEB-91 text size floor", () => {
               if (r.width === 0 || r.height === 0) continue; // closed <details>, sr-only
               if (el.closest('[aria-hidden="true"]')) continue; // WEB-91: decorative, hidden from assistive tech
               const fs = parseFloat(getComputedStyle(el).fontSize);
-              const floor = el.closest(".site-header, .vt-cta") ? 12 : el.closest(".vt-label, .vt-pill") ? 11 : 14;
+              const floor = el.closest(".vt-label, .vt-pill") ? 11 : el.closest(".site-header, .vt-cta") ? 12 : 14; // the menu group overlines are .vt-label (11 px) inside the header (W076)
               const text = n.nodeValue.trim();
               const tag = `${el.tagName.toLowerCase()}.${el.className} ${fs}px «${text.slice(0, 30)}»`;
               if (fs < floor) out.add(tag);

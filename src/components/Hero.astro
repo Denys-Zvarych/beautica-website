@@ -19,7 +19,7 @@ interface Props {
   cta?: boolean;
   /** Show the download row (DownloadGroup). Default true; the home umbrella page passes false (the header store chip and the closing band carry the CTA). */
   download?: boolean;
-  /** Two store posters side by side instead of `shot` (home, preview D `.duo`): the first is the LCP (eager, fetchpriority high), the second lazy. The page imports `styles/poster.css`. Default undefined. */
+  /** Two store posters side by side instead of `shot` (home, preview D `.duo`): the first is the LCP (eager, fetchpriority high), the second above the fold too (eager, fetchpriority low: it must not compete with the LCP poster, W076 D2). The page imports `styles/poster.css`. Default undefined. */
   duo?: { src: ImageMetadata; alt: string }[];
   /** aria-label of the `duo` list. */
   duoLabel?: string;
@@ -37,7 +37,7 @@ const { h1, lead, shot, shotAlt, placement = "hero", caption, poster = false, ct
     <ul class="duo" aria-label={duoLabel}>
       {duo.slice(0, 2).map((d, i) => (
         <li>
-          <ShotFrame src={d.src} alt={d.alt} width={240} phoneWidth={160} poster priority={i === 0} sizes="(max-width: 599px) 160px, 244px" />
+          <ShotFrame src={d.src} alt={d.alt} width={240} phoneWidth={160} poster priority={i === 0} eager={i === 1} lowPriority={i === 1} sizes="(max-width: 599px) 160px, 244px" />
         </li>
       ))}
     </ul>
@@ -64,7 +64,7 @@ const { h1, lead, shot, shotAlt, placement = "hero", caption, poster = false, ct
   }
   .lead {
     margin: 0;
-    max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
+    max-width: 30em; /* phone measure (W076); 33.6em from 768 = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
     color: var(--vt-color-text);
   }
   .hero-shot {
@@ -85,10 +85,34 @@ const { h1, lead, shot, shotAlt, placement = "hero", caption, poster = false, ct
     gap: var(--vt-space-md);
     align-items: start;
     justify-self: center;
-    width: min(100%, calc(var(--vt-touch-min) * 10.5));
+    width: 100%;
     margin: 0;
     padding: 0;
     list-style: none;
+  }
+  /* Phones: the staggered pair (D's desktop offset), so two posters read as a composition, not a table row. */
+  .duo li + li {
+    margin-top: var(--vt-space-xl);
+  }
+  /* The store button under the lead (clients, masters): no extra top space on phones, full column width below 400 px (a big, low thumb target; = the band's rule). */
+  .hero-copy :global(.dl) {
+    margin-top: 0;
+  }
+  .hero-copy :global(.dl-group) {
+    align-self: stretch;
+  }
+  .hero-copy :global(.dl .cta) {
+    width: 100%;
+  }
+  @media (min-width: 400px) {
+    .hero-copy :global(.dl .cta) {
+      width: auto;
+    }
+  }
+  @media (min-width: 768px) {
+    .hero-copy :global(.dl-group) {
+      align-self: auto; /* the stretch is the phone layout only; from 768 px as on dev */
+    }
   }
   .duo :global(.shot-frame) {
     margin: 0;
@@ -96,6 +120,18 @@ const { h1, lead, shot, shotAlt, placement = "hero", caption, poster = false, ct
   @media (min-width: 768px) {
     .hero {
       padding-top: 0; /* the page's main carries the 24 px */
+    }
+    .lead {
+      max-width: 33.6em;
+    }
+    .hero-copy :global(.dl) {
+      margin-top: var(--vt-space-sm);
+    }
+    .duo {
+      width: min(100%, calc(var(--vt-touch-min) * 10.5));
+    }
+    .duo li + li {
+      margin-top: 0;
     }
   }
   @media (min-width: 1024px) {

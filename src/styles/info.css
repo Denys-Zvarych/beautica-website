@@ -13,8 +13,14 @@
 }
 
 /* Info-page sections (home, /dlia-maistriv): vertical rhythm. */
+/* Fluid 320 -> 768 (W076): 32 -> 48 px (slope 16 / 448 = 1/28 per px of viewport); from 768 the fixed value. */
 .section {
-  margin-top: var(--vt-space-xxl);
+  margin-top: clamp(var(--vt-space-xl), calc(var(--vt-space-xl) + (100vw - var(--vt-bp-floor)) / 28), var(--vt-space-xxl));
+}
+@media (min-width: 768px) {
+  .section {
+    margin-top: var(--vt-space-xxl);
+  }
 }
 .section > h2 {
   margin-bottom: var(--vt-space-lg);
@@ -68,10 +74,22 @@
   line-gap-override: 0%;
 }
 
+/* The `ch` unit follows the primary (Latin) fallback face, whose "0" is ~10% narrower than Nunito's: columns sized in ch changed width on swap (W076, preview § F).
+   One digit-only face at 107.88%; same absolute ascent/descent as the Latin face above. */
+@font-face {
+  font-family: "Nunito Fallback";
+  src: local("Arial"), local("Liberation Sans"), local("Arimo");
+  unicode-range: U+0030;
+  size-adjust: 107.88%;
+  ascent-override: 93.7%;
+  descent-override: 32.73%;
+  line-gap-override: 0%;
+}
+
 /* «Чому ...» feature cards (home, /dlia-maistriv, /dlia-kliientiv): IconWell + title + text in a NeuCard.feature. From 600 to 1023 px the last of an odd count spans the row (no orphan half). */
 .features {
   display: grid;
-  gap: var(--vt-space-lg);
+  gap: var(--vt-space-md);
   margin: 0;
   padding: 0;
   list-style: none;
@@ -79,11 +97,22 @@
 .features li {
   display: flex;
 }
+/* Phones (W076): compact list cards = the app's: the well left spanning two rows, title + text right. From 768 the tall cards. */
 .features .neu-card.feature {
-  display: flex;
-  flex-direction: column;
-  gap: var(--vt-space-sm);
+  display: grid;
+  grid-template-columns: var(--vt-touch-min) minmax(0, 1fr);
+  column-gap: var(--vt-space-md);
+  row-gap: var(--vt-space-xs);
+  align-items: start;
+  padding: var(--vt-space-md);
   width: 100%;
+}
+.features .neu-card.feature .icon-well {
+  grid-row: 1 / span 2;
+}
+.features .neu-card.feature h3 {
+  margin: 0;
+  padding-top: var(--vt-space-xs);
 }
 .features p {
   margin: 0;
@@ -96,12 +125,50 @@
     grid-column: 1 / -1;
   }
 }
+@media (min-width: 768px) {
+  .features {
+    gap: var(--vt-space-lg);
+  }
+  .features .neu-card.feature {
+    display: flex;
+    flex-direction: column;
+    gap: var(--vt-space-sm);
+    align-items: stretch;
+    padding: var(--vt-space-lg);
+  }
+  .features .neu-card.feature h3 {
+    padding-top: 0;
+  }
+}
 @media (min-width: 1024px) {
   .features {
     grid-template-columns: repeat(3, 1fr);
   }
   .features > li:last-child:nth-child(odd) {
     grid-column: auto;
+  }
+}
+
+/* Swipe track (W076; clients steps below 768, masters gallery below 1024): scroll-snap, the next card peeks, margin / padding / scroll-padding on the page gutter
+   (16, 24 from 600: --gutter of .vt-container), keyboard-scrollable (the markup carries tabindex="0" + role="group" + aria-label), a thin latte scrollbar below 768,
+   horizontal overscroll never turns into a browser back-swipe. The page adds its own block padding and where the track stops being one. */
+.swipe-track {
+  margin-inline: calc(var(--gutter) * -1);
+  padding-inline: var(--gutter);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--gutter);
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: var(--vt-color-accent-latte) transparent;
+}
+.swipe-track:focus-visible {
+  outline-offset: calc(var(--vt-space-xs) * -1);
+}
+@media (min-width: 768px) {
+  .swipe-track {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
   }
 }
 

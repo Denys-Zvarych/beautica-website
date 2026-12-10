@@ -26,9 +26,11 @@ interface Props {
   widths?: number[];
   /** Not the LCP and not needed at once (a below-the-fold gallery): `fetchpriority="low"` so it starts after the LCP image. Default false (browser decides). */
   lowPriority?: boolean;
+  /** Above the fold but not the LCP (home poster 2, W076): `loading="eager"` without `fetchpriority="high"`; combine with `lowPriority`. Default false (lazy). */
+  eager?: boolean;
   class?: string;
 }
-const { src, alt, priority = false, width, phoneWidth, poster = false, sizes: sizesOverride, widths: widthsOverride, lowPriority = false, class: className } = Astro.props;
+const { src, alt, priority = false, width, phoneWidth, poster = false, sizes: sizesOverride, widths: widthsOverride, lowPriority = false, eager = false, class: className } = Astro.props;
 const imgW = width;
 const fetchPriority = priority ? "high" : lowPriority ? "low" : undefined;
 const widths = [...new Set([...(phoneWidth ? [phoneWidth, phoneWidth * 2] : []), imgW, imgW * 2])].sort((a, b) => a - b);
@@ -48,7 +50,7 @@ const sizes = phoneWidth ? `(max-width: 767px) calc(min(52vw, ${phoneWidth}px) *
         sizes={sizesOverride ?? (phoneWidth ? `(max-width: 767px) ${phoneWidth}px, ${width}px` : `${width}px`)}
         formats={["avif", "webp"]}
         fallbackFormat="webp"
-        loading={priority ? "eager" : "lazy"}
+        loading={priority || eager ? "eager" : "lazy"}
         fetchpriority={fetchPriority}
         decoding="async"
       />
@@ -66,7 +68,7 @@ const sizes = phoneWidth ? `(max-width: 767px) calc(min(52vw, ${phoneWidth}px) *
     sizes={sizes}
     formats={["avif", "webp"]}
     fallbackFormat="webp"
-    loading={priority ? "eager" : "lazy"}
+    loading={priority || eager ? "eager" : "lazy"}
     fetchpriority={fetchPriority}
     decoding="async"
   />

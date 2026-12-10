@@ -3,9 +3,9 @@ import LogoTile from "./LogoTile.astro";
 import { t } from "../i18n/t";
 
 interface Props {
-  /** The info pages put a HeaderActions (at most 3 links + the store chip) into the default slot and set this, which switches the wordmark to its compact size. No hamburger, ever. Default off. */
+  /** The info pages put a HeaderActions (at most 3 links + the store chip) into the default slot and set this, which switches the wordmark to its compact size. Below 768 px HeaderActions `menu` draws a `<details>` burger sheet (works without JS); from 768 px the tab track. WEB-85, W076. Default off. */
   actions?: boolean;
-  /** Tab header (phase 069): the bar sticks to the top; below 1024 px row 1 (logo + store button) scrolls away and only the tab row stays pinned. Default off. */
+  /** Tab header (phase 069): the bar sticks to the top; below 768 px the whole 64 px row pins; 768-1023 px row 1 (logo + store button) scrolls away and only the tab row stays pinned. Default off. */
   sticky?: boolean;
 }
 
@@ -37,12 +37,20 @@ const { actions = false, sticky = false } = Astro.props;
     min-height: calc(var(--vt-touch-min) + var(--vt-space-md));
   }
   /* Sticky tab header (preview D): the negative top is row 1's height (padding xs + 48 px brand + row gap xs), so it scrolls out and the tab row pins. */
+  .site-header {
+    padding-top: env(safe-area-inset-top, 0px); /* notch; 0 without viewport-fit=cover */
+  }
   .sticky {
     position: sticky;
-    top: calc((var(--vt-touch-min) + var(--vt-space-sm)) * -1);
+    top: 0; /* below 768 px the whole one-row header pins (W076) */
     z-index: 10;
     background: var(--vt-color-base);
     border-bottom: var(--vt-app-hair) solid var(--vt-color-base-emphasis);
+  }
+  @media (min-width: 768px) {
+    .sticky {
+      top: calc((var(--vt-touch-min) + var(--vt-space-sm)) * -1);
+    }
   }
   @media (min-width: 1024px) {
     .sticky {

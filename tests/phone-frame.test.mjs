@@ -14,8 +14,8 @@ before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
 // Rendered (non-zero box) phones per route and width. /dlia-maistriv (phase 072): the hero and the gallery are plain posters (no .phone); only the closing band shows phones (CtaBand lays out 0 / 1 / 2).
-// /: the 2 handshake phones always + the 2 CtaBand phones as the band lays them out (CtaBand hides some below 1024 px, preview D).
-const PAGES = { "/": { 360: 2, 768: 3, 1280: 4 }, "/dlia-maistriv": { 360: 0, 768: 1, 1280: 2 } };
+// /: the 2 handshake phones from 768 px (W076 handshake A: not displayed below 768) + the 2 CtaBand phones as the band lays them out (CtaBand hides some below 1024 px, preview D).
+const PAGES = { "/": { 360: 0, 768: 3, 1280: 4 }, "/dlia-maistriv": { 360: 0, 768: 1, 1280: 2 } };
 const WIDTHS = [360, 768, 1280];
 const BEZEL_TOLERANCE = 10; // per channel; the bezel is one flat colour, an app screenshot or the screen's backdrop is far lighter
 
@@ -115,10 +115,12 @@ describe("the hero image is the only LCP candidate (no data: plate, no preload)"
       assert.equal(imgs.indexOf(hero[0]), 0, "the hero image is not the first image of <main>");
       const rest = imgs.filter((t) => t !== hero[0]);
       assert.ok(rest.length >= 3, `${rest.length} further phone images`);
-      for (const t of rest) {
-        assert.match(t, /loading="lazy"/, t);
-        assert.doesNotMatch(t, /fetchpriority="high"/, t);
-      }
+      // W076 D2: the home duo's second poster is above the fold: eager + fetchpriority=low (it must not compete with the LCP poster). Every other image is lazy.
+      const eagerLow = rest.filter((t) => /loading="eager"/.test(t));
+      assert.ok(eagerLow.length <= 1, `${eagerLow.length} further eager images`);
+      for (const t of eagerLow) assert.match(t, /fetchpriority="low"/, t);
+      for (const t of rest.filter((t) => !eagerLow.includes(t))) assert.match(t, /loading="lazy"/, t);
+      for (const t of rest) assert.doesNotMatch(t, /fetchpriority="high"/, t);
       assert.doesNotMatch(body, /<link[^>]*rel="preload"[^>]*(store-background|as="image")/);
     });
   }

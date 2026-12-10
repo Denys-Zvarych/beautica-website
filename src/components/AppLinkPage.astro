@@ -3,6 +3,7 @@
 // Default slot = page-specific body (the guest-cancel states). `openInApp` (default true) adds the Android "open in app" button:
 // hidden until the script confirms Android, then an intent:// URL built from the address bar (the real path, e.g. /bookings/{id}).
 import Layout from "./Layout.astro";
+import "../styles/fonts-latin.css"; // after Layout: full Nunito Latin face (split from fonts.css, W076 deferLatin); must precede any basic/core face
 import NeuCard from "./NeuCard.astro";
 import CtaButton from "./CtaButton.astro";
 import Chip from "./Chip.astro";

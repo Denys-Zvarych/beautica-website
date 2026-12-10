@@ -3,6 +3,7 @@
 import { siteTabs } from "../lib/nav";
 import { getCollection } from "astro:content";
 import Layout from "../components/Layout.astro";
+import "../styles/fonts-latin.css"; // after Layout: full Nunito Latin face (split from fonts.css, W076 deferLatin); must precede any basic/core face
 import HeaderActions from "../components/HeaderActions.astro";
 import CtaBand from "../components/CtaBand.astro";
 import Chip from "../components/Chip.astro";
@@ -27,8 +28,8 @@ const jsonLd = breadcrumbList([
 ]);
 ---
 
-<Layout title={t("guides.hubMetaTitle")} description={t("guides.hubDescription")} canonicalPath="/porady" jsonLd={jsonLd} basicLatin headerSticky footerCurrent="guides">
-  <HeaderActions slot="header-actions" store links={siteTabs("guides")} />
+<Layout title={t("guides.hubMetaTitle")} description={t("guides.hubDescription")} canonicalPath="/porady" jsonLd={jsonLd} basicLatin headerSticky edgeToEdge footerCurrent="guides">
+  <HeaderActions slot="header-actions" store menu links={siteTabs("guides")} />
   <main id="main">
     <div class="vt-container">
       <nav aria-label={t("guides.crumbsLabel")}>
@@ -77,7 +78,7 @@ const jsonLd = breadcrumbList([
 
 <style>
   main {
-    padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+    padding-block: var(--vt-space-lg) var(--vt-space-xl); /* band/text -> footer 32 px (footer B, W076) */
   }
   .crumbs {
     display: flex;
@@ -90,6 +91,7 @@ const jsonLd = breadcrumbList([
   .crumbs li {
     display: flex;
     align-items: center;
+    white-space: nowrap; /* the "/" separator stays with its item (W076) */
   }
   .crumbs li + li::before {
     content: "/";

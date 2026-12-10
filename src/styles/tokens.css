@@ -119,6 +119,7 @@
      --vt-fs-display: landing/hero H1, larger than any app text style.
      --vt-bp-*: breakpoints; documentation only, since custom properties cannot be used inside @media
        (the checker asserts every @media (min-width) equals one of these).
+     --vt-bp-floor: 320px, the lower end of the W076 fluid clamps 320 -> 768 (info.css .section, .vt-display, band title); used inside calc(), not a media query.
      --vt-max-width: web content column; the app has no desktop layout.
      --vt-touch-min: 48 px minimum touch target (WCAG / Play guidance).
      --vt-dur-fast / --vt-dur-base / --vt-ease / --vt-lift: web hover + focus micro-interaction motion (transform/opacity/
@@ -135,6 +136,7 @@
   --vt-bp-tablet: 600px;
   --vt-bp-mid: 768px;
   --vt-bp-desktop: 1024px;
+  --vt-bp-floor: 320px;
   --vt-max-width: 1120px;
   --vt-touch-min: 48px;
   --vt-dur-fast: 150ms;

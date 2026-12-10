@@ -3,7 +3,7 @@ import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
 import HeaderActions from "../components/HeaderActions.astro";
 import "../styles/info.css";
-import "../styles/fonts-legal.css"; // image-LCP page (phase 073): small Latin-basic faces + preloads, see Layout `basicLatin`
+import "../styles/fonts-legal-comfortaa.css"; // image-LCP page (phase 073/076): Comfortaa basic Latin stays static (wordmark); Nunito Latin is deferred, see Layout `deferLatin`
 import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
 import IconWell from "../components/IconWell.astro";
@@ -42,7 +42,9 @@ const why: { icon: IconName; title: string; text: string }[] = [
 
 <Layout
   basicLatin
+  deferLatin
   headerSticky
+  edgeToEdge
   footerCurrent="home"
   title={t("index.metaTitle")}
   description={t("index.metaDescription")}
@@ -50,7 +52,7 @@ const why: { icon: IconName; title: string; text: string }[] = [
   image="/og/home.png"
   imageAlt={t("index.h1")}
 >
-  <HeaderActions slot="header-actions" store links={siteTabs("home")} />
+  <HeaderActions slot="header-actions" store menu links={siteTabs("home")} />
   <main id="main">
     <div class="vt-container">
       <Hero h1={t("index.h1")} lead={t("index.lead")} download={false} duo={duo} duoLabel={t("index.duoLabel")} />
@@ -60,9 +62,10 @@ const why: { icon: IconName; title: string; text: string }[] = [
           <h2 class="vt-heading" id="h-hs">{t("index.hsTitle")}</h2>
           <p class="vt-prose">{t("index.hsLead")}</p>
         </div>
-        <ol class="hs">
+        <ol class="hs" aria-label={t("index.hsPathLabel")}>
           <li data-reveal>
             <NeuCard class="hs-side">
+              <IconWell icon="search" />
               <h3 class="vt-card-title">{t("index.hsClientT")}</h3>
               <p class="vt-prose">{t("index.hsClient")}</p>
               <ShotFrame src={pickTime} alt={t("index.hsClientAlt")} width={200} phoneWidth={192} />
@@ -72,6 +75,7 @@ const why: { icon: IconName; title: string; text: string }[] = [
           <li class="hs-link" data-reveal aria-hidden="true"><Chip selected icon="calendar">{t("index.hsChip")}</Chip></li>
           <li data-reveal>
             <NeuCard class="hs-side">
+              <IconWell icon="note" />
               <h3 class="vt-card-title">{t("index.hsMasterT")}</h3>
               <p class="vt-prose">{t("index.hsMaster")}</p>
               <ShotFrame src={calendar} alt={t("index.hsMasterAlt")} width={200} phoneWidth={192} />
@@ -155,53 +159,96 @@ const why: { icon: IconName; title: string; text: string }[] = [
     margin-bottom: 0;
   }
 
-  /* Handshake (preview D .hs): two NeuCard faces joined by a «Запис» chip; stacked below 768 px, the dashed link vertical. */
+  /* Handshake (W076, handshake A below 768; preview mobile-nav § 3): ONE card face for the whole `.hs`, two rows (IconWell + title + line + link), a dashed rail
+     from well to well with the «Запис» chip riding it and an arrowhead onto the master's row. The phones (ShotFrame) are not displayed, so their lazy images are never
+     fetched. From 768 preview D: two NeuCard faces with a phone each, joined by the chip. */
   .hs {
     display: grid;
-    gap: var(--vt-space-md);
-    justify-items: center;
+    gap: 0;
+    justify-items: stretch;
     margin: 0;
-    padding: 0;
+    padding: var(--vt-space-md);
     list-style: none;
+    border-radius: var(--vt-radius-card);
+    background: var(--vt-color-base);
+    box-shadow: var(--vt-shadow-extruded-card);
   }
   .hs > li:not(.hs-link) {
     width: 100%;
     display: flex;
   }
   .hs :global(.neu-card.hs-side) {
+    position: relative;
     display: grid;
-    gap: var(--vt-space-md);
-    justify-items: center;
+    grid-template-columns: var(--vt-touch-min) minmax(0, 1fr);
+    column-gap: var(--vt-space-md);
+    row-gap: 0;
+    align-items: start;
+    justify-items: start;
     width: 100%;
-    padding: var(--vt-space-lg) var(--vt-space-md);
-    text-align: center;
+    padding: 0;
+    border-radius: 0;
+    background: none;
+    box-shadow: none;
+    text-align: left;
+  }
+  .hs :global(.hs-side .icon-well) {
+    grid-row: 1 / span 3;
+  }
+  .hs :global(.hs-side > :not(.icon-well)) {
+    grid-column: 2;
+  }
+  .hs :global(.hs-side .shot-frame) {
+    display: none;
   }
   .hs :global(.hs-side h3),
   .hs :global(.hs-side p) {
     margin: 0;
   }
-  .hs :global(.hs-side p) {
-    max-width: 17em; /* = 34ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
-  }
-  .hs :global(.hs-side .shot-frame) {
-    width: min(52vw, calc(var(--vt-touch-min) * 4));
-  }
-  .hs-link {
+  .hs :global(.hs-side h3) {
     display: flex;
     align-items: center;
-    justify-content: center;
+    min-height: var(--vt-touch-min);
+  }
+  .hs :global(.hs-side p) {
+    max-width: 30em;
+  }
+  .hs > li:first-child :global(.hs-side)::after {
+    content: "";
+    position: absolute;
+    left: calc(var(--vt-touch-min) / 2 - var(--vt-app-hair));
+    top: calc(var(--vt-touch-min) + var(--vt-space-sm));
+    bottom: 0;
+    border-left: calc(var(--vt-app-hair) * 2) dashed var(--vt-color-accent);
+  }
+  .hs-link {
+    display: grid;
+    grid-template-columns: var(--vt-touch-min) minmax(0, 1fr);
+    column-gap: var(--vt-space-md);
+    align-items: center;
     position: relative;
-    width: var(--vt-space-xs);
-    min-height: calc(var(--vt-touch-min) * 1.75);
+    width: 100%;
+    min-height: var(--vt-touch-min);
   }
   .hs-link::before {
     content: "";
     position: absolute;
-    inset-block: 0;
-    left: 50%;
+    inset-block: 0 calc(var(--vt-space-sm) + var(--vt-space-xs));
+    left: calc(var(--vt-touch-min) / 2 - var(--vt-app-hair));
     border-left: calc(var(--vt-app-hair) * 2) dashed var(--vt-color-accent);
   }
+  .hs-link::after {
+    content: "";
+    position: absolute;
+    bottom: var(--vt-space-xs);
+    left: calc(var(--vt-touch-min) / 2 - var(--vt-space-sm) + var(--vt-app-hair) * 2);
+    border: calc(var(--vt-space-sm) - var(--vt-app-hair) * 2) solid transparent;
+    border-bottom: 0;
+    border-top: var(--vt-space-sm) solid var(--vt-color-accent);
+  }
   .hs-link :global(.chip) {
+    grid-column: 2;
+    justify-self: start;
     position: relative;
     white-space: nowrap;
   }
@@ -251,28 +298,72 @@ const why: { icon: IconName; title: string; text: string }[] = [
     flex-direction: column;
     gap: var(--vt-space-md);
     width: 100%;
+    padding: var(--vt-space-md); /* phones: 16 (the preview), 24 from 768 */
   }
   .lanes :global(.lane h3) {
     margin: 0;
   }
+  /* Band -> footer is 32 px at every width (footer B, W076); the top space is 32 on phones, 24 from 768. */
+  main {
+    padding-block: var(--vt-space-xl);
+  }
   @media (min-width: 768px) {
-    h2 {
-      text-wrap: wrap;
-    }
     main {
-      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+      padding-block: var(--vt-space-lg) var(--vt-space-xl);
     }
     .lanes {
       grid-template-columns: 1fr 1fr;
     }
+    .lanes :global(.neu-card.lane) {
+      padding: var(--vt-space-lg);
+    }
     .hs {
       grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
       align-items: center;
-      gap: 0;
+      justify-items: center;
+      padding: 0;
+      border-radius: 0;
+      background: none;
+      box-shadow: none;
+    }
+    .hs :global(.neu-card.hs-side) {
+      position: static;
+      grid-template-columns: none;
+      gap: var(--vt-space-md);
+      justify-items: center;
+      align-items: normal;
+      padding: var(--vt-space-lg) var(--vt-space-md);
+      border-radius: var(--vt-radius-card);
+      background: var(--vt-color-base);
+      box-shadow: var(--vt-shadow-extruded-card);
+      text-align: center;
+    }
+    .hs :global(.hs-side .icon-well) {
+      display: none;
+    }
+    .hs :global(.hs-side > :not(.icon-well)) {
+      grid-column: auto;
+    }
+    .hs :global(.hs-side .shot-frame) {
+      display: block;
+      width: min(100%, calc(var(--vt-touch-min) * 4.2));
+    }
+    .hs :global(.hs-side h3) {
+      display: block;
+      min-height: 0;
+    }
+    .hs :global(.hs-side p) {
+      max-width: 17em; /* = 34ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
+    }
+    .hs > li:first-child :global(.hs-side)::after,
+    .hs-link::after {
+      content: none;
     }
     .hs-link {
+      display: flex;
+      justify-content: center;
+      column-gap: normal;
       width: calc(var(--vt-touch-min) * 2.5);
-      min-height: var(--vt-touch-min);
     }
     .hs-link::before {
       inset-block: auto;
@@ -282,8 +373,9 @@ const why: { icon: IconName; title: string; text: string }[] = [
       border-left: 0;
       border-top: calc(var(--vt-app-hair) * 2) dashed var(--vt-color-accent);
     }
-    .hs :global(.hs-side .shot-frame) {
-      width: min(100%, calc(var(--vt-touch-min) * 4.2));
+    .hs-link :global(.chip) {
+      grid-column: auto;
+      justify-self: auto;
     }
   }
   @media (min-width: 1024px) {
