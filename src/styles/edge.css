@@ -7,6 +7,15 @@
 :where(html.edge p, html.edge li, html.edge figcaption) {
   text-wrap: pretty;
 }
+/* W077: --hdr-strip = the pinned strip: 48 + 8 + hairline below 768 px, 8 + 48 + 8 + hairline from 768 px. Declared here, not in base.css: only the info pages read it (admin HTML budget). */
+:root {
+  --hdr-strip: calc(var(--vt-touch-min) + var(--vt-space-sm) + var(--vt-app-hair));
+}
+@media (min-width: 768px) {
+  :root {
+    --hdr-strip: calc(var(--vt-touch-min) + var(--vt-space-md) + var(--vt-app-hair));
+  }
+}
 /* Pages with the info header (Layout `edgeToEdge` adds html.edge): sticky strip = --hdr-strip (48 + 8 + hairline below 768 px, 8 + 48 + 8 + hairline from 768 px), anchors and focus land below it; no double-tap wait; phone reading measure ~55-60 characters. */
 html.edge {
   scroll-padding-top: calc(var(--hdr-strip) + var(--vt-space-sm) + env(safe-area-inset-top, 0px));
