@@ -22,7 +22,8 @@ const stepText = (id) => jobBody(id).split(/^    steps:\n/m)[1].split("\n").filt
 describe("Q2: the `site` job step list is unchanged (pinned from the pre-phase-055 ci.yml)", () => {
   // Re-pinned on purpose: the responsive check now also covers /dlia-maistriv (phase 059 page).
   // Re-pinned on purpose (phase 070): the responsive check also covers /dlia-kliientiv.
-  const SITE = "1ad1d4470500d7c51a31a4c4b36e1fdd410d0e82671e618d28d49703781c2618";
+  // Re-pinned on purpose (phase 076 follow-up): the responsive check now also covers /porady and one guide page (/porady/yak-obraty-maistra-manikiuru).
+  const SITE = "d855441b98ac4341440ce3e6e3e65ac3c3e4ce0f6a248164f9a7e3ed46927762";
   test("site steps byte-pinned (change on purpose: update the pin in the same PR and say why)", () => assert.equal(sha(stepText("site")), SITE, `current: ${sha(stepText("site"))}`));
   test("site still runs build, audit, lychee, html-validate, tokens, claims, responsive, static + contract suites", () => {
     const s = stepText("site");
