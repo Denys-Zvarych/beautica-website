@@ -118,6 +118,7 @@ Columns:
 | Home (071): booking by a master's link works with a 6-digit SMS code | index#h-why | `../docs/specs/guest-booking.md:45` | live |
 | Home (071): the app keeps a client's bookings, past visits and favourite masters («Улюблені») | index#h-why | `../docs/specs/favorites.md:16` | live |
 | Home (071): a client reviews a master after the visit (booking completed or elapsed) | index#h-why | `../docs/specs/reviews.md:33` | live |
+| Home (071): a master/salon gets a «Новий запис» notification (in-app + push) for a new booking | index#h-why | `../docs/specs/notifications.md:90` | live |
 | B2B: schedule = a weekly template, per-date overrides (custom hours or day off), per-date extra hours; clients see only free time | dlia-maistriv#h-feat | `../docs/specs/schedule.md:30` | live |
 | B2B: a day has working windows minus breaks (interval day) | dlia-maistriv#h-feat | `../docs/specs/schedule.md:33` | live |
 | B2B: the master calendar shows a day, 3 days or a week | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:7781` | live |
