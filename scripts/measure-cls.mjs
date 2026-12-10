@@ -62,7 +62,8 @@ async function measure(route, width, height, motion) {
     await page.goto(base + route, { waitUntil: "load" });
     await page.evaluate(async () => {
       await document.fonts.ready;
-      await Promise.all(document.getAnimations().filter((a) => a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
+      // time-based animations only: a scroll-driven one (the header track edge fade, `animation-timeline: scroll()`) never finishes on its own
+      await Promise.all(document.getAnimations().filter((a) => a.timeline instanceof DocumentTimeline && a.effect?.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => {})));
       while (performance.now() - window.__lastShift < 300) await new Promise((r) => setTimeout(r, 50)); // quiet window, not a fixed wait
     });
     return await page.evaluate(() => window.__cls);

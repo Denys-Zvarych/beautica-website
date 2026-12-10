@@ -303,17 +303,17 @@ const playLinks = (html) => [...html.matchAll(/<a\b[^>]*href="https:\/\/play\.go
 const APP_LINK_ROUTES = ["/invite/accept?token=abc123", `/bookings/${TOKEN}`, `/bookings/${TOKEN}/review`];
 
 describe("Google Play link", () => {
-  test("/ has three Play links (header chip + burger-menu button + closing band button, no hero chip): exact href, label from uk.json, noopener, store_click data attrs", async () => {
+  test("/ has two Play links (header chip + closing band button, no hero chip): exact href, label from uk.json, noopener, store_click data attrs", async () => {
     const { body } = await rawRequest("/");
     const links = playLinks(body);
-    assert.equal(links.length, 3);
+    assert.equal(links.length, 2);
     for (const l of links) {
       assert.ok(l.includes(`href="${PLAY_URL.replace(/&/g, "&amp;")}"`), l);
       assert.match(l, /rel="noopener noreferrer"/);
       assert.match(l, /data-event="store_click"/);
       assert.match(l, /data-store="google_play"/);
     }
-    assert.deepEqual(links.map((l) => /data-placement="(\w+)"/.exec(l)[1]).sort(), ["header", "home_band", "menu"]);
+    assert.deepEqual(links.map((l) => /data-placement="(\w+)"/.exec(l)[1]).sort(), ["header", "home_band"]);
     assert.ok(body.includes(`>${uk.index.getGooglePlay}<`) || body.includes(uk.index.getGooglePlay));
   });
 
@@ -492,8 +492,8 @@ describe("phase 071: home umbrella page (WEB-11)", () => {
     const body = await home();
     for (const [name, block] of [["header", /<header[\s\S]*?<\/header>/], ["footer", /<footer[\s\S]*?<\/footer>/]]) {
       const cur = [...block.exec(body)[0].matchAll(/<a\b([^>]*aria-current="page"[^>]*)>([\s\S]*?)<\/a>/g)].map((m) => [/href="([^"]*)"/.exec(m[1])[1], strip(m[2]).trim()]);
-      // header: the tab + the burger-menu row (W076); footer: one row
-      assert.deepEqual(cur, name === "header" ? [["/", uk.nav.home], ["/", uk.nav.home]] : [["/", uk.footer.home]], name);
+      // header: the tab only (W077); footer: one row
+      assert.deepEqual(cur, name === "header" ? [["/", uk.nav.home]] : [["/", uk.footer.home]], name);
     }
   });
 

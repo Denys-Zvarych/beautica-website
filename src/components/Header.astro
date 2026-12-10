@@ -3,9 +3,9 @@ import LogoTile from "./LogoTile.astro";
 import { t } from "../i18n/t";
 
 interface Props {
-  /** The info pages put a HeaderActions (at most 3 links + the store chip) into the default slot and set this, which switches the wordmark to its compact size. Below 768 px HeaderActions `menu` draws a `<details>` burger sheet (works without JS); from 768 px the tab track. WEB-85, W076. Default off. */
+  /** The info pages put a HeaderActions (at most 3 links + the store chip) into the default slot and set this, which switches the wordmark to its compact size. From 320 px HeaderActions draws the logo + store row and the tab track (no burger; below 768 px the track may scroll inside itself). WEB-85, W077. Default off. */
   actions?: boolean;
-  /** Tab header (phase 069): the bar sticks to the top; below 768 px the whole 64 px row pins; 768-1023 px row 1 (logo + store button) scrolls away and only the tab row stays pinned. Default off. */
+  /** Tab header (phase 069): the bar sticks to the top; below 1024 px row 1 (logo + store button) scrolls away and only the tab row stays pinned. Default off. */
   sticky?: boolean;
 }
 
@@ -42,7 +42,7 @@ const { actions = false, sticky = false } = Astro.props;
   }
   .sticky {
     position: sticky;
-    top: 0; /* below 768 px the whole one-row header pins (W076) */
+    top: calc((var(--vt-touch-min) + var(--vt-space-sm) + env(safe-area-inset-top, 0px)) * -1); /* row 1 scrolls away, the tab row pins (W077) */
     z-index: 10;
     background: var(--vt-color-base);
     border-bottom: var(--vt-app-hair) solid var(--vt-color-base-emphasis);

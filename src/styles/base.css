@@ -88,11 +88,6 @@ a {
   }
 }
 
-/* W076 phone layer. --hdr-strip = the pinned strip: 8 + 48 + 8 + hairline (every width). */
-:root {
-  --hdr-strip: calc(var(--vt-touch-min) + var(--vt-space-md) + var(--vt-app-hair));
-}
-
 /* Text classes (VelvetText). */
 .vt-wordmark {
   font-family: var(--vt-font-display);

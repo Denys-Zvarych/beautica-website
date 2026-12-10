@@ -1,5 +1,6 @@
-// Phase 076 (WEB-85/86, W076) phone layer in Chromium on localhost: burger menu flow, no-JS fallback, landscape sheet, footer B geometry,
-// handshake A, overflow at 320/360/414, axe with the menu open, text-wrap scoping. Copy comes from uk.json. Waits are on conditions only.
+// Phase 077 (WEB-85/86, W077) phone header in Chromium on localhost: no burger below 768 px, the same 4-tab track on its own pinned row (12 / 13 / 14 px),
+// the track scrolling inside itself at 320 px with the current tab in view, no help links in the header (footer only), 768 px and up unchanged.
+// Plus the W076 phone layer that stays: footer B, handshake A, page overflow, swipe tracks, viewport-fit, Nunito Latin. Copy comes from uk.json. Waits are on conditions only.
 // The static markup of tabs / footer lists (HTTP) is in tests/ia-chrome.test.mjs; the header row layout is in tests/header-showcase.test.mjs.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -16,9 +17,14 @@ before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
 const GUIDE = "/porady/yak-zapysatysia-do-maistra-onlain";
-const MENU_ROUTES = ["/", "/dlia-kliientiv", "/porady"];
 const INFO_ROUTES = ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady", GUIDE, "/privacy"];
 const FOOTER_ROUTES = [...INFO_ROUTES, "/terms", "/support", "/delete-account"];
+const TABS = [
+  { href: "/", label: uk.nav.home },
+  { href: "/dlia-kliientiv", label: uk.nav.clients },
+  { href: "/dlia-maistriv", label: uk.nav.masters },
+  { href: "/porady", label: uk.guides.navGuides },
+];
 
 async function withPage(opts, fn) {
   const { context, page, problems } = await open(browser, opts);
@@ -30,163 +36,212 @@ async function withPage(opts, fn) {
   }
 }
 
-const burger = (page) => page.locator("header.site-header summary.burger");
-const rows = (page) => page.locator("details.menu .menu-sheet a[href]");
+const links = (page) => page.locator("header.site-header .aud .seg-link");
+const noSideScroll = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+/** The bundled module centres the current tab once on load: wait for the condition (tab fully inside the track), never a fixed sleep. */
+const currentInView = (page) =>
+  page.waitForFunction(() => {
+    const seg = document.querySelector("header.site-header .seg");
+    const a = seg?.querySelector('[aria-current="page"]');
+    if (!a) return false;
+    const s = seg.getBoundingClientRect();
+    const r = a.getBoundingClientRect();
+    return r.left >= s.left - 0.5 && r.right <= s.right + 0.5;
+  });
 
-/** Open the menu with a real click and wait until the script has finished its toggle handling (aria-expanded + focus in the sheet). */
-async function openMenu(page) {
-  await burger(page).waitFor();
-  // The toggle handler is a bundled module: wait for it to have run (it sets aria-expanded="false" on load) before the click.
-  await page.waitForFunction(() => document.querySelector("summary.burger")?.getAttribute("aria-expanded") === "false");
-  await burger(page).click();
-  await page.waitForFunction(() => document.querySelector("summary.burger").getAttribute("aria-expanded") === "true");
-}
-const activeInSheet = (page) => page.evaluate(() => !!document.activeElement?.closest("details.menu .menu-sheet"));
-const activeIsBurger = (page) => page.evaluate(() => document.activeElement === document.querySelector("summary.burger"));
-const settled = (page) => page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)).then(() => true));
-
-describe("burger menu @360 (WEB-85, W076)", () => {
-  for (const path of MENU_ROUTES) {
-    test(`${path}: a click opens the sheet, aria-expanded is true and focus moves to the first row`, async () => {
-      await withPage({ width: 360 }, async (page) => {
-        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-        await openMenu(page);
-        assert.equal(await page.locator("details.menu").evaluate((d) => d.open), true);
-        assert.equal(await activeInSheet(page), true, "focus is not in the sheet");
-        assert.equal(await page.evaluate(() => document.activeElement === document.querySelector(".menu-sheet a[href]")), true, "focus is not on the first row");
-      });
-    });
-
-    test(`${path}: Tab and Shift+Tab never leave burger + sheet; Tab from the last row goes to the burger, Shift+Tab from the burger to the last row`, async () => {
-      await withPage({ width: 360 }, async (page) => {
-        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-        await openMenu(page);
-        const n = await rows(page).count();
-        const inside = () => page.evaluate(() => !!document.activeElement?.closest("details.menu"));
-        for (let i = 0; i < n + 3; i++) {
-          await page.keyboard.press("Tab");
-          assert.equal(await inside(), true, `Tab #${i + 1} left the menu`);
-        }
-        for (let i = 0; i < n + 3; i++) {
-          await page.keyboard.press("Shift+Tab");
-          assert.equal(await inside(), true, `Shift+Tab #${i + 1} left the menu`);
-        }
-        await rows(page).nth(n - 1).focus();
-        await page.keyboard.press("Tab");
-        assert.equal(await activeIsBurger(page), true, "Tab from the last row did not wrap to the burger");
-        await page.keyboard.press("Shift+Tab");
-        assert.equal(await page.evaluate(() => document.activeElement === [...document.querySelectorAll(".menu-sheet a[href]")].at(-1)), true, "Shift+Tab from the burger did not wrap to the last row");
-      });
-    });
-
-    test(`${path}: Esc closes the sheet, focus returns to the burger, nothing stays inert`, async () => {
-      await withPage({ width: 360 }, async (page) => {
-        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-        await openMenu(page);
-        await page.keyboard.press("Escape");
-        await page.waitForFunction(() => document.querySelector("summary.burger").getAttribute("aria-expanded") === "false");
-        assert.equal(await page.locator("details.menu").evaluate((d) => d.open), false);
-        assert.equal(await activeIsBurger(page), true, "focus did not return to the burger");
-        assert.equal(await page.locator("[inert]").count(), 0, "an element stayed inert");
-      });
-    });
-
-    test(`${path}: a tap on the scrim closes the sheet and returns focus to the burger`, async () => {
-      await withPage({ width: 360, height: 800 }, async (page) => {
-        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-        await openMenu(page);
-        await settled(page);
-        const sheet = await page.locator(".menu-sheet").boundingBox();
-        assert.ok(sheet.y + sheet.height < 790, `the sheet fills the screen, no scrim to tap: ${JSON.stringify(sheet)}`);
-        await page.mouse.click(180, 795);
-        await page.waitForFunction(() => document.querySelector("summary.burger").getAttribute("aria-expanded") === "false");
-        assert.equal(await activeIsBurger(page), true);
-      });
-    });
-
-    test(`${path}: the current row carries aria-current, every row and the burger are >= 48x48, group labels are not focusable`, async () => {
-      await withPage({ width: 360 }, async (page) => {
-        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-        await openMenu(page);
-        await settled(page);
-        const cur = page.locator('.menu-sheet a[aria-current="page"]');
-        assert.equal(await cur.count(), 1, "exactly one current row");
-        assert.equal(await cur.getAttribute("href"), path);
-        const boxes = await rows(page).evaluateAll((as) => as.map((a) => { const r = a.getBoundingClientRect(); return { href: a.getAttribute("href"), w: r.width, h: r.height }; }));
-        assert.equal(boxes.length, 7, "4 section rows + 2 help rows + the store button");
-        for (const b of boxes) assert.ok(Math.round(b.w) >= 48 && Math.round(b.h) >= 48, `row ${b.href} is ${b.w}x${b.h}`);
-        const bb = await burger(page).boundingBox();
-        assert.ok(Math.round(bb.width) >= 48 && Math.round(bb.height) >= 48, `burger ${bb.width}x${bb.height}`);
-        const heads = await page.locator(".menu-sheet h2.grp-h").evaluateAll((hs) => hs.map((h) => ({ text: h.textContent.trim(), attr: h.hasAttribute("tabindex"), tabIndex: h.tabIndex })));
-        assert.deepEqual(heads.map((h) => h.text), [uk.footer.groupPages, uk.footer.groupHelp]);
-        for (const h of heads) assert.ok(!h.attr && h.tabIndex < 0, `group label «${h.text}» is focusable`);
+describe("no burger below 768 px: the tab track is the header's row 2 (WEB-85, W077)", () => {
+  for (const width of [320, 360, 400, 767]) {
+    test(`@${width} /: no details / summary / .burger / #menu-sheet; row 2 is visible with the 4 tabs in order`, async () => {
+      await withPage({ width }, async (page) => {
+        await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+        await links(page).first().waitFor({ state: "visible" });
+        assert.equal(await page.locator("header.site-header details, header.site-header summary, .burger, #menu-sheet, details.menu").count(), 0, "burger/menu markup present");
+        assert.equal(await page.locator("header.site-header .aud").isVisible(), true, ".aud hidden");
+        const hrefs = await links(page).evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+        assert.deepEqual(hrefs, TABS.map((x) => x.href));
+        const texts = await links(page).evaluateAll((as) => as.map((a) => a.innerText.replace(/ /g, " ").trim()));
+        TABS.forEach((x, i) => assert.ok(texts[i].startsWith(x.label), `tab ${i}: «${texts[i]}»`));
+        // row 1 (logo + store) sits above row 2 (tabs)
+        const brand = await page.locator("header.site-header .brand").first().boundingBox();
+        const aud = await page.locator("header.site-header .aud").boundingBox();
+        assert.ok(aud.y >= brand.y + brand.height - 1, `tabs are not on their own row: ${JSON.stringify({ brand, aud })}`);
       });
     });
   }
 
-  test("/: tapping «Клієнтам» navigates to /dlia-kliientiv, the menu there is closed and that row is current when reopened", async () => {
-    await withPage({ width: 360 }, async (page) => {
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await openMenu(page);
-      await settled(page);
-      await page.locator('.menu-sheet a[href="/dlia-kliientiv"]').click();
-      await page.waitForURL(BASE + "/dlia-kliientiv");
-      await burger(page).waitFor();
-      assert.equal(await page.locator("details.menu").evaluate((d) => d.open), false, "the menu is open after navigation");
-      assert.equal(await page.locator("[inert]").count(), 0);
-      await openMenu(page);
-      assert.equal(await page.locator('.menu-sheet a[aria-current="page"]').getAttribute("href"), "/dlia-kliientiv");
-    });
+  test("@360 /: «Майстрам і салонам» only from 600 px", async () => {
+    for (const [width, more] of [[599, false], [600, true]]) {
+      await withPage({ width }, async (page) => {
+        await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+        assert.equal(await page.locator(".seg-more").first().isVisible(), more, `@${width}`);
+      });
+    }
   });
+});
 
-  test("/: resizing to 768 closes the open menu, hides the burger and shows the tab track", async () => {
-    await withPage({ width: 360 }, async (page) => {
+describe("tab type size and tap boxes (W077)", () => {
+  const SIZES = [[320, "12px"], [360, "12px"], [399, "12px"], [400, "13px"], [767, "13px"], [768, "14px"], [1280, "14px"]];
+  for (const [width, px] of SIZES)
+    test(`@${width}: tab text is ${px}`, async () => {
+      await withPage({ width }, async (page) => {
+        await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+        const sizes = await links(page).evaluateAll((as) => as.map((a) => getComputedStyle(a).fontSize));
+        assert.deepEqual(sizes, [px, px, px, px]);
+      });
+    });
+
+  for (const width of [320, 360, 767])
+    test(`@${width}: every tab box is >= 48x48 and the visible pill (::before) is 40 px tall`, async () => {
+      await withPage({ width }, async (page) => {
+        await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+        const boxes = await links(page).evaluateAll((as) => as.map((a) => { const r = a.getBoundingClientRect(); return { w: r.width, h: r.height, pill: getComputedStyle(a, "::before").height }; }));
+        for (const b of boxes) {
+          assert.ok(Math.round(b.w) >= 48 && Math.round(b.h) >= 48, `tab box ${b.w}x${b.h}`);
+          assert.equal(b.pill, "40px", "pill height");
+        }
+      });
+    });
+
+  test("@768 and @1280: the pill pseudo-element is off (the 768 px header is unchanged: current tab paints on the link)", async () => {
+    for (const width of [768, 1280]) {
+      await withPage({ width }, async (page) => {
+        await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+        const r = await page.locator('header.site-header .seg-link[aria-current="page"]').evaluate((a) => ({ content: getComputedStyle(a, "::before").content, bg: getComputedStyle(a).backgroundImage }));
+        assert.equal(r.content, "none", `@${width}`);
+        assert.match(r.bg, /gradient/, `@${width}: current tab has no gradient on the link`);
+      });
+    }
+  });
+});
+
+describe("the track scrolls inside itself, never the page (W077)", () => {
+  for (const path of ["/porady", GUIDE])
+    test(`@320 ${path}: the track overflows, the current «${uk.guides.navGuides}» tab ends up fully inside it, hidden scrollbar + snap, page does not scroll sideways`, async () => {
+      await withPage({ width: 320 }, async (page) => {
+        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
+        await currentInView(page);
+        const seg = await page.locator("header.site-header .seg").evaluate((s) => ({ sw: s.scrollWidth, cw: s.clientWidth, left: s.scrollLeft, snap: getComputedStyle(s).scrollSnapType, bar: getComputedStyle(s).scrollbarWidth }));
+        assert.ok(seg.sw > seg.cw, `the track does not overflow at 320 (${seg.sw} <= ${seg.cw})`);
+        assert.ok(seg.left > 0, "the current tab was not scrolled into view");
+        assert.match(seg.snap, /^x( proximity)?$/, "snap must be x proximity (serialised «x»), not mandatory");
+        assert.equal(seg.bar, "none");
+        assert.equal(await page.locator('header.site-header [aria-current="page"]').innerText(), uk.guides.navGuides);
+        assert.ok(await noSideScroll(page), "page scrolls sideways");
+      });
+    });
+
+  for (const width of [360, 414])
+    test(`@${width} /porady: the track does not overflow`, async () => {
+      await withPage({ width }, async (page) => {
+        await page.goto(BASE + "/porady", { waitUntil: "domcontentloaded" });
+        await links(page).first().waitFor({ state: "visible" });
+        assert.equal(await page.locator("header.site-header .seg").evaluate((s) => s.scrollWidth > s.clientWidth), false);
+        assert.ok(await noSideScroll(page));
+      });
+    });
+
+  test("@320 without JS: the page does not scroll sideways, scrolling the track to its end reveals «Поради», every tab has an href", async () => {
+    await withPage({ width: 320, javaScriptEnabled: false }, async (page) => {
       await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await openMenu(page);
-      await page.setViewportSize({ width: 768, height: 800 });
-      await page.waitForFunction(() => !document.querySelector("details.menu").open);
-      await burger(page).waitFor({ state: "hidden" });
-      await page.locator("header.site-header .seg").waitFor({ state: "visible" });
-      assert.equal(await page.locator("[inert]").count(), 0, "an element stayed inert after the resize");
+      assert.ok(await noSideScroll(page), "page scrolls sideways");
+      assert.deepEqual(await links(page).evaluateAll((as) => as.map((a) => a.getAttribute("href"))), TABS.map((x) => x.href));
+      const last = links(page).last();
+      await page.locator("header.site-header .seg").evaluate((s) => { s.scrollLeft = s.scrollWidth; });
+      await page.waitForFunction(() => {
+        const seg = document.querySelector("header.site-header .seg");
+        const r = seg.lastElementChild.getBoundingClientRect();
+        const s = seg.getBoundingClientRect();
+        return r.left >= s.left - 0.5 && r.right <= s.right + 0.5;
+      });
+      assert.equal((await last.innerText()).trim(), uk.guides.navGuides);
     });
   });
 });
 
-describe("burger menu without JS (details fallback)", () => {
-  test("/: the summary opens and closes the sheet, the 6 rows and the store button are present, nothing is inert", async () => {
-    await withPage({ width: 360, javaScriptEnabled: false }, async (page) => {
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await burger(page).click();
-      await page.waitForFunction(() => document.querySelector("details.menu").open);
-      await page.locator(".menu-sheet").waitFor({ state: "visible" });
-      const hrefs = await rows(page).evaluateAll((as) => as.map((a) => a.getAttribute("href")));
-      assert.deepEqual(hrefs.slice(0, 6), ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady", "/support", "/delete-account"]);
-      assert.ok(hrefs.length >= 7, "the store button is missing from the sheet");
-      assert.equal(await page.locator('.menu-sheet [data-placement="menu"]').count(), 1);
-      assert.equal(await page.locator("[inert]").count(), 0);
-      await burger(page).click();
-      await page.waitForFunction(() => !document.querySelector("details.menu").open);
+describe("aria-current on the right tab (WEB-85)", () => {
+  const CASES = [["/", "/"], ["/dlia-kliientiv", "/dlia-kliientiv"], ["/dlia-maistriv", "/dlia-maistriv"], ["/porady", "/porady"], [GUIDE, "/porady"], ["/privacy", null], ["/terms", null], ["/support", null], ["/delete-account", null]];
+  test(`${CASES.length} pages @360: exactly the expected tab is current, none on legal pages`, async () => {
+    await withPage({ width: 360 }, async (page) => {
+      for (const [path, cur] of CASES) {
+        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
+        const got = await page.locator('header.site-header .seg-link[aria-current="page"]').evaluateAll((as) => as.map((a) => a.getAttribute("href")));
+        assert.deepEqual(got, cur ? [cur] : [], path);
+      }
     });
   });
 });
 
-describe("burger sheet in landscape 740x360", () => {
-  test("/: the sheet scrolls inside itself and the store button can be reached; the page does not scroll sideways", async () => {
-    await withPage({ width: 740, height: 360 }, async (page) => {
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await openMenu(page);
-      await settled(page);
-      const sheet = await page.locator(".menu-sheet").evaluate((el) => ({ oy: getComputedStyle(el).overflowY, sh: el.scrollHeight, ch: el.clientHeight }));
-      assert.equal(sheet.oy, "auto");
-      assert.ok(sheet.sh > sheet.ch, `the sheet fits without scrolling, nothing to test (${sheet.sh} <= ${sheet.ch})`);
-      const store = page.locator('.menu-sheet [data-placement="menu"]');
-      await store.scrollIntoViewIfNeeded();
-      const b = await store.boundingBox();
-      const s = await page.locator(".menu-sheet").boundingBox();
-      assert.ok(b.y >= s.y - 1 && b.y + b.height <= s.y + s.height + 1 && b.y + b.height <= 360, `store button not reachable inside the sheet: ${JSON.stringify({ b, s })}`);
-      assert.ok(Math.round(b.height) >= 48, `store button ${b.height}px tall`);
-      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), "horizontal page scroll");
+describe("no help links in the header at any width, both stay in the footer (WEB-85/86, W077)", () => {
+  for (const width of [360, 1280])
+    test(`@${width}: header has no /support or /delete-account link; the footer has both on ${FOOTER_ROUTES.length} pages`, async () => {
+      await withPage({ width }, async (page) => {
+        for (const path of FOOTER_ROUTES) {
+          await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
+          assert.equal(await page.locator('.site-header a[href="/support"], .site-header a[href="/delete-account"]').count(), 0, `${path}: help link in the header`);
+          assert.equal(await page.locator('footer.site-footer a[href="/support"]').count(), 1, `${path}: footer support`);
+          assert.equal(await page.locator('footer.site-footer a[href="/delete-account"]').count(), 1, `${path}: footer delete-account`);
+        }
+      });
     });
+});
+
+describe("sticky: row 1 scrolls away, the tab row stays pinned (W077)", () => {
+  test("@360 /: after scrolling 600 px the tab row top is at the viewport top (±1) and the logo is above the viewport", async () => {
+    await withPage({ width: 360 }, async (page) => {
+      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+      await page.waitForLoadState("load");
+      await page.evaluate(() => window.scrollTo(0, 600));
+      await page.waitForFunction(() => window.scrollY >= 590);
+      await page.waitForFunction(() => document.querySelector("header.site-header .brand").getBoundingClientRect().bottom <= 0);
+      const aud = await page.locator("header.site-header .aud").boundingBox();
+      assert.ok(Math.abs(aud.y) <= 1, `.aud top ${aud.y}`);
+      const strip = await page.evaluate(() => document.querySelector("header.site-header").getBoundingClientRect().bottom);
+      assert.ok(strip >= 56 && strip <= 66, `pinned strip ${strip}px (expected ~57)`);
+    });
+  });
+});
+
+describe("reduced motion (W077)", () => {
+  const dur = (page) => page.locator("header.site-header .seg-link").first().evaluate((a) => getComputedStyle(a, "::before").transitionDuration);
+  test("@360 reduce: the pill transition computes 0s", async () => {
+    await withPage({ width: 360, reducedMotion: "reduce" }, async (page) => {
+      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+      assert.ok((await dur(page)).split(",").every((x) => parseFloat(x) === 0), await dur(page));
+    });
+  });
+  test("@360 no-preference: the same pill DOES transition (the check above can fail)", async () => {
+    await withPage({ width: 360, reducedMotion: "no-preference" }, async (page) => {
+      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+      assert.ok((await dur(page)).split(",").some((x) => parseFloat(x) > 0), await dur(page));
+    });
+  });
+});
+
+describe("source and build: the burger is gone for good (W077)", () => {
+  const read = (...p) => readFileSync(join(ROOT, ...p), "utf8");
+  const walkAll = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkAll(join(dir, e.name)) : e.name.endsWith(".html") ? [join(dir, e.name)] : []));
+  const files = () => walkAll(join(ROOT, "dist", "client")).filter((f) => !f.includes("book-steps")); // the booking-steps fragment is not a page
+  test("src: no menu.css, no `menu` prop / burger in HeaderActions, no i18n nav.menu / footer.supportLink keys", () => {
+    assert.throws(() => readFileSync(join(ROOT, "src", "styles", "menu.css")), "menu.css still exists");
+    assert.doesNotMatch(read("src", "components", "Layout.astro"), /menu\.css|menuCss/);
+    const hdr = read("src", "components", "HeaderActions.astro").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+    assert.doesNotMatch(hdr, /<details\b|burger|menu-sheet|has-menu/);
+    assert.doesNotMatch(hdr, /\bmenu\b\s*[=,}]/, "a `menu` prop is still destructured");
+    assert.equal(uk.nav.menu, undefined, "nav.menu");
+    assert.equal(uk.footer.supportLink, undefined, "footer.supportLink");
+  });
+  test("build: no page carries the burger, the menu sheet, placement=menu or an inline script (the track script is a bundled module)", () => {
+    const all = files();
+    assert.ok(all.length > 10);
+    for (const f of all) {
+      const html = readFileSync(f, "utf8");
+      assert.doesNotMatch(html, /class="[^"]*\b(burger|menu-sheet|menu-scrim)\b|id="menu-sheet"|data-placement="menu"|\.menu-scrim/, `${f}: burger / menu leftovers`);
+      const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter(([, a, b]) => !/\bsrc=/.test(a) && !/ld\+json/.test(a) && b.trim());
+      assert.deepEqual(inline.map((m) => m[2].slice(0, 50)), [], `${f}: inline script`);
+      assert.doesNotMatch(html, /\son[a-z]+="/, `${f}: on*= attribute`);
+    }
+    const home = readFileSync(join(ROOT, "dist", "client", "index.html"), "utf8");
+    assert.match(home, /<script[^>]*type="module"[^>]*src="\/_astro\/[^"]+\.js"|<script[^>]*src="\/_astro\/[^"]+\.js"[^>]*type="module"/, "/ has no bundled module script");
   });
 });
 
@@ -252,38 +307,17 @@ describe("handshake A on / (W076)", () => {
 });
 
 describe("no horizontal overflow on the changed routes", () => {
-  // Pages without a burger (404, the SSR booking link page) are checked closed only; the others closed and open.
-  const NO_MENU = ["/404", "/book/oksana-ab12"];
+  const OTHER = ["/404", "/book/oksana-ab12"];
   const sizes = [{ width: 320 }, { width: 360 }, { width: 414 }, { width: 740, height: 360 }];
   for (const size of sizes) {
-    test(`@${size.width}x${size.height ?? "default"}: ${INFO_ROUTES.length} menu routes closed and open + ${NO_MENU.length} routes without a menu: scrollWidth <= innerWidth`, async () => {
+    test(`@${size.width}x${size.height ?? "default"}: ${INFO_ROUTES.length} header routes + ${OTHER.length} others: scrollWidth <= innerWidth`, async () => {
       await withPage(size, async (page) => {
         // the /book fixture shows the master's photo from the mock media origin: answer it locally (a 1x1 PNG) so the page renders with no console error
         await page.context().route("https://media.beautica.test/**", (r) => r.fulfill({ status: 200, contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR4nGNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=", "base64") }));
-        const over = () => page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: window.innerWidth }));
-        for (const path of INFO_ROUTES) {
+        for (const path of [...INFO_ROUTES, ...OTHER]) {
           await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
           await page.waitForLoadState("load");
-          let m = await over();
-          assert.ok(m.sw <= m.vw, `${path} closed: ${m.sw} > ${m.vw}`);
-          await openMenu(page);
-          await settled(page);
-          m = await over();
-          assert.ok(m.sw <= m.vw, `${path} open: ${m.sw} > ${m.vw}`);
-          const sheet = await page.locator(".menu-sheet").boundingBox();
-          assert.ok(sheet.x >= 0 && sheet.x + sheet.width <= size.width + 0.5, `${path}: the sheet leaves the viewport ${JSON.stringify(sheet)}`);
-          if (size.height) {
-            // landscape: the open sheet scrolls inside itself and its last element can be reached
-            const last = page.locator(".menu-sheet a[href]").last();
-            await last.scrollIntoViewIfNeeded();
-            const b = await last.boundingBox();
-            assert.ok(b.y >= 0 && b.y + b.height <= size.height + 0.5, `${path}: the last sheet element is out of reach ${JSON.stringify(b)}`);
-          }
-        }
-        for (const path of NO_MENU) {
-          await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-          await page.waitForLoadState("load");
-          const m = await over();
+          const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, vw: window.innerWidth }));
           assert.ok(m.sw <= m.vw, `${path}: ${m.sw} > ${m.vw}`);
         }
       });
@@ -291,15 +325,16 @@ describe("no horizontal overflow on the changed routes", () => {
   }
 });
 
-describe("axe with the menu open", () => {
-  test("/ @360x360: no violations (WCAG 2 A/AA + best-practice)", async () => {
-    await withPage({ width: 360, height: 360 }, async (page) => {
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await openMenu(page);
-      await settled(page); // axe reads the live colours: wait for the fade to finish
-      await page.evaluate(AXE);
-      const r = await page.evaluate(() => axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] }));
-      assert.deepEqual(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")}`), []);
+describe("axe on the phone header", () => {
+  test("/ @320 and /porady @320 (overflowing track): no violations (WCAG 2 A/AA + best-practice)", async () => {
+    await withPage({ width: 320 }, async (page) => {
+      for (const path of ["/", "/porady"]) {
+        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
+        if (path === "/porady") await currentInView(page);
+        await page.evaluate(AXE);
+        const r = await page.evaluate(() => axe.run(document.querySelector("header.site-header"), { runOnly: ["wcag2a", "wcag2aa", "wcag21aa", "best-practice"] })); // header only: the page body is mid reveal-fade
+        assert.deepEqual(r.violations.map((v) => `${v.id}: ${v.nodes.slice(0, 2).map((n) => n.target.join(" ")).join(" | ")}`), [], path);
+      }
     });
   });
 });
@@ -400,65 +435,6 @@ describe("home hero posters (check 12, decision D2)", () => {
   });
 });
 
-describe("reduced motion (check 13)", () => {
-  const durations = (page) =>
-    page.evaluate(() => {
-      const d = (sel) => {
-        const cs = getComputedStyle(document.querySelector(sel));
-        return { anim: cs.animationDuration, trans: cs.transitionDuration };
-      };
-      return {
-        sheet: d("details.menu .menu-sheet"),
-        scrim: d("details.menu .menu-scrim"),
-        burger: d("summary.burger"),
-        lines: d("summary.burger .burger-lines i"),
-        row: d("details.menu .menu-sheet .ln"),
-        cta: d("details.menu .menu-sheet .menu-dl .cta"),
-      };
-    });
-  const zero = (v) => v.split(",").every((x) => parseFloat(x) === 0);
-  test("/ @360 with prefers-reduced-motion: reduce the sheet, scrim, burger, rows and store CTA compute 0s animation and transition", async () => {
-    await withPage({ width: 360, reducedMotion: "reduce" }, async (page) => {
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await openMenu(page);
-      const d = await durations(page);
-      for (const [k, v] of Object.entries(d)) assert.ok(zero(v.anim) && zero(v.trans), `${k}: ${JSON.stringify(v)}`);
-    });
-  });
-  test("/ @360 the same elements DO animate without the preference (the check above can fail)", async () => {
-    await withPage({ width: 360, reducedMotion: "no-preference" }, async (page) => {
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await openMenu(page);
-      const d = await durations(page);
-      assert.ok(!zero(d.sheet.anim) && !zero(d.scrim.anim), "sheet and scrim fade");
-      assert.ok(!zero(d.row.trans) && !zero(d.lines.trans), "rows and burger lines transition");
-    });
-  });
-});
-
-describe("pressed menu row under reduced motion (W076 menu.css .ln:active)", () => {
-  const pressed = async (reducedMotion) => {
-    let out;
-    await withPage({ width: 360, reducedMotion }, async (page) => {
-      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await openMenu(page);
-      await settled(page);
-      const row = page.locator("details.menu .menu-sheet .ln:not([aria-current])").first();
-      const box = await row.boundingBox();
-      await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-      await page.mouse.down();
-      await row.evaluate((el) => new Promise((ok) => (el.matches(":active") ? ok() : addEventListener("pointerdown", ok, { once: true }))));
-      // reduce: the value is final at once (0s transition); no-preference: wait for the scale to finish (a mid-transition matrix(0.99..) is not the end state)
-      if (reducedMotion === "no-preference") await page.waitForFunction((el) => getComputedStyle(el).transform === "matrix(0.98, 0, 0, 0.98, 0, 0)", await row.elementHandle());
-      out = await row.evaluate((el) => getComputedStyle(el).transform);
-      await page.mouse.up({ button: "left" }).catch(() => {});
-    });
-    return out;
-  };
-  test("reduce: a pressed .ln keeps transform none", async () => assert.equal(await pressed("reduce"), "none"));
-  test("no-preference: the same press scales the row (the check above can fail)", async () => assert.match(await pressed("no-preference"), /^matrix\(0\.98, 0, 0, 0\.98/));
-});
-
 describe("Nunito Latin arrives after window load on the image-LCP pages (phase 076 deferLatin)", () => {
   for (const path of ["/", "/dlia-kliientiv", "/dlia-maistriv"])
     test(`${path}: after load the Latin face is loaded, and it was requested no earlier than the load event`, async () => {
@@ -475,66 +451,4 @@ describe("Nunito Latin arrives after window load on the image-LCP pages (phase 0
         for (const s of t.latin) assert.ok(s >= t.loadStart, `Nunito Latin requested at ${s} ms, before load (${t.loadStart} ms)`);
       });
     });
-});
-
-describe("menu markup and moved CSS (check 14)", () => {
-  // Inline <script> / on*= on every built page is already guarded by static-build.test.mjs (« CSP-safe markup »); here: the menu itself.
-  const DIST = join(ROOT, "dist", "client");
-  const walk = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walk(join(dir, e.name)) : e.name.endsWith(".html") ? [join(dir, e.name)] : []));
-  const pages = walk(DIST).filter((f) => !f.includes("book-steps"));
-  const hasMenu = (html) => /<details[^>]*class="[^"]*\bmenu\b/.test(html);
-  test("every built page that renders the burger menu inlines menu.css after the content; pages without a menu render no <details> menu", () => {
-    const withMenu = [];
-    for (const f of pages) {
-      const html = readFileSync(f, "utf8");
-      const css = html.lastIndexOf(".menu-scrim{position:fixed");
-      if (hasMenu(html)) {
-        withMenu.push(f);
-        assert.ok(css > html.indexOf("<main") && css > -1, `${f}: menu.css missing or inlined before <main>`);
-      } else assert.equal(css, -1, `${f}: menu.css without a menu`);
-    }
-    assert.ok(withMenu.length >= MENU_ROUTES.length + 3, `only ${withMenu.length} pages render the menu`);
-  });
-  test("the menu rules apply on every served menu page @360 (the open sheet is absolutely positioned, the scrim is fixed)", async () => {
-    await withPage({ width: 360 }, async (page) => {
-      for (const path of FOOTER_ROUTES) {
-        await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
-        await openMenu(page);
-        const pos = await page.evaluate(() => [getComputedStyle(document.querySelector(".menu-sheet")).position, getComputedStyle(document.querySelector(".menu-scrim")).position]);
-        assert.deepEqual(pos, ["absolute", "fixed"], path);
-      }
-    });
-  });
-  test("/404 renders no burger menu", async () => {
-    const html = await (await fetch(BASE + "/404")).text();
-    assert.equal(hasMenu(html), false);
-  });
-});
-
-describe("HeaderActions `menu` prop is additive and the built pages stay CSP-clean (check 14)", () => {
-  const src = readFileSync(join(ROOT, "src", "components", "HeaderActions.astro"), "utf8");
-  test("source: `menu` defaults to false and the <details> is only emitted behind it", () => {
-    assert.match(src, /const \{[^}]*\bmenu = false\b[^}]*\} = Astro\.props/, "menu must default to false");
-    const markup = src.replace(/^\/\/.*$/gm, "").replace(/\/\*\*[\s\S]*?\*\//g, "").replace(/\/\/ .*$/gm, "");
-    const details = [...markup.matchAll(/<details\b/g)].length;
-    assert.equal(details, 1, "exactly one <details> in the template");
-    assert.match(src, /menu && \(\s*<details\b/, "the <details> is not guarded by `menu`");
-    assert.doesNotMatch(src, /<script[^>]*is:inline/, "the menu script must be bundled, not inline");
-  });
-  test("built HTML: every page carries no inline <script> except application/ld+json and no on*= attribute (the menu script is a bundled module)", () => {
-    const walkAll = (dir) => readdirSync(dir, { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? walkAll(join(dir, e.name)) : e.name.endsWith(".html") ? [join(dir, e.name)] : []));
-    const files = walkAll(join(ROOT, "dist", "client")).filter((f) => !f.includes("book-steps")); // the booking-steps fragment is not a page
-    assert.ok(files.length > 10);
-    let withModule = 0;
-    for (const f of files) {
-      const html = readFileSync(f, "utf8");
-      const inline = [...html.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/g)].filter(([, a, b]) => !/\bsrc=/.test(a) && !/ld\+json/.test(a) && b.trim());
-      assert.deepEqual(inline.map((m) => m[2].slice(0, 50)), [], `${f}: inline script`);
-      if (/<details[^>]*class="[^"]*\bmenu\b/.test(html)) {
-        assert.match(html, /<script[^>]*type="module"[^>]*src="\/_astro\/[^"]+\.js"|<script[^>]*src="\/_astro\/[^"]+\.js"[^>]*type="module"/, `${f}: the menu page has no bundled module script`);
-        withModule++;
-      }
-    }
-    assert.ok(withModule >= 6, `${withModule} menu pages checked`);
-  });
 });

@@ -59,7 +59,7 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
   image="/og/dlia-maistriv.png"
   imageAlt={t("b2b.h1")}
 >
-  <HeaderActions slot="header-actions" store menu links={siteTabs("masters")} />
+  <HeaderActions slot="header-actions" store links={siteTabs("masters")} />
   <main id="main">
     <div class="vt-container">
       <Hero h1={t("b2b.h1")} lead={t("b2b.lead")} shot={calendarPoster} shotAlt={t("b2b.heroAlt")} placement="b2b_hero" caption={t("b2b.heroCaption")} poster cta />

@@ -65,7 +65,7 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
   image="/og/home.png"
   imageAlt={t("clients.h1")}
 >
-  <HeaderActions slot="header-actions" store menu links={siteTabs("clients")} />
+  <HeaderActions slot="header-actions" store links={siteTabs("clients")} />
   <main id="main">
     <div class="vt-container">
       <Hero h1={t("clients.h1")} lead={t("clients.lead")} shot={filterPoster} shotAlt={t("shots.filter")} placement="clients_hero" poster cta />

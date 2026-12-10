@@ -13,8 +13,7 @@
     "home": "Головна",
     "clients": "Клієнтам",
     "masters": "Майстрам",
-    "mastersMore": "і салонам",
-    "menu": "Меню"
+    "mastersMore": "і салонам"
   },
   "band": {
     "title": "Beautica — безкоштовно в Google Play"
@@ -29,7 +28,6 @@
     "forClients": "Клієнтам",
     "forMasters": "Майстрам і салонам",
     "guides": "Поради",
-    "supportLink": "Як з нами зв'язатися",
     "supportShort": "Підтримка",
     "privacyShort": "Конфіденційність",
     "termsShort": "Умови"
