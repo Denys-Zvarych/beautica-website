@@ -288,7 +288,8 @@ describe("poster gallery", () => {
 // and at most 32 chars; aria-hidden subtrees are exempt but must hold nothing focusable.
 const WEB91_PATHS = ["/", "/dlia-kliientiv", B2B, "/porady"];
 // Phase 072 added B2B (its hero is a `DownloadGroup cta`, phase-072 § Sections row 1); phase 074 adds /porady and the guides.
-const WEB91_STORE_PATHS = ["/", "/dlia-kliientiv", B2B];
+const GUIDE = "/porady/yak-obraty-maistra-manikiuru";
+const WEB91_STORE_PATHS = ["/", "/dlia-kliientiv", B2B, "/porady", GUIDE];
 describe("WEB-91 text size floor", () => {
   for (const width of [320, 360]) {
     for (const path of WEB91_PATHS) {
@@ -332,10 +333,11 @@ describe("WEB-91 text size floor", () => {
           const links = await page.evaluate(() =>
             [...document.querySelectorAll('a[data-event="store_click"]')]
               .filter((a) => !a.closest(".site-header"))
-              .map((a) => ({ id: `${a.tagName.toLowerCase()}.${a.className}`, cta: a.matches(".vt-cta"), pill: a.matches(".vt-pill"), fs: parseFloat(getComputedStyle(a).fontSize) })),
+              .map((a) => ({ id: `${a.tagName.toLowerCase()}.${a.className}`, placement: a.dataset.placement, cta: a.matches(".vt-cta"), pill: a.matches(".vt-pill"), fs: parseFloat(getComputedStyle(a).fontSize) })),
           );
           assert.ok(links.length > 0, "no store_click link outside the header");
           assert.deepEqual(links.filter((l) => !l.cta || l.pill || l.fs < 12), []);
+          if (path.startsWith("/porady")) assert.deepEqual(links.filter((l) => l.placement !== "guide"), [], "guide band keeps placement=guide");
         } finally {
           await context.close();
         }

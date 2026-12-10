@@ -213,7 +213,7 @@ describe("WEB-87 closing band", () => {
     assert.doesNotMatch(hero, /class="phone"|class="body"|class="screen"|class="cam"/, "phone chrome inside the hero poster");
   });
 
-  test("no props = the guide band, unchanged: NeuCard band, h2.vt-heading, two chips (Google Play link + «Скоро в App Store» label) on /porady and a guide", async () => {
+  test("guide pages render `CtaBand cta`: NeuCard band, h2.vt-heading, the Google Play .vt-cta button + «Скоро в App Store» label (no chips) on /porady and a guide", async () => {
     for (const path of ["/porady", (await guideRoutes())[0]]) {
       const body = await html(path);
       const band = /<section class="cta-band"[^>]*aria-labelledby="(h-cta2?)"[\s\S]*?<\/section>/.exec(body)?.[0];
@@ -221,11 +221,13 @@ describe("WEB-87 closing band", () => {
       assert.doesNotMatch(band, /cta-band deep|t-h2|phones/, `${path}: deep face leaked into the guide band`);
       assert.match(band, /class="neu-card[^"]*\bband\b/, `${path}: NeuCard band`);
       assert.match(band, /<h2 class="vt-heading"/);
-      assert.match(band, /<ul class="chips"/);
-      assert.equal((band.match(/<li\b/g) ?? []).length, 2, `${path}: two chips`);
+      assert.doesNotMatch(band, /<ul class="chips"|<li\b|vt-pill/, `${path}: chip markup left in the guide band`);
+      assert.match(band, /<div class="dl"/, `${path}: DownloadGroup cta row`);
       const gp = links(band).filter((l) => /play\.google\.com/.test(l.href ?? ""));
       assert.equal(gp.length, 1, `${path}: one Google Play link`);
       assert.match(gp[0].attrs, /data-placement="guide"/);
+      assert.match(gp[0].attrs, /\bvt-cta\b/, `${path}: Google Play link is a .vt-cta button`);
+      assert.match(band, /<span class="soon"/, `${path}: «Скоро в App Store» label`);
       assert.ok(strip(band).includes(uk.index.soonAppStore));
     }
   });
