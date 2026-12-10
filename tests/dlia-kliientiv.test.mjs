@@ -158,8 +158,55 @@ describe("/dlia-kliientiv images", () => {
     assert.equal(eager.length, 1, "eager content images");
     assert.equal(attr(eager[0], "fetchpriority"), "high");
     assert.ok(/<section class="hero"[\s\S]*?<\/section>/.exec(body)[0].includes(eager[0]), "the eager image is not in the hero");
-    assert.equal(decode(attr(eager[0], "alt")), uk.shots.search);
+    assert.equal(decode(attr(eager[0], "alt")), uk.shots.filter);
     for (const i of content) if (i !== eager[0]) assert.equal(attr(i, "loading"), "lazy", `not lazy: ${i.slice(0, 80)}`);
+  });
+
+  // Poster = the app-screen PNG behind an <img>; its name is the built `_astro/<name>.<hash>.webp` stem.
+  const posters = (html) => {
+    const hero = /<section class="hero"[\s\S]*?<\/section>/.exec(html)?.[0];
+    const how = /<ol class="how-steps[\s\S]*?<\/ol>/.exec(html)?.[0];
+    assert.ok(hero && how, "hero or how-steps block missing");
+    const stem = (i) => /\/_astro\/([A-Za-z0-9-]+)\./.exec(attr(i, "src"))?.[1];
+    const steps = [...how.matchAll(/<li\b[\s\S]*?<\/li>/g)].map((m) => imgs(m[0])[0]);
+    return { hero: imgs(hero)[0], steps, stem };
+  };
+
+  test("hero poster and step 1 come from different source assets (client-02-filter vs client-03-results)", async () => {
+    const { hero, steps, stem } = posters(await page());
+    assert.equal(stem(hero), "client-02-filter");
+    assert.equal(stem(steps[0]), "client-03-results");
+    assert.notEqual(stem(hero), stem(steps[0]));
+  });
+
+  test("step 1 uses the shots.results alt", async () => {
+    const { steps } = posters(await page());
+    assert.equal(steps.length, 3);
+    assert.equal(decode(attr(steps[0], "alt")), uk.shots.results);
+  });
+
+  test("no screen appears twice among the hero, the 3 steps and the 2 closing band shots", async () => {
+    const body = await page();
+    const { hero, steps, stem } = posters(body);
+    const band = imgs(/<section class="cta-band deep"[\s\S]*?<\/section>/.exec(body)?.[0] ?? "");
+    assert.equal(band.length, 2, "band shots");
+    const all = [hero, ...steps, ...band].map(stem);
+    assert.equal(all.length, 6);
+    assert.equal(new Set(all).size, 6, `duplicate screen in ${all.join(", ")}`);
+    const alts = [hero, ...steps].map((i) => attr(i, "alt"));
+    assert.equal(new Set(alts).size, 4, "duplicate poster alt");
+  });
+
+  test("closing band shots are client-home + salon-page (decorative) and repeat no screen from the hero or the 3 steps", async () => {
+    const body = await page();
+    const { hero, steps, stem } = posters(body);
+    const band = /<section class="cta-band deep"[\s\S]*?<\/section>/.exec(body)?.[0];
+    assert.ok(band, "deep band missing");
+    const shots = imgs(band);
+    assert.deepEqual(shots.map(stem), ["client-home", "salon-page"]);
+    for (const s of shots) assert.match(s, /\salt(="")?[\s>]/, "band shot must be decorative (empty alt)");
+    const used = new Set([hero, ...steps].map(stem));
+    for (const s of shots) assert.ok(!used.has(stem(s)), `band shot ${stem(s)} repeats a hero/step screen`);
   });
 
   test("the shared header logo is the only other eager image (documented exclusion)", async () => {
