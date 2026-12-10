@@ -17,12 +17,13 @@ import CtaBand from "../components/CtaBand.astro";
 import { type IconName } from "../components/Icon.astro";
 import { t } from "../i18n/t";
 import { breadcrumbList, webPage } from "../lib/jsonld";
-import search from "../assets/app/play/client-02-search.png";
+import filterPoster from "../assets/app/play/client-02-filter.png";
+import resultsPoster from "../assets/app/play/client-03-results.png";
 import profilePoster from "../assets/app/play/client-04-master-profile.png";
 import pickTimePoster from "../assets/app/play/client-01-pick-time.png";
 import profile from "../assets/app/master-profile.png";
-import searchResults from "../assets/app/search-results.png";
-import pickTime from "../assets/app/pick-time.png";
+import clientHome from "../assets/app/client-home.png";
+import salonPage from "../assets/app/salon-page.png";
 
 const siteUrl = new URL("/", Astro.site as URL).href;
 const url = new URL("/dlia-kliientiv", Astro.site as URL).href;
@@ -34,7 +35,7 @@ const jsonLd = [
   ]),
 ];
 const steps = [
-  { img: search, alt: t("shots.search"), title: t("index.step1") },
+  { img: resultsPoster, alt: t("shots.results"), title: t("index.step1") },
   { img: profilePoster, alt: t("clients.profileAlt"), title: t("index.step2") },
   { img: pickTimePoster, alt: t("shots.pickTime"), title: t("index.step3") },
 ];
@@ -67,7 +68,7 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
   <HeaderActions slot="header-actions" store menu links={siteTabs("clients")} />
   <main id="main">
     <div class="vt-container">
-      <Hero h1={t("clients.h1")} lead={t("clients.lead")} shot={search} shotAlt={t("shots.search")} placement="clients_hero" poster cta />
+      <Hero h1={t("clients.h1")} lead={t("clients.lead")} shot={filterPoster} shotAlt={t("shots.filter")} placement="clients_hero" poster cta />
 
       <section class="section" aria-labelledby="h-how">
         <h2 class="vt-heading" id="h-how">{t("index.howTitle")}</h2>
@@ -122,7 +123,7 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
         </NeuCard>
       </section>
 
-      <CtaBand tone="deep" cta title={t("band.title")} text={t("clients.bandText")} placement="clients_band" shots={[searchResults, pickTime]} />
+      <CtaBand tone="deep" cta title={t("band.title")} text={t("clients.bandText")} placement="clients_band" shots={[clientHome, salonPage]} />
     </div>
   </main>
 </Layout>
