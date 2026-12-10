@@ -88,9 +88,14 @@ a {
   }
 }
 
-/* W076 phone layer. --hdr-strip = the pinned strip: 8 + 48 + 8 + hairline (every width). */
+/* W077 phone layer. --hdr-strip = the pinned strip: 48 + 8 + hairline below 768 px, 8 + 48 + 8 + hairline from 768 px. */
 :root {
-  --hdr-strip: calc(var(--vt-touch-min) + var(--vt-space-md) + var(--vt-app-hair));
+  --hdr-strip: calc(var(--vt-touch-min) + var(--vt-space-sm) + var(--vt-app-hair));
+}
+@media (min-width: 768px) {
+  :root {
+    --hdr-strip: calc(var(--vt-touch-min) + var(--vt-space-md) + var(--vt-app-hair));
+  }
 }
 
 /* Text classes (VelvetText). */

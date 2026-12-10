@@ -14,7 +14,6 @@ import Footer from "./Footer.astro";
 import { t, defaultLocale } from "../i18n/t";
 import Analytics from "./Analytics.astro";
 import footerCss from "../styles/footer.css?raw";
-import menuCss from "../styles/menu.css?raw";
 
 interface Props {
   title: string;
@@ -92,9 +91,8 @@ const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) mu
       </Header>
     )}
     <slot />
-    {/* Below-the-fold rules sit AFTER the content, not in <head>: fewer bytes before the H1 (the burger sheet is closed at first paint, the footer is under the fold). */}
+    {/* Below-the-fold rules sit AFTER the content, not in <head>: fewer bytes before the H1 (the footer is under the fold). */}
     {/* html-validate: <style> in <body> is deliberate (below-fold CSS kept out of the critical path, phase 076 decision); the directives below allow only that rule on only the next element. */}
-    {Astro.slots.has("header-actions") && !hideHeader && (<Fragment><Fragment set:html="<!-- [html-validate-disable-next element-permitted-content -- below-fold CSS kept out of the critical path, phase 076] -->" /><style is:inline set:html={menuCss} /></Fragment>)}
     {!hideFooter && (<Fragment><Fragment set:html="<!-- [html-validate-disable-next element-permitted-content -- below-fold CSS kept out of the critical path, phase 076] -->" /><style is:inline set:html={footerCss} /></Fragment>)}
     {!hideFooter && <Footer current={footerCurrent} />}
   </body>

@@ -48,17 +48,17 @@ const headerState = (page) =>
     };
   });
 
-describe("header tabs (WEB-85, W076): from 768 px all tabs visible, no page horizontal scroll; below 768 the burger replaces the track", () => {
+describe("header tabs (WEB-85, W077): all tabs rendered at every width, no page horizontal scroll, no burger", () => {
   for (const width of [320, 360, 412, 600, 767]) {
-    test(`@${width}: the tab track is not rendered, the 48 px burger is, the page does not scroll sideways`, async () => {
+    test(`@${width}: the tab track is rendered (no burger), the page does not scroll sideways`, async () => {
       await atWidth(width, async (page) => {
         for (const path of ROUTES) {
           await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
           await page.locator("header.site-header a.hdr-btn").waitFor();
           const b = await headerState(page);
-          assert.equal(b.seg, null, `${path}: tab track rendered below 768`);
-          const burger = await page.locator("header.site-header summary.burger").boundingBox();
-          assert.ok(burger && Math.round(burger.width) >= 48 && Math.round(burger.height) >= 48, `${path}: burger ${JSON.stringify(burger)}`);
+          assert.ok(b.seg, `${path}: tab track missing below 768`);
+          assert.deepEqual(b.tabs.map((t) => t.href), TAB_HREFS, `${path}: tab order`);
+          assert.equal(await page.locator("header.site-header summary.burger").count(), 0, `${path}: burger present`);
           assert.ok(b.store.right <= b.vw && b.docWidth <= b.vw, `${path}: overflow`);
         }
       });
@@ -134,14 +134,18 @@ describe("header tabs (WEB-85, W076): from 768 px all tabs visible, no page hori
 });
 
 describe("sticky header (WEB-85)", () => {
-  test("/ @360: after scrolling, the whole one-row header stays pinned at the top (W076)", async () => {
+  test("/ @360: after scrolling, the logo row has left the screen and the tab row is pinned to the top (W077)", async () => {
     await atWidth(360, async (page) => {
       await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
-      await page.locator("header.site-header a.hdr-btn").waitFor();
+      await page.locator("header.site-header .seg").waitFor();
       await page.evaluate(() => window.scrollTo(0, 800));
       await page.waitForFunction(() => window.scrollY >= 800);
-      const r = await page.evaluate(() => document.querySelector("header.site-header").getBoundingClientRect());
-      assert.ok(Math.abs(r.top) < 1 && Math.round(r.height) <= 66, `header ${JSON.stringify(r)}`);
+      const r = await page.evaluate(() => ({
+        brandBottom: document.querySelector("header.site-header .brand").getBoundingClientRect().bottom,
+        segTop: document.querySelector("header.site-header .seg").getBoundingClientRect().top,
+      }));
+      assert.ok(r.brandBottom <= 0, `logo row still visible (${r.brandBottom})`);
+      assert.ok(r.segTop >= -1 && r.segTop <= 2, `tab row not pinned (${r.segTop})`);
     });
   });
 

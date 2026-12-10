@@ -67,7 +67,7 @@ const jsonLd = [
 ---
 
 <Layout title={metaTitle} description={description} canonicalPath={path} jsonLd={jsonLd} ogType={ogType} basicLatin headerSticky={headerNav} edgeToEdge={headerNav} footerCurrent={footerCurrent}>
-  {headerNav && <HeaderActions slot="header-actions" store menu links={siteTabs(path.startsWith("/porady") ? "guides" : undefined)} />}
+  {headerNav && <HeaderActions slot="header-actions" store links={siteTabs(path.startsWith("/porady") ? "guides" : undefined)} />}
   <main id="main" class="legal">
     <div class="vt-container column">
       {
