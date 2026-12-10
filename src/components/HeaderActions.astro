@@ -372,4 +372,21 @@ if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer car
       if (q.matches) close(false);
     });
   }
+  // Legal pages' contents list (LegalPage `.toc-details`; every LegalPage has this menu). Lives in THIS entry, not in LegalPage: a second script request pushed /delete-account over the 5 KB script cap.
+  // From 600 px the list is permanent: keep `open` in sync (CSS already shows it, so nothing moves) and make the summary inert there. Below 600 px it is a normal closed-by-default disclosure.
+  const toc = document.querySelector<HTMLDetailsElement>(".toc-details");
+  if (toc) {
+    const wide = matchMedia("(min-width: 600px)");
+    const summary = toc.querySelector("summary")!;
+    const sync = () => {
+      toc.open = wide.matches;
+      if (wide.matches) summary.tabIndex = -1; // inert heading, not a control
+      else summary.removeAttribute("tabindex");
+    };
+    sync();
+    wide.addEventListener("change", sync);
+    summary.addEventListener("click", (e) => {
+      if (wide.matches) e.preventDefault();
+    });
+  }
 </script>

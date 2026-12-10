@@ -62,6 +62,11 @@ const masters = d.group === "masters";
   </Fragment>
 </LegalPage>
 
+<script>
+  import { initClickEvents } from "../../scripts/track";
+  initClickEvents(); // store_click of the closing CtaBand chip and the header CTA (CtaBand carries no script of its own)
+</script>
+
 <style>
   .related {
     margin: var(--vt-space-sm) 0 0;

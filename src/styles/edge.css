@@ -1,0 +1,44 @@
+/* W076 phone layer, only for pages with the info header (Layout `edgeToEdge` adds html.edge). Lives in its own file, imported by those pages after Layout, so the admin and booking pages do not carry it (admin HTML budget). */
+@import "./fonts-fallback-bold.css"; /* Comfortaa Fallback 700 faces: only the info pages carry them (admin HTML budget) */
+/*  Headings never leave an orphan word; paragraphs avoid a one-word last line (0 specificity: a component's own text-wrap wins). */
+:where(html.edge h1, html.edge h2, html.edge h3, html.edge h4) {
+  text-wrap: balance;
+}
+:where(html.edge p, html.edge li, html.edge figcaption) {
+  text-wrap: pretty;
+}
+/* Pages with the info header (Layout `edgeToEdge` adds html.edge): sticky strip = 8 + 48 + 8 + hairline, anchors and focus land below it; no double-tap wait; phone reading measure ~55-60 characters. */
+html.edge {
+  scroll-padding-top: calc(var(--hdr-strip) + var(--vt-space-sm) + env(safe-area-inset-top, 0px));
+}
+html.edge :is(a, button, summary, [tabindex]) {
+  touch-action: manipulation;
+}
+:where(html.edge main p.vt-prose) {
+  max-width: 30em;
+}
+@media (min-width: 768px) {
+  :where(html.edge main p.vt-prose) {
+    max-width: none;
+  }
+}
+
+/* Safe-area gutters (inset is 0 without viewport-fit=cover). */
+/* :where keeps the old 0,1,0 specificity: a component's own scoped rule still wins. */
+:where(html.edge) .vt-container {
+  padding-inline: max(var(--gutter), env(safe-area-inset-left, 0px)) max(var(--gutter), env(safe-area-inset-right, 0px));
+}
+
+/* Display H1 fluid 320 -> 768 (W076): 28 -> 32 px = 0.875 -> 1x --vt-fs-display, slope 1/112 per px of viewport; from 768 the token itself. */
+/* :where: same specificity as the old base rule. */
+:where(html.edge) .vt-display {
+  font-size: clamp(calc(var(--vt-fs-display) * 0.875), calc(var(--vt-fs-display) * 0.875 + (100vw - var(--vt-bp-floor)) / 112), var(--vt-fs-display));
+  line-height: 1.15;
+}
+@media (min-width: 768px) {
+  /* :where: same specificity as the old base rule. */
+:where(html.edge) .vt-display {
+    font-size: var(--vt-fs-display);
+    line-height: var(--vt-lh-heading);
+  }
+}

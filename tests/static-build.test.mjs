@@ -123,7 +123,7 @@ describe("size budgets (README § 4: JS <= 5 KB gz static, CSS <= 25 KB gz, font
 describe("Nunito Latin deferral (phase 076, Layout `deferLatin`): only the 3 image-LCP pages load it after window load", () => {
   const html = (stem) => readFileSync(join(DIST, `${stem}.html`), "utf8");
   const preloads = (h) => [...h.matchAll(/<link[^>]*rel="preload"[^>]*as="font"[^>]*href="([^"]+)"/g)].map((m) => m[1]);
-  /** a same-origin module script of the page whose bundle appends the fonts-deferred.css <link> (src/scripts/font-defer.ts) */
+  /** a same-origin module script of the page whose bundle appends the fonts-deferred.css <link> (the page's own `<script>` entry: index / dlia-kliientiv / dlia-maistriv). A shared chunk that carries it fails this test on purpose: the defer must stay in the page entry, not in a chunk other pages load */
   const hasDeferScript = (h) => [...h.matchAll(/<script\b[^>]*\ssrc="(\/[^"]+)"/g)].some((m) => /fonts-deferred\.[\w-]+\.css/.test(readFileSync(join(DIST, m[1]), "utf8")));
   for (const stem of IMAGE_LCP_PAGES)
     test(`/${stem}: no Nunito Latin preload, Comfortaa Latin basic preload kept, font-defer script present, Nunito Latin not in the inlined CSS`, () => {
@@ -266,5 +266,29 @@ describe("guide articles and the /porady hub in the built HTML (phase 064)", () 
     const crumbs = ld(html).find((b) => b["@type"] === "BreadcrumbList");
     assert.deepEqual(crumbs.itemListElement.map((i) => [i.position, i.item]), [[1, "https://beautica.app/"], [2, "https://beautica.app/porady"]]);
     assert.ok(html.includes('<link rel="canonical" href="https://beautica.app/porady"'));
+  });
+});
+
+describe("store_click wiring: CtaBand has no script of its own, so every page that renders it wires initClickEvents() in a page entry", () => {
+  // track.ts `initClickEvents` = one delegated click listener on `[data-event]`; the string survives minification and is found through the module graph.
+  const graph = (h) => {
+    const seen = new Set();
+    const walk = (p) => {
+      if (seen.has(p)) return;
+      seen.add(p);
+      for (const m of readFileSync(join(DIST, p), "utf8").matchAll(/(?:from|import)\s*["'](\.\/[^"']+\.js)["']/g)) walk(`/_astro/${m[1].slice(2)}`);
+    };
+    for (const m of h.matchAll(/<script\b[^>]*\ssrc="(\/[^"]+\.js)"/g)) walk(m[1]);
+    return [...seen];
+  };
+  const wired = (h) => graph(h).some((f) => readFileSync(join(DIST, f), "utf8").includes("[data-event]"));
+  const bandPages = htmlFiles.filter((f) => readFileSync(f, "utf8").includes('class="cta-band')).map(name);
+  test("the guide pages and / /dlia-kliientiv /dlia-maistriv /porady are found as CtaBand pages", () => {
+    for (const p of [...GUIDE_PAGES, "/index.html", "/dlia-kliientiv.html", "/dlia-maistriv.html", "/porady.html"]) assert.ok(bandPages.includes(p), `${p} renders no CtaBand?`);
+  });
+  for (const p of GUIDE_PAGES) test(`${p}: loads a module script wiring initClickEvents`, () => assert.ok(wired(readFileSync(join(DIST, p), "utf8")), `${p}: no initClickEvents wiring`));
+  test("every page that renders CtaBand wires initClickEvents", () => {
+    const bad = bandPages.filter((p) => !wired(readFileSync(join(DIST, p), "utf8")));
+    assert.deepEqual(bad, []);
   });
 });

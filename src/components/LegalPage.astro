@@ -2,6 +2,7 @@
 // Shared layout for /privacy and /terms: H1, version + effective date, table of contents, prose body.
 // Reuses Layout (Seo/Header/Footer) and NeuCard; the Markdown body arrives through the default slot.
 import Layout from "./Layout.astro";
+import "../styles/edge.css"; // after Layout: W076 phone layer (html.edge rules), kept out of non-info pages
 import "../styles/fonts-latin.css"; // after Layout: full Nunito Latin face (split from fonts.css, W076 deferLatin); must precede any basic/core face
 import "../styles/fonts-legal.css"; // after Layout: its @font-face must come after the full faces of fonts.css (the later rule wins)
 import NeuCard from "./NeuCard.astro";
@@ -377,23 +378,3 @@ const jsonLd = [
     }
   }
 </style>
-
-<script>
-  // From 600 px the contents list is permanent: keep `open` in sync (CSS already shows it, so nothing moves) and make the
-  // summary inert there. Below 600 px it is a normal closed-by-default disclosure.
-  const details = document.querySelector<HTMLDetailsElement>(".toc-details");
-  if (details) {
-    const wide = matchMedia("(min-width: 600px)");
-    const summary = details.querySelector("summary")!;
-    const sync = () => {
-      details.open = wide.matches;
-      if (wide.matches) summary.tabIndex = -1; // inert heading, not a control
-      else summary.removeAttribute("tabindex");
-    };
-    sync();
-    wide.addEventListener("change", sync);
-    summary.addEventListener("click", (e) => {
-      if (wide.matches) e.preventDefault();
-    });
-  }
-</script>

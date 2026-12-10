@@ -40,7 +40,7 @@ interface Props {
   preloadLatin?: boolean;
   /** Legal pages: preload the small "latin basic" files (fonts-legal.css, ~44 KB for both) instead of the full Latin faces (~72 KB). The page must import fonts-legal.css after Layout. Default false. */
   basicLatin?: boolean;
-  /** Image-LCP pages: load the Nunito Latin faces (fonts-deferred.css) after the window load event and skip their preload, so the bytes never compete with the hero poster; the Comfortaa Latin preload stays eager (the wordmark never flashes). The page imports fonts-legal-comfortaa.css instead of fonts-legal.css. Default false. */
+  /** Image-LCP pages: skip the Nunito Latin preload; the PAGE's own <script> appends fonts-deferred.css after the window load event (see index.astro), so the bytes never compete with the hero poster; the Comfortaa Latin preload stays eager (the wordmark never flashes). The page imports fonts-legal-comfortaa.css instead of fonts-legal.css. Default false. */
   deferLatin?: boolean;
   /** `<meta name="referrer" content="no-referrer">` so sub-resource requests never carry a token URL (token routes). Default false. */
   noReferrer?: boolean;
@@ -82,7 +82,6 @@ const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) mu
     {preloadLatin && <link rel="preload" as="font" type="font/woff2" href={basicLatin ? comfortaaBasic : comfortaaLat} crossorigin />}
     <Seo {...seo} />
     {withAnalytics && <Analytics />}
-    {deferLatin && <script>import "../scripts/font-defer";</script>}
     <slot name="head" />
   </head>
   <body>

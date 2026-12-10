@@ -1,6 +1,7 @@
 ---
 import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
+import "../styles/edge.css"; // after Layout: W076 phone layer (html.edge rules), kept out of non-info pages
 import HeaderActions from "../components/HeaderActions.astro";
 import "../styles/info.css";
 import "../styles/fonts-legal-comfortaa.css"; // image-LCP page (phase 073/076): Comfortaa basic Latin stays static (wordmark); Nunito Latin is deferred, see Layout `deferLatin`
@@ -135,10 +136,13 @@ const faq = [1, 2, 5].map((n) => ({ q: t(`b2b.q${n}`), a: t(`b2b.a${n}`) }));
 </Layout>
 
 <script>
+  // Layout `deferLatin`: the Nunito Latin sheet loads after window load (bytes never compete with the hero poster). The url import carries a per-page query (`&page=`): one shared specifier becomes its own chunk (a 7th script, over the 5 KB cap), distinct ones stay inside each page entry.
+  import deferredFonts from "../styles/fonts-deferred.css?url&page=dlia-maistriv";
   import { initClickEvents } from "../scripts/track";
   import { initReveal } from "../scripts/reveal";
   initClickEvents();
   initReveal();
+  addEventListener("load", () => document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: deferredFonts })));
 </script>
 
 <style>
