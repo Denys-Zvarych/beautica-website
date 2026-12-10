@@ -16,3 +16,22 @@ declare module "*/duration.ts?own" {
 declare module "*/duration.ts?ics" {
   export * from "*/duration.ts?own";
 }
+
+// `calendar-button.ts?own` (guest cancel page): a private copy bundled into that entry only; types come from the one source file.
+declare module "*/calendar-button.ts?own" {
+  export const buildVisitCalendar: typeof import("./scripts/booking/calendar-button").buildVisitCalendar;
+  export const calendarHint: typeof import("./scripts/booking/calendar-button").calendarHint;
+}
+
+// `fonts-deferred.css?url&page=<name>` (home + the two audience pages): a per-page distinct id; the default export is the emitted asset URL.
+// A TS pattern allows one `*`, so each page is declared.
+declare module "*/fonts-deferred.css?url&page=index" {
+  const url: string;
+  export default url;
+}
+declare module "*/fonts-deferred.css?url&page=dlia-maistriv" {
+  export { default } from "*/fonts-deferred.css?url&page=index";
+}
+declare module "*/fonts-deferred.css?url&page=dlia-kliientiv" {
+  export { default } from "*/fonts-deferred.css?url&page=index";
+}

@@ -1,8 +1,10 @@
 name: Gitleaks
 
 # ──────────────────────────────────────────────────────────────────────────
-# SECRET SCAN. This repo is PRIVATE, so GitHub's free secret scanning and push
-# protection do NOT apply: this workflow is the only secret scan here.
+# SECRET SCAN. This repo is PUBLIC, so GitHub secret scanning and push
+# protection are available (enabled in the repo settings by the owner). This
+# workflow is the second layer next to them: it uses our own rules and
+# allow-list (.gitleaks.toml) and sweeps the FULL history weekly.
 #
 # It guards the Worker secrets that must never reach git: `.dev.vars`,
 # BOOKING_INFO_WORKER_KEY, any service token or API key. Runs on every PR
@@ -11,7 +13,8 @@ name: Gitleaks
 # Phase 055 W5: no `push` trigger. Since 2026-11-27 the rulesets `protect dev` +
 # `Protect main` block direct pushes (deletion, non_fast_forward, pull_request)
 # and require this check, so commits arrive only through scanned PRs and the
-# weekly sweep still covers the full history. Do not re-add `push`
+# weekly sweep still covers the full history. Do not re-add `push` (gitleaks only;
+# other workflows may have their own push triggers)
 # (docs/website-phases/phase-055 § Owner steps).
 #
 # Cost / licensing:
@@ -21,9 +24,8 @@ name: Gitleaks
 #     the `GITLEAKS_LICENSE` repo secret.
 #   - Uses no paid GitHub Advanced Security features.
 #
-# To make this BLOCK merges: GitHub -> Settings -> Branches -> branch
-# protection for `dev` and `main` -> "Require status checks to pass" -> add
-# the "Scan for secrets" check.
+# Merge gate: the check `Scan for secrets` is REQUIRED by the rulesets
+# `protect dev` and `Protect main`, so a finding blocks the merge.
 # ──────────────────────────────────────────────────────────────────────────
 
 on:
@@ -45,7 +47,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Checkout (full history)
-        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5  # v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # fetch-depth: 0 pulls the ENTIRE history so the scheduled deep scan
           # and the PR/push diff range both have every commit available.
@@ -54,7 +56,7 @@ jobs:
           persist-credentials: false
 
       - name: Gitleaks
-        uses: gitleaks/gitleaks-action@ff98106e4c7b2bc287b24eaf42907196329070c7  # v2.3.x — keep updated via Dependabot
+        uses: gitleaks/gitleaks-action@e0c47f4f8be36e29cdc102c57e68cb5cbf0e8d1e # v3.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           # Pinned: the action's default (8.24.3) predates the [[allowlists]] syntax

@@ -1,0 +1,71 @@
+name: Post-deploy smoke
+
+# Production deploys by Cloudflare Workers Builds on a push to `main`: asynchronous and outside GitHub. This workflow checks the LIVE site
+# (https://beautica.app) with curl only (scripts/ci/smoke.sh): no npm, no browser, no secrets.
+#
+#   push to main       wait for the Cloudflare check run of THIS commit ("Workers Builds: beautica-site", app cloudflare-workers-and-pages) to finish,
+#                      then smoke with retries (propagation). The site exposes no commit id of its own, so that check run is the deploy signal;
+#                      if it never shows up within the wait, the smoke runs anyway (warning) against whatever is live.
+#   schedule (daily)   drift / outage canary.
+#   workflow_dispatch  by hand (e.g. after a rollback).
+#
+# NOT a pull-request check and never run on a PR (it tests production, not the PR). A red run = the live site is broken or the deploy failed:
+# consider a rollback (README § Rollback). Do not add it to the rulesets' required checks.
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '17 5 * * *'
+  workflow_dispatch: {}
+
+permissions:
+  contents: read
+  checks: read   # list the check runs of the pushed commit (the Cloudflare deploy status); nothing else
+
+concurrency:
+  group: post-deploy-smoke
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Smoke (beautica.app)
+    # Never runs on a PR (push to main / schedule / manual): the fork-guarded runner expression of the PR workflows is not needed here (tests/ci-workflows.test.mjs, TC-7 exemption).
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          sparse-checkout: scripts/ci/smoke.sh
+          sparse-checkout-cone-mode: false
+
+      # Up to ~12 minutes for the Cloudflare build + deploy of this commit. A failed Cloudflare build fails this run (the live site is the old one).
+      - name: Wait for the Cloudflare deploy of this commit
+        if: github.event_name == 'push'
+        timeout-minutes: 14
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          SHA: ${{ github.sha }}
+        run: |
+          for i in $(seq 1 48); do
+            row="$(gh api "repos/$REPO/commits/$SHA/check-runs" --jq '[.check_runs[] | select(.app.slug == "cloudflare-workers-and-pages")] | first // empty | "\(.status) \(.conclusion)"' 2>/dev/null || true)"
+            case "$row" in
+              "completed success") echo "Cloudflare deploy finished: success"; exit 0 ;;
+              "completed "*) echo "::error::Cloudflare Workers Builds ended '${row#completed }' for $SHA: the live site was NOT updated"; exit 1 ;;
+            esac
+            echo "[$i/48] Cloudflare deploy: ${row:-no check run yet}"
+            sleep 15
+          done
+          echo "::warning::no finished Cloudflare check run for $SHA after 12 minutes; smoking whatever is live"
+
+      - name: Smoke the live site
+        timeout-minutes: 8
+        env:
+          # A push gets 12 tries x 15 s (the edge may serve the old deploy for a moment after the build ends); schedule / manual: one try plus one retry.
+          SMOKE_ATTEMPTS: ${{ github.event_name == 'push' && '12' || '2' }}
+          SMOKE_DELAY: "15"
+          # Optional: lets a Cloudflare WAF custom rule skip bot protection for this check (README § Rollback). Empty = header not sent.
+          SMOKE_BYPASS_TOKEN: ${{ secrets.SMOKE_BYPASS_TOKEN }}
+        run: ./scripts/ci/smoke.sh https://beautica.app

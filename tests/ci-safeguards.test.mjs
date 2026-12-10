@@ -23,11 +23,16 @@ describe("Q2: the `site` job step list is unchanged (pinned from the pre-phase-0
   // Re-pinned on purpose: the responsive check now also covers /dlia-maistriv (phase 059 page).
   // Re-pinned on purpose (phase 070): the responsive check also covers /dlia-kliientiv.
   // Re-pinned on purpose (phase 076 follow-up): the responsive check now also covers /porady and one guide page (/porady/yak-obraty-maistra-manikiuru).
-  const SITE = "d855441b98ac4341440ce3e6e3e65ac3c3e4ce0f6a248164f9a7e3ed46927762";
+  // Re-pinned on purpose (CI hardening): + workflow lint (actionlint + zizmor), + `npm run check` (astro check), persist-credentials: false on every checkout, action upgrades.
+  // Re-pinned on purpose (audit cycle 1): the actionlint + zizmor step moved to its own `lint` job (no node, no npm ci); every other site step unchanged.
+  // Re-pinned on purpose (CI pass 2): the responsive check moved to its own `responsive` job (matrix a|b, always runs, required by the gate); every other site step unchanged.
+  const SITE = "4871e162698b00f0f68deb4e41ba466cca2103919a9c5bc7027e339728f4e89a";
   test("site steps byte-pinned (change on purpose: update the pin in the same PR and say why)", () => assert.equal(sha(stepText("site")), SITE, `current: ${sha(stepText("site"))}`));
   test("site still runs build, audit, lychee, html-validate, tokens, claims, responsive, static + contract suites", () => {
     const s = stepText("site");
-    for (const needle of ["npm run build", "npm audit --omit=dev", "lycheeverse/lychee-action", "npx html-validate", "check-tokens.mjs", "npm run check:claims", "check-responsive.mjs", "npm run test:static", "npm run test:contract"]) assert.ok(s.includes(needle), needle);
+    for (const needle of ["npm run build", "npm audit --omit=dev", "lycheeverse/lychee-action", "npx html-validate", "check-tokens.mjs", "npm run check:claims", "npm run test:static", "npm run test:contract"]) assert.ok(s.includes(needle), needle);
+    assert.ok(!s.includes("check-responsive.mjs"), "the responsive check is the `responsive` job now");
+    assert.ok(stepText("responsive").includes("check-responsive.mjs"), "...and it still runs");
   });
 });
 
@@ -42,7 +47,7 @@ describe("Q1/Q3: the gate and classifier steps receive every env var their scrip
     assert.match(e, /LABELS_JSON: \$\{\{ toJSON\(github\.event\.pull_request\.labels\.\*\.name\) \}\}/);
   });
   test("every env var classify-changes.mjs reads is set by the step", () => {
-    const used = [...read("scripts/ci/classify-changes.mjs").matchAll(/env\.([A-Z_]+)/g)].map((m) => m[1]).filter((v) => v !== "GITHUB_OUTPUT");
+    const used = [...read("scripts/ci/classify-changes.mjs").matchAll(/env\.([A-Z_]+)/g)].map((m) => m[1]).filter((v) => v !== "GITHUB_OUTPUT" && v !== "GITHUB_STEP_SUMMARY");
     const set = envOf("changes", "Classify");
     for (const v of new Set(used)) assert.match(set, new RegExp(`^          ${v}:`, "m"), v);
   });
@@ -74,33 +79,36 @@ describe("Q3: gate job cost: shallow checkout + one base object; `changes` keeps
 
 describe("Q4/Q6: more classifier rows", () => {
   const dev = (files, x = {}) => classify({ baseRef: "dev", files, ...x });
-  test("draft + empty diff -> heavy=true (empty-diff beats draft: never skip on a doubt)", () => assert.deepEqual(dev([], { draft: true }), { heavy: true, reason: "empty-diff" }));
-  test("draft + docs-only diff -> draft (the gate, not the allow-list, decides)", () => assert.deepEqual(dev(["README.md"], { draft: true }), { heavy: false, reason: "draft" }));
+  const hr = ({ heavy, reason }) => ({ heavy, reason });
+  test("draft + empty diff -> heavy=true (empty-diff beats draft: never skip on a doubt)", () => assert.deepEqual(hr(dev([], { draft: true })), { heavy: true, reason: "empty-diff" }));
+  test("draft + docs-only diff -> draft (the gate, not the allow-list, decides)", () => assert.deepEqual(hr(dev(["README.md"], { draft: true })), { heavy: false, reason: "draft" }));
   test("labels null / string / object -> ignored, never throws, falls through to the file rule", () => {
-    for (const labels of [null, "full-ci", { 0: "full-ci" }]) assert.deepEqual(dev(["src/a.astro"], { labels }), { heavy: true, reason: "site-files" });
-    for (const labels of [null, "full-ci"]) assert.deepEqual(dev(["README.md"], { labels }), { heavy: false, reason: "allowlist" });
+    for (const labels of [null, "full-ci", { 0: "full-ci" }]) assert.deepEqual(hr(dev(["src/a.astro"], { labels })), { heavy: true, reason: "site-files" });
+    for (const labels of [null, "full-ci"]) assert.deepEqual(hr(dev(["README.md"], { labels })), { heavy: false, reason: "allowlist" });
   });
   test("a non-string entry among the files -> heavy=true", () => assert.equal(dev(["README.md", 7]).heavy, true));
   test("root-level non-.md and nested lookalikes stay heavy", () => {
     for (const p of ["README.txt", "package.json", ".gitignore/x", "LICENSE/x", ".claude", "docs.md/x", "Docs/x.md", "docs", ".github/workflows/x.yml", ".github/ISSUE_TEMPLATE", ".gitattributes", ".nvmrc", "wrangler.jsonc"]) assert.equal(isAllowListed(p), false, p);
   });
   test("the promotion row wins over every other input, including a classifier error", () => {
-    assert.deepEqual(classify({ baseRef: "main", files: ["README.md"], draft: true, labels: [], error: new Error("x") }), { heavy: true, reason: "promotion" });
+    assert.deepEqual(hr(classify({ baseRef: "main", files: ["README.md"], draft: true, labels: [], error: new Error("x") })), { heavy: true, reason: "promotion" });
   });
 });
 
 describe("Q3: more gate rows", () => {
-  const green = () => ({ changes: { result: "success", outputs: { heavy: "true", reason: "site-files" } }, site: { result: "success" }, e2e: { result: "success" }, e2e_booking: { result: "success" }, lighthouse: { result: "success" } });
+  const FULL = { run_e2e: "true", run_e2e_booking: "true", run_lighthouse: "true", e2e_scope: "all", lh_urls: "all", lh_admin: "true" };
+  const NONE = { run_e2e: "false", run_e2e_booking: "false", run_lighthouse: "false", e2e_scope: "all", lh_urls: "none", lh_admin: "false" };
+  const green = () => ({ changes: { result: "success", outputs: { heavy: "true", reason: "site-files", ...FULL } }, site: { result: "success" }, responsive: { result: "success" }, lint: { result: "success" }, e2e: { result: "success" }, e2e_booking: { result: "success" }, lighthouse: { result: "success" } });
   const never = () => { throw new Error("must not be asked"); };
   test("an unknown result string ('weird') on any job -> FAIL", () => {
-    for (const j of ["changes", "site", "e2e", "e2e_booking", "lighthouse"]) {
+    for (const j of ["changes", "site", "responsive", "lint", "e2e", "e2e_booking", "lighthouse"]) {
       const n = green();
       n[j].result = "weird";
       assert.equal(evaluate({ needs: n, getLiveDraft: never }).ok, false, j);
     }
   });
-  test("a heavy job missing from `needs` -> FAIL (a dropped job from the gate's needs list cannot read green)", () => {
-    for (const j of ["e2e", "e2e_booking", "lighthouse", "site", "changes"]) {
+  test("a job missing from `needs` -> FAIL (a dropped job from the gate's needs list cannot read green)", () => {
+    for (const j of ["e2e", "e2e_booking", "lighthouse", "site", "responsive", "lint", "changes"]) {
       const n = green();
       delete n[j];
       assert.equal(evaluate({ needs: n, getLiveDraft: never }).ok, false, j);
@@ -111,15 +119,15 @@ describe("Q3: more gate rows", () => {
     n.changes.outputs.reason = "promotion";
     assert.deepEqual(evaluate({ needs: n, getLiveDraft: never }), { ok: true, errors: [] });
   });
-  test("heavy=false + reason allowlist but a heavy job FAILED (not skipped) -> FAIL", () => {
+  test("nothing needed (allowlist) but a heavy job FAILED (not skipped) -> FAIL", () => {
     const n = green();
-    n.changes.outputs = { heavy: "false", reason: "allowlist" };
+    n.changes.outputs = { heavy: "false", reason: "allowlist", ...NONE };
     n.e2e.result = "failure";
     assert.equal(evaluate({ needs: n, getLiveDraft: never }).ok, false);
   });
   test("a draft deferral never passes, whatever the live answer ('true', 'false', '', 'TRUE', garbage, throw)", () => {
     const n = green();
-    n.changes.outputs = { heavy: "false", reason: "draft" };
+    n.changes.outputs = { heavy: "false", reason: "draft", ...NONE };
     for (const e2e of ["skipped"]) n.e2e.result = n.e2e_booking.result = n.lighthouse.result = e2e;
     for (const v of ["true", "false", "", "TRUE", "null", "yes"]) assert.equal(evaluate({ needs: n, getLiveDraft: () => v }).ok, false, v);
     assert.equal(evaluate({ needs: n, getLiveDraft: never }).ok, false);
@@ -146,7 +154,7 @@ describe("Q6: no spec/script outside the always-on site job reads an allow-liste
     return statSync(join(ROOT, rel)).isDirectory() ? (n === "fixtures" ? [] : walk(rel)) : [rel];
   });
   const files = [...walk("tests"), ...walk("scripts")].filter((f) => /\.(mjs|sh)$/.test(f));
-  const SITE_ONLY_SCRIPTS = new Set(["scripts/check-claims.mjs", "scripts/check-tokens.mjs", "scripts/check-responsive.mjs", "scripts/check-no-todo-owner.mjs", "scripts/list-not-live.mjs"]);
+  const SITE_ONLY_SCRIPTS = new Set(["scripts/check-claims.mjs", "scripts/check-tokens.mjs", "scripts/check-responsive.mjs", "scripts/check-no-todo-owner.mjs", "scripts/list-not-live.mjs"]); // check-responsive runs in the always-on `responsive` job
   const REF = /["'`]((?:docs\/[\w./-]*|\.claude\/[\w./-]*|\.github\/ISSUE_TEMPLATE\/[\w./-]*|README\.md|LICENSE|\.gitignore|[A-Z][A-Z_-]*\.md))["'`]|\bjoin\([^)]*["'`](?:docs|\.claude)["'`]/;
   const IO = /readFileSync|readdirSync|existsSync|statSync|createReadStream|\bread\(|readText|\bcat\b|\bjoin\(|resolve\(/;
   const offenders = (excludeClaims) => files

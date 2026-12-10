@@ -10,14 +10,67 @@
 // The browser specs are slow (real flows, axe): run each on its own, as CI does (.github/workflows/ci.yml), and never put all of them in one
 // call under a hard timeout; several files in one call share the same mock backend and wrangler, so each file must use slugs/phones of its own.
 //
+// Selection (CI): TEST_EXCLUDE = comma list of substrings (specs left out of the pool, each has a step of its own or runs elsewhere); TEST_SKIP = a regex tested
+// against the spec file name, applied to the pool AND to explicit file arguments (skipped ones print "skipped by selection"); TEST_SHARD=i/n = round-robin over
+// the sorted pool after TEST_EXCLUDE and TEST_SKIP (n legs together run every file once). `--list` prints the files that would run and exits (no build, no server).
+//
 // Env for the tests: TEST_BASE_URL (wrangler origin), TEST_WRANGLER_LOG (its stdout/stderr, for "no PII in logs" checks).
 // Browser: CHROMIUM_PATH, or a Chromium / Chrome found in the usual places (see tests/helpers/browser.mjs).
 import { spawn } from "node:child_process";
 import { createWriteStream, existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { basename, dirname, join } from "node:path";
 import { startMockApi } from "../tests/helpers/mock-api.mjs";
+
+// Flags first, then the files. `--flag value` pairs: --concurrency N, --grep PATTERN; `--sequential` = `--concurrency 1`; `--list` = print the selection and exit.
+const fail = (msg) => (console.error(`run-tests: ${msg}`), process.exit(2));
+const args = process.argv.slice(2);
+const files = [];
+let concurrency = Number(process.env.TEST_CONCURRENCY ?? 2);
+let grep = "";
+let listOnly = false;
+for (let i = 0; i < args.length; i++) {
+  if (args[i] === "--sequential") concurrency = 1;
+  else if (args[i] === "--concurrency") concurrency = Number(args[++i]);
+  else if (args[i] === "--grep") grep = args[++i] ?? "";
+  else if (args[i] === "--list") listOnly = true;
+  else if (args[i].startsWith("--")) fail(`unknown option ${args[i]}`);
+  else files.push(args[i]);
+}
+if (!Number.isInteger(concurrency) || concurrency < 1) fail("--concurrency must be a whole number >= 1");
+let skipRe = null;
+if (process.env.TEST_SKIP) {
+  try {
+    skipRe = new RegExp(process.env.TEST_SKIP);
+  } catch (e) {
+    fail(`TEST_SKIP is not a valid regex: ${e.message}`);
+  }
+}
+const shard = /^(\d+)\/(\d+)$/.exec(process.env.TEST_SHARD ?? "");
+if (process.env.TEST_SHARD && !(shard && Number(shard[1]) >= 1 && Number(shard[1]) <= Number(shard[2]))) fail("TEST_SHARD must be i/n with 1 <= i <= n");
+const isSkipped = (f) => skipRe !== null && skipRe.test(basename(f));
+let targets;
+if (files.length) {
+  const skipped = files.filter(isSkipped);
+  for (const f of skipped) console.log(`run-tests: skipped by selection (TEST_SKIP): ${f}`);
+  targets = files.filter((f) => !isSkipped(f));
+} else {
+  const excl = (process.env.TEST_EXCLUDE ?? "").split(",").filter(Boolean);
+  const pool = readdirSync("tests").filter((f) => f.endsWith(".test.mjs") && !excl.some((x) => f.includes(x))).sort();
+  const selected = pool.filter((f) => !isSkipped(f));
+  if (selected.length < pool.length) console.log(`run-tests: skipped by selection (TEST_SKIP): ${pool.filter(isSkipped).join(" ")}`);
+  targets = (shard ? selected.filter((_, i) => i % Number(shard[2]) === Number(shard[1]) - 1) : selected).map((f) => join("tests", f));
+  if (shard) console.log(`run-tests: shard ${shard[1]}/${shard[2]}: ${targets.length} of ${selected.length} files`);
+}
+if (listOnly) {
+  console.log(targets.join("\n"));
+  process.exit(0);
+}
+if (targets.length === 0) {
+  console.log("run-tests: nothing to run after the selection");
+  process.exit(0);
+}
 
 if (!existsSync("dist/server/wrangler.json")) {
   console.error("run-tests: dist/ is missing, run `npm run build` first");
@@ -159,20 +212,6 @@ async function waitReady() {
 let code = 1;
 try {
   await waitReady();
-  // Flags first, then the files. `--flag value` pairs: --concurrency N, --grep PATTERN; `--sequential` = `--concurrency 1`.
-  const args = process.argv.slice(2);
-  const files = [];
-  let concurrency = Number(process.env.TEST_CONCURRENCY ?? 2);
-  let grep = "";
-  for (let i = 0; i < args.length; i++) {
-    if (args[i] === "--sequential") concurrency = 1;
-    else if (args[i] === "--concurrency") concurrency = Number(args[++i]);
-    else if (args[i] === "--grep") grep = args[++i] ?? "";
-    else if (args[i].startsWith("--")) throw new Error(`unknown option ${args[i]}`);
-    else files.push(args[i]);
-  }
-  if (!Number.isInteger(concurrency) || concurrency < 1) throw new Error("--concurrency must be a whole number >= 1");
-  const targets = files.length ? files : readdirSync("tests").filter((f) => f.endsWith(".test.mjs") && !(process.env.TEST_EXCLUDE ?? "").split(",").filter(Boolean).some((x) => f.includes(x))).map((f) => join("tests", f));
   const run = spawn(process.execPath, ["--test", `--test-concurrency=${concurrency}`, "--test-reporter=spec", ...(grep ? [`--test-name-pattern=${grep}`] : []), ...targets], {
     stdio: ["inherit", "pipe", "pipe"],
     env: { ...process.env, TEST_BASE_URL: base, TEST_WRANGLER_LOG: logPath, TEST_API_ORIGIN: mockApi.origin },

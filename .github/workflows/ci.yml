@@ -16,22 +16,34 @@ permissions:
   contents: read
 
 jobs:
-  # Phase 055. Decides whether the heavy jobs (e2e, e2e_booking, lighthouse) run: draft PRs defer them (CI Gate then FAILS `DEFERRED: draft`),
-  # a PR whose every file is on the allow-list skips them, everything else (and every doubt, and every PR into main) runs them.
-  # The classifier is taken from the BASE branch when it has one (a PR cannot loosen its own rule); the head copy is only the bootstrap.
+  # Phase 055 + CI pass 2 (impact selection). Decides which heavy jobs run and how much of each: draft PRs defer them (CI Gate then FAILS `DEFERRED: draft`),
+  # a PR whose every file is on the allow-list skips them, and every other PR runs only what its files can affect (scripts/ci/impact.mjs: import graph from
+  # src/ to the pages, Lighthouse URLs, booking area). Every doubt, every unknown path and every PR into main runs everything.
+  # Outputs: heavy (OR of run_*), reason, run_e2e, run_e2e_booking, run_lighthouse, e2e_scope (all|pages), lh_urls (all|none|<dist paths>), lh_admin, e2e_exclude,
+  # dist_relevant (false only when EVERY file is docs/*.md/LICENSE/...: `responsive` is then skipped), lint_relevant (true when .github/** or *.sh changed: `lint` runs).
+  # The whole scripts/ci/ directory is taken from the BASE branch when it has one (a PR cannot loosen its own rule); the head copy is only the bootstrap.
   changes:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 5
     outputs:
       heavy: ${{ steps.classify.outputs.heavy }}
       reason: ${{ steps.classify.outputs.reason }}
+      run_e2e: ${{ steps.classify.outputs.run_e2e }}
+      run_e2e_booking: ${{ steps.classify.outputs.run_e2e_booking }}
+      run_lighthouse: ${{ steps.classify.outputs.run_lighthouse }}
+      e2e_scope: ${{ steps.classify.outputs.e2e_scope }}
+      lh_urls: ${{ steps.classify.outputs.lh_urls }}
+      lh_admin: ${{ steps.classify.outputs.lh_admin }}
+      e2e_exclude: ${{ steps.classify.outputs.e2e_exclude }}
+      dist_relevant: ${{ steps.classify.outputs.dist_relevant }}
+      lint_relevant: ${{ steps.classify.outputs.lint_relevant }}
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
           persist-credentials: false
 
-      - name: Classify the diff (heavy jobs needed?)
+      - name: Classify the diff (which heavy jobs, how much of each?)
         id: classify
         timeout-minutes: 2
         env:
@@ -41,22 +53,65 @@ jobs:
           DRAFT: ${{ github.event.pull_request.draft }}
           LABELS_JSON: ${{ toJSON(github.event.pull_request.labels.*.name) }}
         run: |
-          script="$RUNNER_TEMP/classify-changes.mjs"
+          d="$RUNNER_TEMP/base"
+          mkdir -p "$d"
           if git cat-file -e "$BASE_SHA:scripts/ci/classify-changes.mjs" 2>/dev/null; then
-            git show "$BASE_SHA:scripts/ci/classify-changes.mjs" > "$script"
+            git archive "$BASE_SHA" scripts/ci | tar -x -C "$d"
           else
             echo "::warning::base branch has no scripts/ci/classify-changes.mjs yet: using the PR's copy (bootstrap)"
-            cp scripts/ci/classify-changes.mjs "$script"
+            mkdir -p "$d/scripts"
+            cp -r scripts/ci "$d/scripts/"
           fi
-          node "$script"
+          node "$d/scripts/ci/classify-changes.mjs"
+
+  # Workflow + shell lint (moved out of `site`: no node, no npm ci). Runs when a .github/** or *.sh file changed, or on any classifier doubt (lint_relevant != 'false').
+  # actionlint (syntax, expressions, shellcheck of run: blocks, using the shellcheck preinstalled on the runner image) + zizmor (GitHub Actions security audit).
+  # Pinned release binaries, sha256-checked before they run (the digests are the ones GitHub shows for the release assets). zizmor runs its online audits
+  # (impostor commits, known-vulnerable actions) with the job's read-only token; an accepted finding is suppressed inline with a reason.
+  lint:
+    needs: [changes]
+    if: needs.changes.outputs.lint_relevant != 'false'
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Lint workflows (actionlint + zizmor)
+        timeout-minutes: 3
+        env:
+          ACTIONLINT_VERSION: "1.7.12"
+          ACTIONLINT_SHA256: 8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8
+          ZIZMOR_VERSION: "1.33.1"
+          ZIZMOR_SHA256: 3e6a301c7a820a2501915f5a9de8c0486da82bdec7965f068477538a98743d43
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # actionlint runs shellcheck over every run: block when it is on PATH. The runner image ships it: no install step, a hard fail when it is absent.
+          command -v shellcheck >/dev/null || { echo "::error::shellcheck is required for the workflow lint (expected on the runner image)"; exit 1; }
+          [ "$(uname -sm)" = "Linux x86_64" ] || { echo "::error::lint binaries are pinned for Linux x86_64, got $(uname -sm)"; exit 1; }
+          d="$RUNNER_TEMP/lint"; mkdir -p "$d/a" "$d/z"
+          curl -fsSL --retry 3 -o "$d/a.tgz" "https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL --retry 3 -o "$d/z.tgz" "https://github.com/zizmorcore/zizmor/releases/download/v${ZIZMOR_VERSION}/zizmor-x86_64-unknown-linux-gnu.tar.gz"
+          echo "$ACTIONLINT_SHA256  $d/a.tgz" | sha256sum -c -
+          echo "$ZIZMOR_SHA256  $d/z.tgz" | sha256sum -c -
+          tar -xzf "$d/a.tgz" -C "$d/a" actionlint
+          tar -xzf "$d/z.tgz" -C "$d/z" zizmor
+          "$d/a/actionlint" -color
+          "$d/z/zizmor" --no-progress .github/workflows
 
   site:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -74,6 +129,11 @@ jobs:
         run: npm audit --omit=dev --audit-level=high
 
       - run: npm run build
+
+      # Type check (astro check): 0 errors is the bar. Hints (unused locals in tests) do not fail it.
+      - name: Type check (astro check)
+        timeout-minutes: 3
+        run: npm run check
 
       # Release gate: legal pages must not carry TODO(owner) placeholders into main. Dev PRs stay green.
       - name: Release gate - no TODO(owner) placeholders (PRs into main only)
@@ -117,8 +177,9 @@ jobs:
       - name: Checkout mobile theme (token source)
         id: mobile
         continue-on-error: true
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: Denys-Zvarych/beautica-mobile
           ref: ${{ steps.refs.outputs.mobile }}
           path: beautica-mobile
@@ -140,12 +201,6 @@ jobs:
       - name: Claims ledger
         run: npm run check:claims
 
-      # Layout at 320/360/768/1280: no horizontal scroll, tap targets >= 48 px. Needs a Chromium: the runner's Chrome.
-      - name: Responsive check (all pages)
-        env:
-          CHROMIUM_PATH: /usr/bin/google-chrome
-        run: node scripts/check-responsive.mjs --routes /,/dlia-kliientiv,/dlia-maistriv,/porady,/porady/yak-obraty-maistra-manikiuru,/404,/privacy,/terms,/support,/delete-account,/l/invite,/l/booking,/l/review,/l/cancel,/l/cancel-confirmed
-
       # Build-output checks that need no server: CSP-safe markup, size budgets, _headers == securityHeaders.ts, rewrites.
       - name: Static build checks (CSP-safe markup, budgets, header parity)
         timeout-minutes: 5
@@ -161,8 +216,9 @@ jobs:
       - name: Checkout backend sources (contract source)
         id: backend
         continue-on-error: true
-        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          persist-credentials: false
           repository: Denys-Zvarych/beautica-backend
           ref: ${{ vars.BACKEND_CONTRACT_REF || steps.refs.outputs.backend }}
           path: beautica-backend
@@ -187,20 +243,25 @@ jobs:
           echo "::warning::beautica-backend not checkable (private?). DTO contract and claim-number pins NOT verified in CI; run npm run test:contract locally."
           npm run test:contract
 
-  # Flows + endpoint contract + headers/SEO against `wrangler dev` on the built site (scripts/run-tests.mjs starts and stops it), plus the CLS probes.
-  # Runs in parallel with `site`, `lighthouse` and `e2e_booking` (the slow browser specs, below): each job stays far from its 20-minute cap
-  # (the single job that held everything was cancelled at its old 12-minute cap).
-  e2e:
-    needs: changes
-    if: needs.changes.outputs.heavy == 'true'
+  # Layout at 320/360/768/1280: no horizontal scroll, tap targets >= 48 px. Needs a Chromium (the runner's Chrome). ~3.3 min per half (the route list is split in
+  # two legs; together they cover exactly the routes the single step used to). Runs on every PR except one whose files are ALL docs/markdown (dist_relevant == false; fail-open otherwise): a layout regression is a site-level check, not a heavy-area one.
+  responsive:
+    needs: [changes]
+    if: needs.changes.outputs.dist_relevant != 'false'
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a, b]
     env:
       CHROMIUM_PATH: /usr/bin/google-chrome
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -209,72 +270,135 @@ jobs:
 
       - run: npm run build
 
+      - name: Responsive check (pages, half a)
+        if: matrix.shard == 'a'
+        timeout-minutes: 5
+        run: node scripts/check-responsive.mjs --routes /,/dlia-kliientiv,/dlia-maistriv,/porady,/porady/yak-obraty-maistra-manikiuru,/404,/privacy,/terms
+
+      - name: Responsive check (pages, half b)
+        if: matrix.shard == 'b'
+        timeout-minutes: 5
+        run: node scripts/check-responsive.mjs --routes /support,/delete-account,/l/invite,/l/booking,/l/review,/l/cancel,/l/cancel-confirmed
+
+  # Flows + endpoint contract + headers/SEO against `wrangler dev` on the built site (scripts/run-tests.mjs starts and stops it), plus the CLS probes.
+  # Three legs (fail-fast off, each builds the site itself): pool-1 / pool-2 split `npm test` round-robin (TEST_SHARD i/2) and pool-1 also runs the stress CLS probe and pool-2 the Lighthouse-profile one;
+  # `flow` runs the guest-booking browser specs. e2e_scope=pages (no booking page affected) skips the `flow` leg's steps and leaves the booking-area specs out of
+  # the pool (TEST_SKIP = e2e_exclude). A skipped matrix = `if` on run_e2e; missing outputs (old base classifier) run everything.
+  e2e:
+    needs: [changes]
+    if: needs.changes.outputs.run_e2e != 'false' && needs.changes.outputs.heavy != 'false'
+    runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [pool-1, pool-2, flow]
+    env:
+      CHROMIUM_PATH: /usr/bin/google-chrome
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: matrix.shard != 'flow' || needs.changes.outputs.e2e_scope != 'pages'
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: matrix.shard != 'flow' || needs.changes.outputs.e2e_scope != 'pages'
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+        if: matrix.shard != 'flow' || needs.changes.outputs.e2e_scope != 'pages'
+
+      - run: npm run build
+        if: matrix.shard != 'flow' || needs.changes.outputs.e2e_scope != 'pages'
+
       # The booking specs are slow (real browser flows, axe): each runs as its own command so every step stays well under 5 minutes.
+      # The server-less static + contract specs run in the `site` job and are left out of the pool here (TEST_EXCLUDE).
       - name: Tests (flows, /api/delete-request contract, headers + SEO, link-page SSR; without the slow booking specs)
+        if: matrix.shard != 'flow'
         timeout-minutes: 8
         run: npm test
         env:
           # Phase 055 W4 (deferred): file-level workers stay at today's 2. Raise to 4 (then 3 on a flake) ONLY after 10 consecutive green
           # e2e runs prove it; until then no flake risk is taken. The CLS probes below run after the pool and are unaffected.
           TEST_CONCURRENCY: "2"
-          TEST_EXCLUDE: booking-flow.test,booking-flow-b,book-compact,book-axe,booking-privacy,book-salon-wizard,review-page,book-blocked,book-reminders,service-copy-hint
+          TEST_SHARD: ${{ matrix.shard == 'pool-1' && '1/2' || '2/2' }}
+          TEST_SKIP: ${{ needs.changes.outputs.e2e_exclude }}
+          TEST_EXCLUDE: booking-flow.test,booking-flow-b,book-compact,book-axe,booking-privacy,book-salon-wizard,review-page,book-blocked,book-reminders,service-copy-hint,static-build,guides-content,legal-bump,privacy-telegram,privacy-client-ratings,privacy-crash-reports,legal-owner-delete,delete-request-account-identifier,app-package,build-alerts,ci-changes,ci-gate,ci-workflows,ci-safeguards,node-parity,contract-booking-api,claims-pins,booking-config,ci-wiring,reminder-channel
 
       # The flow spec is split in two (phase 025): the single file ran ~273 s with its failures and sat on the 5-minute cap. Each half is ~2 min.
       - name: Tests - guest booking flow, part 1 (browser, mock backend)
+        if: matrix.shard == 'flow' && needs.changes.outputs.e2e_scope != 'pages'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/booking-flow.test.mjs
 
       - name: Tests - guest booking flow, part 2 (browser, mock backend)
+        if: matrix.shard == 'flow' && needs.changes.outputs.e2e_scope != 'pages'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/booking-flow-b.test.mjs
 
       # Phase 025: compact confirm / done screens at 393 x 660 (heights, centring, no cancel, picker copy). ~15 s.
       - name: Tests - compact confirm + done screens (browser, mock backend)
+        if: matrix.shard == 'flow' && needs.changes.outputs.e2e_scope != 'pages'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/book-compact.test.mjs
 
       # Phase 036 copy hint on same-name service tiles (browser, mock backend; the unit matrix tests/service-hint.test.mjs runs inside `npm test`). ~20 s.
       - name: Tests - service copy hint (browser, mock backend)
+        if: matrix.shard == 'flow' && needs.changes.outputs.e2e_scope != 'pages'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/service-copy-hint.test.mjs
 
       # Phase 020 blocked-phone banner (browser, mock backend): its own step; the default step sat at 4m55s of its 5 minutes.
       - name: Tests - blocked-phone banner (browser, mock backend)
+        if: matrix.shard == 'flow' && needs.changes.outputs.e2e_scope != 'pages'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/book-blocked.test.mjs
 
       # Where the Turnstile token, phone, SMS code, guest token and name may go (per request, storage, analytics funnel). ~30 s.
       - name: Tests - guest booking privacy (data flow + analytics funnel)
+        if: matrix.shard == 'flow' && needs.changes.outputs.e2e_scope != 'pages'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/booking-privacy.test.mjs
 
       # Phase 022 success-screen reminder choice (browser, mock backend); also the CLS probe of the done step (<= 0.005).
       - name: Tests - booking success screen reminders + done-step CLS
+        if: matrix.shard == 'flow' && needs.changes.outputs.e2e_scope != 'pages'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/book-reminders.test.mjs
 
       # Cold-cache layout shift. Lighthouse profile (412 px, lost font preload => reflow) on four representative routes; the late-font
-      # stress profile (360/320 px, fonts delayed) on the home page, the four legal pages and the token shell.
+      # stress profile (360/320 px, fonts delayed) on the home page, the four legal pages and the token shell. The Lighthouse-profile probe runs on the pool-2 leg, the stress probe on pool-1, always.
       - name: CLS probe - Lighthouse-like profile
+        if: matrix.shard == 'pool-2'
         timeout-minutes: 5
         run: node scripts/measure-cls.mjs --profiles lighthouse --runs 1 --routes /,/dlia-maistriv,/privacy,/delete-account,/l/cancel
       - name: CLS probe - late-font stress profile
+        if: matrix.shard == 'pool-1'
         timeout-minutes: 5
         run: node scripts/measure-cls.mjs --profiles stress --runs 1 --routes /,/dlia-maistriv,/privacy,/terms,/support,/delete-account,/l/cancel
 
   # The slow browser specs of the booking pages (salon wizard, axe sweeps) and Lighthouse on the SSR link pages, against `wrangler dev` + the mock
-  # backend. A job of its own so the two e2e jobs run side by side (both are required checks).
+  # backend. Two legs of ~4 min (fail-fast off, each builds the site itself): a = wizard, review page, axe at 360 px, Lighthouse on the rail + sorted view;
+  # b = axe at 768 + 1280 px, Lighthouse on the master, salon and review form. Runs only when a booking page, its code or a booking spec changed (run_e2e_booking).
   e2e_booking:
-    needs: changes
-    if: needs.changes.outputs.heavy == 'true'
+    needs: [changes]
+    if: needs.changes.outputs.run_e2e_booking != 'false' && needs.changes.outputs.heavy != 'false'
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
-    timeout-minutes: 25
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [a, b]
     env:
       CHROMIUM_PATH: /usr/bin/google-chrome
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -285,22 +409,26 @@ jobs:
 
       # The salon wizard (services -> masters -> time per master -> OTP once -> a booking per master) and the services-tab filter: ~2 min on a quiet runner.
       - name: Tests - salon booking wizard (browser, mock backend)
+        if: matrix.shard == 'a'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/book-salon-wizard.test.mjs
 
       # Phase 019 guest review page /r/{token}: SSR headers + the island in a real browser (~494 lines of flows), a step of its own so the e2e job's
       # default step stays under 5 minutes.
       - name: Tests - guest review page (browser, mock backend)
+        if: matrix.shard == 'a'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/review-page.test.mjs
 
       - name: Tests - axe sweep of the link pages (360 px)
+        if: matrix.shard == 'a'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/book-axe.test.mjs
         env:
           AXE_WIDTHS: "360"
 
       - name: Tests - axe sweep of the link pages (768 and 1280 px)
+        if: matrix.shard == 'b'
         timeout-minutes: 5
         run: node scripts/run-tests.mjs tests/book-axe.test.mjs
         env:
@@ -308,8 +436,9 @@ jobs:
 
       # Lighthouse (mobile) on the SSR link pages against wrangler dev + the mock backend: master, 12-photo rail, salon, sorted view, guest review form /r/; 3 runs each.
       # Budgets (median of the runs): Perf >= 90, LCP < 2400 ms (target 2000, warns above it), TBT < 50 ms, CLS < 0.02, JS <= 20 KB.
-      # Two steps (LH_PAGES splits the list of scripts/lighthouse-ssr.mjs) so each stays within 5 minutes: 3 pages x 3 runs, then 2 pages x 3 runs.
+      # Two steps (LH_PAGES splits the list of scripts/lighthouse-ssr.mjs), one per leg, so each stays within 5 minutes: 3 pages x 3 runs, then 2 pages x 3 runs.
       - name: Lighthouse - SSR link pages (master, salon, review form)
+        if: matrix.shard == 'b'
         timeout-minutes: 5
         run: |
           # Deterministic browser: the runner's Chrome (google-chrome, else chromium); fail loudly when there is none.
@@ -320,6 +449,7 @@ jobs:
           LH_PAGES='["/book/oksana-ab12","/book/s/lavanda-1111","/r/rvmulti-lhci-00000001"]' node scripts/lighthouse-ssr.mjs --runs 3
 
       - name: Lighthouse - SSR link pages (photo rail, sorted view)
+        if: matrix.shard == 'a'
         timeout-minutes: 5
         run: |
           CHROME_PATH="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser)"
@@ -327,77 +457,102 @@ jobs:
           export CHROME_PATH
           LH_PAGES='["/book/rail-8888","/book/oksana-ab12?sort=OLDEST"]' node scripts/lighthouse-ssr.mjs --runs 3
 
-  # Lighthouse over every page (3 runs, median): perf >= 95, a11y 100, SEO 100 (0.66 on the noindex pages, where only
-  # is-crawlable fails by design), CLS/LCP/TBT, and resource budgets. Own job: ~16 min (lhci 15 pages × 3 runs + 2 admin gates); job timeout 20 (phase 064) stay off the critical path.
+  # Lighthouse over every page (3 runs, median): perf >= 95, a11y 100, SEO 100 (0.66 on the noindex pages, where only is-crawlable fails by design), CLS/LCP/TBT, and
+  # resource budgets. Five legs (fail-fast off, each builds the site itself): lh-1..lh-3 split the 16 lighthouserc URLs round-robin by position (scripts/ci/lhci-subset.mjs:
+  # a URL always lands on the same shard; only the URLs the diff can affect are measured, lh_urls), admin-sample / admin-large are the two /admin gates. A leg with nothing
+  # to do (empty shard, lh_admin=false) ends after the first step, green in seconds. assertMatrix is never touched: an entry that matches no URL of a shard is not an error.
   lighthouse:
-    needs: changes
-    if: needs.changes.outputs.heavy == 'true'
+    needs: [changes]
+    if: needs.changes.outputs.run_lighthouse != 'false' && needs.changes.outputs.heavy != 'false'
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
-    timeout-minutes: 20
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [lh-1, lh-2, lh-3, admin-sample, admin-large]
     steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
-      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+      # Plain node (the runner's), before setup-node: writes the shard config for the lh-N legs and decides `empty` for every leg.
+      - name: Select this leg's work (Lighthouse URL subset)
+        id: subset
+        timeout-minutes: 2
+        env:
+          SHARD: ${{ matrix.shard }}
+          LH_URLS: ${{ needs.changes.outputs.lh_urls }}
+          LH_ADMIN: ${{ needs.changes.outputs.lh_admin }}
+        run: |
+          case "$SHARD" in
+            lh-*) node scripts/ci/lhci-subset.mjs --shard "${SHARD#lh-}" --of 3 --urls "${LH_URLS:-all}" ;;
+            *) if [ "$LH_ADMIN" = "false" ]; then echo "empty=true" >> "$GITHUB_OUTPUT"; else echo "empty=false" >> "$GITHUB_OUTPUT"; fi ;;
+          esac
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        if: steps.subset.outputs.empty != 'true'
         with:
           node-version-file: .nvmrc
           cache: npm
 
       - run: npm ci
+        if: steps.subset.outputs.empty != 'true'
 
       - run: npm run build
+        if: steps.subset.outputs.empty != 'true'
 
-      # Measured 5.5 min on a green run (10 pages x 3 runs); the 5-minute step rule is for the test commands only.
-      - name: Lighthouse budget (mobile; every page)
-        timeout-minutes: 12
-        run: npx --no-install lhci autorun
+      # Measured ~4 min per shard (5-6 pages x 3 runs); the 5-minute step rule is for the test commands only.
+      - name: Lighthouse budget (mobile; this shard's pages)
+        if: startsWith(matrix.shard, 'lh-') && steps.subset.outputs.empty != 'true'
+        timeout-minutes: 8
+        run: npx --no-install lhci autorun --config=./.lhci-shard.json
 
       # Phase 073: lhci prints only failed assertions, so a green run hid each page's LCP. `if: always()`: also read the medians of a red run.
       - name: Lighthouse medians per URL (LCP, CLS, TBT, perf)
-        if: always()
+        if: always() && startsWith(matrix.shard, 'lh-') && steps.subset.outputs.empty != 'true'
         timeout-minutes: 2
         run: node scripts/ci/lhci-medians.mjs
 
       - name: Upload Lighthouse reports
-        if: always()
+        if: always() && startsWith(matrix.shard, 'lh-') && steps.subset.outputs.empty != 'true'
         timeout-minutes: 2
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: lighthouse-reports
+          name: lighthouse-reports-${{ matrix.shard }}
           path: .lighthouseci
           if-no-files-found: warn
           retention-days: 14
 
       # /admin (phase 039) is behind Cloudflare Access, so lhci cannot reach it: the test-only harness (scripts/render-admin.mjs) serves it with a
-      # throwaway JWT; responsive + axe + Lighthouse (scripts/lighthouserc-admin.json).
-      # `if: always()`: runs even when the lhci step above is red (both results are reported; neither hides the other).
-      # Split in two (one script, `--group`): measured locally 205 s (sample data) and 244 s (large variants, incl. the open-category Lighthouse URL), 449 s together, over a 5-minute step. Each step
-      # gets its measured time + >= 50 % (8 and 8 minutes), and both run even when the other, or lhci above, is red.
+      # throwaway JWT; responsive + axe + Lighthouse (scripts/lighthouserc-admin.json). One script, `--group`: measured locally 205 s (sample data) and
+      # 244 s (large variants, incl. the open-category Lighthouse URL); each group is its own leg, so neither hides the other and each gets its measured time + >= 50 % (8 minutes).
       - name: /admin quality gate (harness, sample data)
-        if: always()
+        if: matrix.shard == 'admin-sample' && steps.subset.outputs.empty != 'true'
         timeout-minutes: 8
         run: node scripts/check-admin.mjs --group sample
 
       - name: /admin quality gate (harness, large variants)
-        if: always()
+        if: matrix.shard == 'admin-large' && steps.subset.outputs.empty != 'true'
         timeout-minutes: 8
         run: node scripts/check-admin.mjs --group large
 
   # Phase 055: the ONE required check (ruleset on dev + main, owner step OD-1). Runs always; summarises every job and fails on a failure, a
   # cancellation, a heavy job skipped when it was needed, or any draft deferral (`DEFERRED: draft`; a stale deferral is re-checked live and
-  # fails closed). Run from the BASE branch copy of scripts/ci/gate.mjs (the head copy only while the base has none: the shipping PR).
+  # fails closed). Run from the BASE branch copy of scripts/ci/ (git archive) (the head copy only while the base has none: the shipping PR).
   ci-gate:
     name: CI Gate
     if: always()
-    needs: [changes, site, e2e, e2e_booking, lighthouse]
+    needs: [changes, site, responsive, lint, e2e, e2e_booking, lighthouse]
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 5
     permissions:
       contents: read
       pull-requests: read
     steps:
-      # Shallow checkout + ONE base-sha object: the gate only needs scripts/ci/gate.mjs from the base commit, not the history (`changes` keeps
+      # Shallow checkout + ONE base-sha object: the gate only needs scripts/ci/ from the base commit, not the history (`changes` keeps
       # the full depth for its three-dot diff). Credentials stay persisted so the fetch works on a private repo; a failed fetch fails the job.
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # persist-credentials stays ON: the next step fetches the base sha from origin (works anonymously while the repo is public, and keeps working if it goes private).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
 
       - name: Fetch the base commit
         timeout-minutes: 2
@@ -413,11 +568,13 @@ jobs:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          script="$RUNNER_TEMP/gate.mjs"
+          d="$RUNNER_TEMP/base"
+          mkdir -p "$d"
           if git cat-file -e "$BASE_SHA:scripts/ci/gate.mjs" 2>/dev/null; then
-            git show "$BASE_SHA:scripts/ci/gate.mjs" > "$script"
+            git archive "$BASE_SHA" scripts/ci | tar -x -C "$d"
           else
             echo "::warning::base branch has no scripts/ci/gate.mjs yet: using the PR's copy (bootstrap)"
-            cp scripts/ci/gate.mjs "$script"
+            mkdir -p "$d/scripts"
+            cp -r scripts/ci "$d/scripts/"
           fi
-          node "$script"
+          node "$d/scripts/ci/gate.mjs"
