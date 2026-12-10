@@ -7,6 +7,7 @@
 export const prerender = false;
 
 import Layout from "../../../components/Layout.astro";
+import "../../../styles/fonts-latin.css"; // after Layout: full Nunito Latin face (split from fonts.css, W076 deferLatin); must precede any basic/core face
 import "../../../styles/book.css"; // after Layout: its @font-face latin core must come after the full faces of fonts.css (the later rule wins)
 import "../../../styles/book-salon.css";
 import BookNotice from "../../../components/book/BookNotice.astro";

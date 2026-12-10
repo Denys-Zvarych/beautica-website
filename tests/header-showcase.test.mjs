@@ -48,8 +48,24 @@ const headerState = (page) =>
     };
   });
 
-describe("header tabs (WEB-85): all tabs visible, no page horizontal scroll, the track scrolls inside itself", () => {
-  for (const width of [320, 360]) {
+describe("header tabs (WEB-85, W076): from 768 px all tabs visible, no page horizontal scroll; below 768 the burger replaces the track", () => {
+  for (const width of [320, 360, 412, 600, 767]) {
+    test(`@${width}: the tab track is not rendered, the 48 px burger is, the page does not scroll sideways`, async () => {
+      await atWidth(width, async (page) => {
+        for (const path of ROUTES) {
+          await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
+          await page.locator("header.site-header a.hdr-btn").waitFor();
+          const b = await headerState(page);
+          assert.equal(b.seg, null, `${path}: tab track rendered below 768`);
+          const burger = await page.locator("header.site-header summary.burger").boundingBox();
+          assert.ok(burger && Math.round(burger.width) >= 48 && Math.round(burger.height) >= 48, `${path}: burger ${JSON.stringify(burger)}`);
+          assert.ok(b.store.right <= b.vw && b.docWidth <= b.vw, `${path}: overflow`);
+        }
+      });
+    });
+  }
+
+  for (const width of [768]) {
     test(`@${width}: every tab is rendered and >= 48 px tall, the page does not scroll sideways, on ${ROUTES.length} routes`, async () => {
       await atWidth(width, async (page) => {
         for (const path of ROUTES) {
@@ -90,7 +106,7 @@ describe("header tabs (WEB-85): all tabs visible, no page horizontal scroll, the
     });
   }
 
-  for (const [width, short] of [[360, true], [412, true], [599, true], [600, false], [1280, false]]) {
+  for (const [width, short] of [[768, false], [1280, false]]) {
     test(`/ @${width}: «${uk.nav.masters}» ${short ? "alone" : `with «${uk.nav.mastersMore}»`}`, async () => {
       await atWidth(width, async (page) => {
         await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
@@ -118,8 +134,19 @@ describe("header tabs (WEB-85): all tabs visible, no page horizontal scroll, the
 });
 
 describe("sticky header (WEB-85)", () => {
-  test("/ @360: after scrolling, the logo row has left the screen and the tab row is pinned to the top", async () => {
+  test("/ @360: after scrolling, the whole one-row header stays pinned at the top (W076)", async () => {
     await atWidth(360, async (page) => {
+      await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
+      await page.locator("header.site-header a.hdr-btn").waitFor();
+      await page.evaluate(() => window.scrollTo(0, 800));
+      await page.waitForFunction(() => window.scrollY >= 800);
+      const r = await page.evaluate(() => document.querySelector("header.site-header").getBoundingClientRect());
+      assert.ok(Math.abs(r.top) < 1 && Math.round(r.height) <= 66, `header ${JSON.stringify(r)}`);
+    });
+  });
+
+  test("/ @768: after scrolling, the logo row has left the screen and the tab row is pinned to the top", async () => {
+    await atWidth(768, async (page) => {
       await page.goto(BASE + "/", { waitUntil: "domcontentloaded" });
       await page.locator("header.site-header .seg").waitFor();
       await page.evaluate(() => window.scrollTo(0, 800));
@@ -181,7 +208,11 @@ describe("ShotFrame showcase feature is gone (phase 072)", () => {
     for (const k of ["capCalendar", "capPickTime", "capSalon", "capProfile", "calendar"]) assert.equal(k in uk.shots, false, `uk.shots.${k} is back`);
   });
 
-  test("the one remaining caption key (shots.capSearch, the /dlia-kliientiv hero) is non-empty", () => {
-    assert.ok(typeof uk.shots.capSearch === "string" && uk.shots.capSearch.length > 3);
+  test("the /dlia-kliientiv hero caption is gone at every width (shots.capSearch removed, W076)", async () => {
+    assert.equal("capSearch" in uk.shots, false, "uk.shots.capSearch is back");
+    const { body } = await rawRequest("/dlia-kliientiv");
+    const hero = body.match(/<section class="hero"[\s\S]*?<\/section>/)[0];
+    assert.doesNotMatch(hero, /<figcaption/, "the hero has a figcaption");
+    assert.match(hero, new RegExp(`alt="${uk.shots.search.slice(0, 20)}`), "hero image alt missing");
   });
 });

@@ -95,11 +95,12 @@ describe("/dlia-kliientiv sitemap", () => {
 describe("/dlia-kliientiv renders every clients.* string", () => {
   // key -> where it must appear. A key not listed here fails the "all keys mapped" test, so new copy cannot ship unchecked.
   const ALT = ["profileAlt"];
+  const ARIA = ["stepsLabel"]; // aria-label of the steps swipe track (W076)
   const META = ["metaTitle", "metaDescription", "crumb"];
   const VISIBLE = ["h1", "lead", "anatTitle", "anat1t", "anat1", "anat2t", "anat2", "anat3t", "anat3", "whyTitle", "w1t", "w1", "w2t", "w2", "w3t", "w3", "linkTitle", "linkLead", "link1", "link2", "link3", "bandText"];
 
   test("every key under clients.* is mapped by this test", () => {
-    assert.deepEqual([...Object.keys(uk.clients)].sort(), [...ALT, ...META, ...VISIBLE].sort());
+    assert.deepEqual([...Object.keys(uk.clients)].sort(), [...ALT, ...ARIA, ...META, ...VISIBLE].sort());
   });
 
   test("visible keys are in the page text (scripts, styles and attributes excluded)", async () => {

@@ -1,0 +1,9 @@
+/* Comfortaa half of the basic-Latin faces (see fonts-legal.css). Static on every page that preloads it (the wordmark). */
+@font-face {
+  font-family: "Comfortaa";
+  font-style: normal;
+  font-display: swap;
+  font-weight: 600 700;
+  src: url("../fonts/comfortaa-latin-basic-wght-normal.woff2") format("woff2-variations");
+  unicode-range: U+0000-00A0,U+00A9,U+00AB,U+00B7,U+00BB,U+2013-2014,U+2018-201E,U+2022,U+2026;
+}

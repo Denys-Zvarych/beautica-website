@@ -3,9 +3,10 @@
 // Hero (poster) -> «Як це працює» -> profile anatomy -> «Чому клієнтам зручно» -> booking by link -> the deep closing band. Its only call to action is the app store.
 import { siteTabs } from "../lib/nav";
 import Layout from "../components/Layout.astro";
+import "../styles/edge.css"; // after Layout: W076 phone layer (html.edge rules), kept out of non-info pages
 import HeaderActions from "../components/HeaderActions.astro";
 import "../styles/info.css";
-import "../styles/fonts-legal.css"; // image-LCP page (phase 073): small Latin-basic faces + preloads, see Layout `basicLatin`
+import "../styles/fonts-legal-comfortaa.css"; // image-LCP page (phase 073/076): Comfortaa basic Latin stays static (wordmark); Nunito Latin is deferred, see Layout `deferLatin`
 import "../styles/poster.css";
 import Hero from "../components/Hero.astro";
 import NeuCard from "../components/NeuCard.astro";
@@ -53,7 +54,9 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
 
 <Layout
   basicLatin
+  deferLatin
   headerSticky
+  edgeToEdge
   footerCurrent="clients"
   title={t("clients.metaTitle")}
   description={t("clients.metaDescription")}
@@ -61,19 +64,19 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
   image="/og/home.png"
   imageAlt={t("clients.h1")}
 >
-  <HeaderActions slot="header-actions" store links={siteTabs("clients")} />
+  <HeaderActions slot="header-actions" store menu links={siteTabs("clients")} />
   <main id="main">
     <div class="vt-container">
-      <Hero h1={t("clients.h1")} lead={t("clients.lead")} shot={search} shotAlt={t("shots.search")} caption={t("shots.capSearch")} placement="clients_hero" poster cta />
+      <Hero h1={t("clients.h1")} lead={t("clients.lead")} shot={search} shotAlt={t("shots.search")} placement="clients_hero" poster cta />
 
       <section class="section" aria-labelledby="h-how">
         <h2 class="vt-heading" id="h-how">{t("index.howTitle")}</h2>
-        <ol class="how-steps">
+        <ol class="how-steps swipe-track" tabindex="0" aria-label={t("clients.stepsLabel")}>
           {
             steps.map((s) => (
               <li data-reveal>
                 <NeuCard class="step">
-                  <ShotFrame src={s.img} alt={s.alt} width={240} phoneWidth={168} poster sizes="(max-width: 599px) 120px, (max-width: 1023px) 168px, 240px" />
+                  <ShotFrame src={s.img} alt={s.alt} width={240} phoneWidth={168} poster sizes="(max-width: 767px) calc(min(76vw, 312px) - 32px), (max-width: 1023px) 168px, 240px" />
                   <h3 class="vt-card-title">{s.title}</h3>
                 </NeuCard>
               </li>
@@ -125,10 +128,13 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
 </Layout>
 
 <script>
+  // Layout `deferLatin`: the Nunito Latin sheet loads after window load (bytes never compete with the hero poster). The url import carries a per-page query (`&page=`): one shared specifier becomes its own chunk (a 7th script, over the 5 KB cap), distinct ones stay inside each page entry.
+  import deferredFonts from "../styles/fonts-deferred.css?url&page=dlia-kliientiv";
   import { initClickEvents } from "../scripts/track";
   import { initReveal } from "../scripts/reveal";
   initClickEvents();
   initReveal();
+  addEventListener("load", () => document.head.append(Object.assign(document.createElement("link"), { rel: "stylesheet", href: deferredFonts })));
 </script>
 
 <style>
@@ -136,41 +142,47 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
   .feature h3 {
     text-wrap: balance;
   }
-  @media (min-width: 768px) {
-    h2,
-    .feature h3 {
-      text-wrap: wrap;
-    }
-  }
 
-  /* «Як це працює»: preview D .how-steps = index.astro .steps-grid (showcase card left, number + title right; three columns from 1024). */
+  /* «Як це працює» (W076, mobile-first): below 768 px a swipe track (shared .swipe-track of info.css: snap, gutter-aligned padding, thin latte scrollbar): each card
+     min(76vw, 312 px) wide, number + title above the full-width poster, the next card peeks. From 768 preview D's grid (showcase card left, number + title right;
+     three columns from 1024). */
   .how-steps {
-    display: grid;
-    gap: var(--vt-space-lg);
-    margin: 0;
-    padding: 0;
+    display: flex;
+    gap: var(--vt-space-md);
+    padding-block: var(--vt-space-sm) var(--vt-space-lg);
+    margin-block: 0;
     list-style: none;
     counter-reset: s;
   }
-  .how-steps li {
+  .how-steps > li {
+    flex: none;
+    display: flex;
+    width: min(76vw, calc(var(--vt-touch-min) * 6.5));
+    scroll-snap-align: start;
     counter-increment: s;
   }
   :global(.neu-card.step) {
-    display: grid;
-    grid-template-columns: calc(var(--vt-touch-min) * 2.5) minmax(0, 1fr);
-    gap: var(--vt-space-md);
-    align-items: center;
-    padding: var(--vt-space-md);
-  }
-  .how-steps h3 {
-    margin: 0;
     display: flex;
     flex-direction: column;
-    gap: var(--vt-space-sm);
-    align-items: flex-start;
+    gap: var(--vt-space-md);
+    width: 100%;
+    padding: var(--vt-space-md);
+  }
+  :global(.neu-card.step .shot-frame) {
+    width: 100%;
+  }
+  .how-steps h3 {
+    order: -1;
+    margin: 0;
+    display: flex;
+    flex-direction: row;
+    gap: var(--vt-space-md);
+    align-items: center;
+    min-height: var(--vt-touch-min);
   }
   .how-steps h3::before {
     content: counter(s);
+    flex: none;
     display: grid;
     place-items: center;
     width: var(--vt-touch-min);
@@ -185,17 +197,48 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
     display: flex;
     align-items: center;
     gap: var(--vt-space-md);
-    margin: var(--vt-space-xl) 0 0;
+    margin: var(--vt-space-md) 0 0;
   }
   .remind p {
     margin: 0;
     max-width: 33.6em; /* = 56ch of 16 px Nunito, in em so the fallback font cannot change it (CLS) */
   }
-  @media (min-width: 600px) {
-    :global(.neu-card.step) {
-      grid-template-columns: calc(var(--vt-touch-min) * 3.5) minmax(0, 1fr);
-      padding: var(--vt-space-lg);
+  @media (min-width: 768px) {
+    .how-steps {
+      display: grid;
       gap: var(--vt-space-lg);
+      margin-inline: 0;
+      padding: 0;
+      overflow: visible;
+      scroll-snap-type: none;
+      scroll-padding-inline: auto;
+      overscroll-behavior-x: auto;
+    }
+    .how-steps > li {
+      flex: 0 1 auto;
+      display: block;
+      width: auto;
+      scroll-snap-align: none;
+    }
+    :global(.neu-card.step) {
+      display: grid;
+      grid-template-columns: calc(var(--vt-touch-min) * 3.5) minmax(0, 1fr);
+      gap: var(--vt-space-lg);
+      align-items: center;
+      padding: var(--vt-space-lg);
+    }
+    :global(.neu-card.step .shot-frame) {
+      width: auto;
+    }
+    .how-steps h3 {
+      order: 0;
+      flex-direction: column;
+      gap: var(--vt-space-sm);
+      align-items: flex-start;
+      min-height: 0;
+    }
+    .remind {
+      margin-top: var(--vt-space-xl);
     }
   }
   @media (min-width: 1024px) {
@@ -251,9 +294,13 @@ const linkSteps = [1, 2, 3].map((n) => t(`clients.link${n}`));
     }
   }
 
+  /* Band -> footer is 32 px at every width (footer B, W076); the top space is 32 on phones, 24 from 768. */
+  main {
+    padding-block: var(--vt-space-xl);
+  }
   @media (min-width: 768px) {
     main {
-      padding-block: var(--vt-space-lg) var(--vt-space-xxl);
+      padding-block: var(--vt-space-lg) var(--vt-space-xl);
     }
   }
 </style>

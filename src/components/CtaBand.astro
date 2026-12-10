@@ -65,8 +65,9 @@ const deep = tone === "deep";
 <style>
   /* ---- deep tone (preview D preview.css:140-175, mobile-first) ---- */
   .deep {
-    margin-top: var(--vt-space-xxl);
-    --band-h2: calc(var(--vt-fs-heading) * 1.333);
+    margin-top: clamp(var(--vt-space-xl), calc(var(--vt-space-xl) + (100vw - var(--vt-bp-floor)) / 28), var(--vt-space-xxl)); /* fluid 320 -> 768 = info.css .section */
+    /* fluid 320 -> 768: 28 -> 32 px (0.875 -> 1x --vt-fs-display; slope 1/112 per px of viewport); from 768 the token itself */
+    --band-h2: clamp(calc(var(--vt-fs-display) * 0.875), calc(var(--vt-fs-display) * 0.875 + (100vw - var(--vt-bp-floor)) / 112), var(--vt-fs-display));
     --band-lead: var(--vt-fs-prose);
   }
   .band {
@@ -132,12 +133,11 @@ const deep = tone === "deep";
       padding-inline: var(--vt-space-lg);
     }
   }
-  @media (min-width: 600px) {
+  @media (min-width: 768px) {
     .deep {
+      margin-top: var(--vt-space-xxl);
       --band-h2: var(--vt-fs-display);
     }
-  }
-  @media (min-width: 768px) {
     .band {
       grid-template-columns: minmax(0, 1fr) auto;
       align-items: center;
@@ -224,8 +224,3 @@ const deep = tone === "deep";
     }
   }
 </style>
-
-<script>
-  import { initClickEvents } from "../scripts/track";
-  initClickEvents();
-</script>

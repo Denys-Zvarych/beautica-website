@@ -176,7 +176,7 @@ describe("legal-page fonts: basic Latin + Cyrillic only", () => {
       assert.doesNotMatch(page(p), /latin-basic/, `/${p}: only legal, /porady and the image-LCP pages may carry the basic subset`);
   });
 
-  const fullLatin = expand(/nunito-latin-wght[\s\S]*?unicode-range: ([^;]+);/.exec(read("src/styles/fonts.css"))[1]);
+  const fullLatin = expand(/nunito-latin-wght[\s\S]*?unicode-range: ([^;]+);/.exec(read("src/styles/fonts-latin.css"))[1]); // phase 076: the full Nunito Latin face moved out of fonts.css
 
   test("every character a legal page shows that the FULL Latin face covers is also in the basic subset or Cyrillic (otherwise the browser fetches the 70 KB Latin face on top)", () => {
     for (const p of LEGAL) {

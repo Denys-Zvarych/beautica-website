@@ -78,13 +78,19 @@ a {
   width: 100%;
   max-width: var(--vt-max-width);
   margin-inline: auto;
-  padding-inline: var(--vt-space-md);
+  --gutter: var(--vt-space-md);
+  padding-inline: var(--gutter);
 }
 
 @media (min-width: 600px) {
   .vt-container {
-    padding-inline: var(--vt-space-lg);
+    --gutter: var(--vt-space-lg);
   }
+}
+
+/* W076 phone layer. --hdr-strip = the pinned strip: 8 + 48 + 8 + hairline (every width). */
+:root {
+  --hdr-strip: calc(var(--vt-touch-min) + var(--vt-space-md) + var(--vt-app-hair));
 }
 
 /* Text classes (VelvetText). */

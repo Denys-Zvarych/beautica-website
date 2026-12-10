@@ -244,8 +244,8 @@ describe("media origin per environment", () => {
 });
 
 describe("phase 032: the Lighthouse script budget of every built page is checked against the built output", () => {
-  // The lhci static server gzips; a request costs ~400 B of headers on top (measured: /l/cancel-confirmed 8140 B gz + 8 requests = 11593 B transferred).
-  // The estimate is gz + 400 B/request, never above the real transfer, so a page over its cap here is over it in lhci too.
+  // The lhci static server gzips; a request costs ~432 B of headers on top (measured: /l/cancel-confirmed 8140 B gz + 8 requests = 11593 B transferred, (11593-8140)/8 = 432).
+  // The estimate is gz + 432 B/request, never above the real transfer, so a page over its cap here is over it in lhci too.
   const dist = join(ROOT, "dist/client");
   const scriptsOf = (rel) => {
     const seen = new Set();
@@ -266,7 +266,7 @@ describe("phase 032: the Lighthouse script budget of every built page is checked
     test(`${rel}: estimated script transfer fits its lighthouserc cap`, () => {
       assert.ok(existsSync(join(dist, rel)), `${rel} is not built: run npm run build first`);
       const files = scriptsOf(rel);
-      const est = files.reduce((n, f) => n + gzipSync(readFileSync(join(dist, f))).length + 400, 0);
+      const est = files.reduce((n, f) => n + gzipSync(readFileSync(join(dist, f))).length + 432, 0);
       const c = cap(url);
       assert.ok(c !== undefined, `${rel} has no script:size cap`);
       assert.ok(est <= c, `${rel}: ${files.length} scripts, ~${est} B transferred > cap ${c} B (give the page its own assert entry with a measured _comment)`);

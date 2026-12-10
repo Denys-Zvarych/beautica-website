@@ -1,9 +1,12 @@
 ---
-// The header's tab row and the compact Google Play button: info pages only (home, /dlia-maistriv, guides). It lives outside Header so these rules
-// are not shipped, inline, to the booking, legal and admin pages that use Layout without them. Put it in Layout's `header-actions` slot.
-// Phase 069 (WEB-85): `links` are drawn as one segmented tab track (row 2 below 1024 px, centred in row 1 from 1024 px); the store button wears the CtaButton face.
-// (The pre-069 plain link row + Chip variant had no caller left and was dropped with its rules.)
+// The header's tab row, the compact Google Play button and the burger menu: info pages only (home, /dlia-maistriv, guides, legal). It lives outside Header so these
+// rules are not shipped, inline, to the booking and admin pages that use Layout without them. Put it in Layout's `header-actions` slot.
+// Phase 069 (WEB-85): `links` are drawn as one segmented tab track (row 2 from 768 px, centred in row 1 from 1024 px); the store button wears the CtaButton face.
+// Phase 076 (WEB-85, W076): below 768 px the header is ONE 64 px row (logo, store button, burger) and `menu` adds a `<details>` sheet with the same links,
+// the help links and the store button; it works without JS (the script only adds focus trap, Esc, inert, scroll lock). From 768 px no burger: D's two rows.
 import CtaButton from "./CtaButton.astro";
+import DownloadGroup from "./DownloadGroup.astro";
+import Icon from "./Icon.astro";
 import { t } from "../i18n/t";
 import { PLAY_STORE_URL } from "../lib/appLinks";
 
@@ -12,15 +15,17 @@ interface Props {
   links?: { href: string; label: string; current?: boolean; more?: string }[];
   /** «Завантажити» on phones, «Завантажити в Google Play» from 768 px. Default off. */
   store?: boolean;
+  /** Burger + `<details>` menu sheet below 768 px (W076): the same `links`, the help links, the store button. Default off = no `<details>` emitted. */
+  menu?: boolean;
 }
 
-const { links = [], store = false } = Astro.props;
+const { links = [], store = false, menu = false } = Astro.props;
 if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer carries the rest)");
 ---
 
 {
   links.length > 0 && (
-    <nav class="aud" aria-label={t("a11y.primaryNav")}>
+    <nav class:list={["aud", { "has-menu": menu }]} aria-label={t("a11y.primaryNav")}>
       <ul class="seg">
         {links.map((l) => (
           <li>
@@ -42,16 +47,52 @@ if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer car
   )
 }
 
+{
+  menu && (
+    <details class="menu" id="menu">
+      <summary class="burger" aria-label={t("nav.menu")} aria-controls="menu-sheet">
+        <span class="burger-lines" aria-hidden="true"><i></i><i></i><i></i></span>
+      </summary>
+      <div class="menu-scrim" aria-hidden="true"></div>
+      <div class="menu-sheet" id="menu-sheet" role="dialog" aria-modal="true" aria-label={t("nav.menu")}>
+        <nav class="menu-grp" aria-labelledby="m-pages">
+          <h2 class="grp-h vt-label" id="m-pages">{t("footer.groupPages")}</h2>
+          <ul>
+            {links.map((l) => (
+              <li>
+                <a class="ln" href={l.href} aria-current={l.current ? "page" : undefined}>
+                  <span>{l.label}{l.more ? ` ${l.more}` : ""}</span>
+                  <Icon name="expand-more" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <nav class="menu-grp" aria-labelledby="m-help">
+          <h2 class="grp-h vt-label" id="m-help">{t("footer.groupHelp")}</h2>
+          <ul>
+            <li><a class="ln sm" href="/support"><span>{t("footer.supportLink")}</span><Icon name="expand-more" /></a></li>
+            <li><a class="ln sm" href="/delete-account"><span>{t("footer.deleteAccount")}</span><Icon name="expand-more" /></a></li>
+          </ul>
+        </nav>
+        <div class="menu-dl">
+          <DownloadGroup cta caption={false} placement="menu" />
+        </div>
+      </div>
+    </details>
+  )
+}
+
 <style>
-  /* Preview D preview.css:9-56. The bar's right group and the compact wordmark exist only with actions (Header's `actions` prop adds `.right` and `.word`).
-     Row 1 = logo + store button, row 2 = the tab track; from 1024 px one row. */
+  /* W076 phone layer, mobile-first (preview mobile-nav/mobile.css § 1). Base = ONE row "brand cta menu" (64 px); from 768 px preview D's two rows
+     (row 1 logo + store button, row 2 the tab track); from 1024 px one row. The bar's right group and the compact wordmark exist only with actions. */
   :global(.site-header.has-actions .bar) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) auto;
-    grid-template-areas: "brand cta" "aud aud";
+    grid-template-columns: minmax(0, 1fr) auto auto;
+    grid-template-areas: "brand cta menu";
     align-items: center;
-    gap: var(--vt-space-xs) var(--vt-space-sm);
-    padding-block: var(--vt-space-xs) var(--vt-space-sm);
+    column-gap: var(--vt-space-sm);
+    padding-block: var(--vt-space-sm);
     min-height: 0;
   }
   :global(.site-header .right) {
@@ -63,12 +104,13 @@ if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer car
     gap: var(--vt-space-xs);
     min-width: var(--vt-touch-min);
   }
+  /* Wordmark steps are width-driven (the brand keeps >= 8 px from the CTA): 14 px + light tracking, 16 px from 400, 19 px from 500. The footer brand takes the same steps. */
   :global(.site-header .word) {
     display: none; /* below 360 px the wordmark gives way, the B tile stays */
     flex: none;
     white-space: nowrap;
-    font-size: var(--vt-fs-cta);
-    letter-spacing: 0;
+    font-size: var(--vt-fs-card-title);
+    letter-spacing: calc(var(--vt-ls-wordmark) / 4);
     transform: translateY(calc(var(--vt-space-xs) / 2)); /* optical centre against the tile (Comfortaa caps sit ~2 px high); layout unchanged */
   }
   @media (min-width: 360px) {
@@ -82,6 +124,9 @@ if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer car
   .aud {
     grid-area: aud;
     min-width: 0;
+  }
+  .aud.has-menu {
+    display: none; /* the burger sheet carries the links below 768 px */
   }
   .seg {
     display: flex;
@@ -132,11 +177,29 @@ if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer car
     transform: scale(0.98);
   }
   .seg-more {
-    display: none; /* «Майстрам» on phones, «Майстрам і салонам» from 600 px */
+    display: none; /* «Майстрам» below 600 px, «Майстрам і салонам» from 600 px */
   }
   :global(.site-header .hdr-btn .icon) {
     display: none;
     margin-inline-end: var(--vt-space-sm);
+  }
+  /* The store button wears the hero's CtaButton face; header size: 48 px tall. */
+  :global(.site-header .cta.hdr-btn) {
+    grid-area: cta;
+    justify-self: end;
+    min-height: var(--vt-touch-min);
+    padding-inline: calc(var(--vt-space-sm) + var(--vt-space-xs));
+    white-space: nowrap;
+    font-size: var(--vt-fs-cta);
+  }
+  @media (min-width: 400px) {
+    :global(.site-header .word) {
+      font-size: var(--vt-fs-prose);
+      letter-spacing: calc(var(--vt-ls-wordmark) / 2);
+    }
+    :global(.site-header .cta.hdr-btn) {
+      padding-inline: var(--vt-space-md);
+    }
   }
   @media (min-width: 500px) {
     :global(.site-header.has-actions .brand) {
@@ -150,15 +213,6 @@ if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer car
       display: inline-flex;
     }
   }
-  /* The store button wears the hero's CtaButton face; header size: 48 px tall (the header height is unchanged). */
-  :global(.site-header .hdr-btn) {
-    grid-area: cta;
-    justify-self: end;
-    min-height: var(--vt-touch-min);
-    padding-inline: var(--vt-space-md);
-    white-space: nowrap;
-    font-size: var(--vt-fs-cta);
-  }
   @media (min-width: 600px) {
     .seg-more {
       display: inline;
@@ -168,10 +222,23 @@ if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer car
     }
   }
   @media (min-width: 768px) {
+    :global(.site-header.has-actions .bar) {
+      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-areas: "brand cta" "aud aud";
+      gap: var(--vt-space-xs) var(--vt-space-sm);
+      padding-block: var(--vt-space-xs) var(--vt-space-sm);
+    }
+    .aud.has-menu {
+      display: block;
+    }
+    .menu {
+      display: none;
+    }
     .full {
       display: inline;
     }
-    :global(.site-header .hdr-btn) {
+    :global(.site-header .cta.hdr-btn) {
+      min-height: var(--vt-size-cta); /* 49 px: the header is 122 px tall from 768 px, as on dev */
       padding-inline: var(--vt-space-lg);
     }
   }
@@ -186,13 +253,140 @@ if (links.length > 4) throw new Error("HeaderActions: at most 4 tabs (footer car
       justify-self: center;
     }
   }
+
+  /* ---- Burger + sheet (W076; mobile.css § 1). Burger = a 48 px NeumorphicButton face; open = pressed in, the lines morph into a cross. ---- */
+  .menu {
+    grid-area: menu;
+  }
+  .burger {
+    display: grid;
+    place-items: center;
+    width: var(--vt-touch-min);
+    height: var(--vt-touch-min);
+    border-radius: var(--vt-radius-field);
+    background: var(--vt-color-base);
+    box-shadow: var(--vt-shadow-extruded-small);
+    color: var(--vt-color-accent-deep);
+    cursor: pointer;
+    list-style: none;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+      box-shadow var(--vt-dur-fast) var(--vt-ease),
+      transform var(--vt-dur-fast) var(--vt-ease);
+  }
+  .burger::-webkit-details-marker {
+    display: none;
+  }
+  .burger:active {
+    transform: scale(0.97);
+  }
+  .burger-lines {
+    position: relative;
+    display: block;
+    width: calc(var(--vt-space-lg) - var(--vt-space-xs));
+    height: calc(var(--vt-space-md) - var(--vt-app-hair) * 2);
+  }
+  .burger-lines i {
+    position: absolute;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: calc(var(--vt-app-hair) * 2);
+    border-radius: var(--vt-radius-pill);
+    background: currentColor;
+    transition:
+      transform var(--vt-dur-base) var(--vt-ease),
+      opacity var(--vt-dur-fast) var(--vt-ease);
+  }
+  .burger-lines i:nth-child(2) {
+    top: calc(50% - var(--vt-app-hair));
+  }
+  .burger-lines i:nth-child(3) {
+    top: auto;
+    bottom: 0;
+  }
+  /* The sheet, scrim, open states and rows are styles/menu.css (Layout inlines it after <main>: the sheet is closed at first paint, so it stays out of the head). */
   @media (prefers-reduced-motion: reduce) {
-    .seg-link {
+    .seg-link,
+    .burger,
+    .burger-lines i {
       transition: none;
     }
     .seg-link:not([aria-current]):hover,
-    .seg-link:active {
+    .seg-link:active,
+    .burger:active {
       transform: none;
     }
   }
 </style>
+
+<script>
+  // Progressive enhancement of <details class="menu"> (works without JS: native open/close). Adds aria-expanded, a page scroll lock, the page behind made
+  // inert (footer, skip link, header brand + CTA; NOT main: the sheet is aria-modal, so the H1 and the main landmark stay in the tree), a focus trap (Tab / Shift+Tab cycle burger -> sheet links), focus to the first row on open,
+  // focus back to the burger on Esc / scrim tap, close on a link tap and when the viewport grows to 768 px. A bundled module (CSP: no inline script).
+  const m = document.getElementById("menu") as HTMLDetailsElement | null;
+  if (m) {
+    const s = m.querySelector("summary") as HTMLElement;
+    const d = document.documentElement;
+    const hdr = m.closest("header") as HTMLElement;
+    const bg = [...document.querySelectorAll<HTMLElement>("body > :not(header):not(main):not(script)"), ...hdr.querySelectorAll<HTMLElement>(".brand, .right > :not(.menu)")];
+    s.setAttribute("aria-expanded", "false");
+    const close = (back: boolean) => {
+      if (!m.open) return;
+      m.open = false;
+      if (back) s.focus();
+    };
+    const stops = () => [s, ...m.querySelectorAll<HTMLElement>(".menu-sheet a[href]")];
+    m.addEventListener("toggle", () => {
+      const o = m.open;
+      s.setAttribute("aria-expanded", String(o));
+      d.classList.toggle("menu-open", o);
+      bg.forEach((el) => (el.inert = o));
+      if (o) {
+        d.style.setProperty("--menu-top", Math.round(hdr.getBoundingClientRect().bottom) + "px");
+        stops()[1].focus({ preventScroll: true });
+      }
+    });
+    document.addEventListener("keydown", (e) => {
+      if (!m.open) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        close(true);
+        return;
+      }
+      if (e.key !== "Tab") return;
+      const t = stops();
+      const i = t.indexOf(document.activeElement as HTMLElement);
+      const last = t.length - 1;
+      if (e.shiftKey ? i <= 0 : i === last || i < 0) {
+        e.preventDefault();
+        t[e.shiftKey ? last : 0].focus();
+      }
+    });
+    m.addEventListener("click", (e) => {
+      const el = e.target as HTMLElement;
+      if (el.closest(".menu-sheet a")) close(false);
+      else if (el.classList.contains("menu-scrim")) close(true);
+    });
+    matchMedia("(min-width: 768px)").addEventListener("change", (q) => {
+      if (q.matches) close(false);
+    });
+  }
+  // Legal pages' contents list (LegalPage `.toc-details`; every LegalPage has this menu). Lives in THIS entry, not in LegalPage: a second script request pushed /delete-account over the 5 KB script cap.
+  // From 600 px the list is permanent: keep `open` in sync (CSS already shows it, so nothing moves) and make the summary inert there. Below 600 px it is a normal closed-by-default disclosure.
+  const toc = document.querySelector<HTMLDetailsElement>(".toc-details");
+  if (toc) {
+    const wide = matchMedia("(min-width: 600px)");
+    const summary = toc.querySelector("summary")!;
+    const sync = () => {
+      toc.open = wide.matches;
+      if (wide.matches) summary.tabIndex = -1; // inert heading, not a control
+      else summary.removeAttribute("tabindex");
+    };
+    sync();
+    wide.addEventListener("change", sync);
+    summary.addEventListener("click", (e) => {
+      if (wide.matches) e.preventDefault();
+    });
+  }
+</script>

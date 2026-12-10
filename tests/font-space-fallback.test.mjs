@@ -122,10 +122,10 @@ describe("the size-adjust values equal Nunito's real space advance / Arial's (me
 // glyph outside basic Latin + Cyrillic, or the browser fetches the 31-39 KB full Latin file late and the LCP floor returns. Built HTML only, no server.
 const dist = (page) => readFileSync(join(ROOT, `dist/client/${page}.html`), "utf8");
 const preloadedFonts = (html) => [...html.matchAll(/<link rel="preload" as="font"[^>]*href="([^"]+)"/g)].map((m) => /([a-z]+-[a-z]+(?:-basic)?)-wght-normal/.exec(m[1])?.[1]);
-describe("image-LCP pages preload the basic-Latin subset (phase 073)", () => {
+describe("image-LCP pages preload the basic-Latin subset of Comfortaa only (phases 073, 076)", () => {
   for (const page of IMAGE_LCP_PAGES)
-    test(`${page}: exactly 4 font preloads: Cyrillic + basic Latin of Nunito and Comfortaa, no full Latin`, () => {
-      assert.deepEqual(preloadedFonts(dist(page)).sort(), ["comfortaa-cyrillic", "comfortaa-latin-basic", "nunito-cyrillic", "nunito-latin-basic"]);
+    test(`${page}: exactly 3 font preloads: Cyrillic of both, Comfortaa basic Latin; no Nunito Latin (deferred), no full Latin`, () => {
+      assert.deepEqual(preloadedFonts(dist(page)).sort(), ["comfortaa-cyrillic", "comfortaa-latin-basic", "nunito-cyrillic"]);
     });
   for (const page of ["404", "l/booking", "l/invite"])
     test(`${page}: keeps the full Latin preloads (not part of this change)`, () => {
@@ -140,11 +140,12 @@ const rangeOf = (src, fileRe) => {
 };
 const parseRange = (r) => r.split(",").map((p) => p.trim().replace(/^U\+/i, "").split("-").map((h) => parseInt(h, 16)));
 const inRanges = (cp, ranges) => ranges.some(([a, b = a]) => cp >= a && cp <= b);
-const legalCss = readFileSync(join(ROOT, "src/styles/fonts-legal.css"), "utf8");
+const legalNunitoCss = readFileSync(join(ROOT, "src/styles/fonts-legal-nunito.css"), "utf8");
+const legalComfortaaCss = readFileSync(join(ROOT, "src/styles/fonts-legal-comfortaa.css"), "utf8");
 const covered = [
-  ...parseRange(rangeOf(legalCss, /nunito-latin-basic/)),
+  ...parseRange(rangeOf(legalNunitoCss, /nunito-latin-basic/)),
   ...parseRange(rangeOf(css, /nunito-cyrillic-wght/)),
-  ...parseRange(rangeOf(legalCss, /comfortaa-latin-basic/)),
+  ...parseRange(rangeOf(legalComfortaaCss, /comfortaa-latin-basic/)),
   ...parseRange(rangeOf(css, /comfortaa-cyrillic-wght/)),
 ];
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", laquo: "«", raquo: "»", mdash: "—", ndash: "–", hellip: "…", copy: "©" };
