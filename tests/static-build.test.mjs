@@ -234,9 +234,11 @@ describe("guide articles and the /porady hub in the built HTML (phase 064)", () 
       assert.deepEqual(h1, [fm.title]);
       assert.match(html, /<nav aria-label="Зміст"[^>]*><ol class="toc"/, "no TOC");
       assert.ok((html.match(/<ol class="toc"[\s\S]*?<\/ol>/)[0].match(/<li\b/g) ?? []).length >= 2, "TOC has < 2 entries");
-      assert.match(html, /<a href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.beautica\.app"[^>]*data-placement="guide"/, "no Google Play link in the CTA band");
-      assert.match(html, /id="h-cta"/, "no CTA band");
-      assert.ok(html.includes("Скоро в App Store"));
+      const band = /<section class="cta-band"[^>]*aria-labelledby="h-cta"[\s\S]*?<\/section>/.exec(html)?.[0];
+      assert.ok(band, "no CTA band");
+      assert.match(band, /<a class="cta vt-cta" href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.beautica\.app"[^>]*data-event="store_click"[^>]*data-placement="guide"/, "no Google Play .vt-cta button in the CTA band");
+      assert.doesNotMatch(band, /<ul class="chips"|vt-pill/, "chip markup in the CTA band");
+      assert.match(band, /<span class="soon"[^>]*>[\s\S]*?Скоро в App Store<\/span>/, "no «Скоро в App Store» label in the CTA band");
     });
     test(`${page}: JSON-LD Article (headline = title, dates = frontmatter, author Organization) + BreadcrumbList with 3 items`, () => {
       const blocks = ld(html);

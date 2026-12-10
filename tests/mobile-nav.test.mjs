@@ -331,6 +331,8 @@ describe("swipe tracks @360 (check 11)", () => {
         await page.waitForLoadState("load");
         const el = page.locator(track);
         await el.scrollIntoViewIfNeeded(); // /dlia-maistriv: content-visibility:auto, the cards are not laid out until the track nears the viewport
+        // The track is un-skipped on a rendering update after the scroll (measured: ~1 in 6 immediate reads still see the skipped size): wait for the layout, then assert as before.
+        await page.waitForFunction((sel) => { const n = document.querySelector(sel); return n.scrollWidth > n.clientWidth + 8; }, track);
         assert.equal(await el.getAttribute("tabindex"), "0", "keyboard-focusable");
         assert.equal(await el.getAttribute("aria-label"), label);
         assert.match(await el.evaluate((n) => getComputedStyle(n).scrollSnapType), /^x (mandatory|proximity)$/);

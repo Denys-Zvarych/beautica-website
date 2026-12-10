@@ -1,14 +1,11 @@
 ---
-// Guide pages (phase 064): the closing band with the store chips. Google Play is a link; «Скоро в App Store» is a plain label chip.
+// Guide pages (phase 064): the closing band with the download row (DownloadGroup `cta`).
 // `tone="deep"` (phase 069, WEB-87; preview D `.band`): the dark closing band of the audience pages: deep gradient face, cream text, `shots` = 2 decorative raw
-// captures in ShotFrame (from 768 px), `cta` = DownloadGroup's CtaButton row. No props = the guide band, unchanged.
-// Reuses NeuCard (emphasis) and Chip; `placement` feeds the store_click event (README § 10, no new event).
+// captures in ShotFrame (from 768 px), `cta` = DownloadGroup's CtaButton row. Non-deep = the guide band.
+// Reuses NeuCard (emphasis); `placement` feeds the store_click event (README § 10, no new event).
 import NeuCard from "./NeuCard.astro";
-import Chip from "./Chip.astro";
 import DownloadGroup from "./DownloadGroup.astro";
 import ShotFrame from "./ShotFrame.astro";
-import { PLAY_STORE_URL } from "../lib/appLinks";
-import { t } from "../i18n/t";
 
 interface Props {
   title: string;
@@ -19,7 +16,7 @@ interface Props {
   tone?: "deep";
   /** Two decorative raw 720 x 1600 captures (deep tone only): `alt=""`, `aria-hidden`, lazy. */
   shots?: ImageMetadata[];
-  /** The download row = DownloadGroup `cta` (Google Play button + «Скоро в App Store» label) instead of the two chips. Default off. */
+  /** The download row = DownloadGroup `cta` (Google Play button + «Скоро в App Store» label) Every caller passes it. */
   cta?: boolean;
 }
 const { title, text, id = "h-cta", placement = "guide", tone, shots, cta = false } = Astro.props;
@@ -47,16 +44,7 @@ const deep = tone === "deep";
   <NeuCard emphasis class="band">
   <h2 class="vt-heading" id={id}>{title}</h2>
   <p class="vt-prose">{text}</p>
-  {
-    cta ? (
-      <DownloadGroup cta caption={false} placement={placement} />
-    ) : (
-      <ul class="chips">
-        <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
-        <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
-      </ul>
-    )
-  }
+  <DownloadGroup cta caption={false} placement={placement} />
   </NeuCard>
 </section>
   )
@@ -203,24 +191,45 @@ const deep = tone === "deep";
     margin: 0;
     max-width: 56ch;
   }
-  .chips {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--vt-space-md);
-    margin: 0;
-    padding: 0;
-    list-style: none;
-  }
-  @media (min-width: 600px) {
-    .chips {
-      flex-direction: row;
-      align-items: center;
-    }
-  }
   @media (min-width: 1024px) {
     .cta-band :global(.neu-card.band) {
       padding: var(--vt-space-xl);
+    }
+  }
+
+  /* Guide band `cta` branch (phase 074, WEB-91; preview guides-store-band-cta *-after-fixed): the deep band's one-line label rules for the NeuCard band
+     (NeuCard carries its own scope id, so `.band :global(.dl .cta)` above does not reach it). `:has(.dl)` leaves the chip band untouched. */
+  .cta-band :global(.neu-card.band:has(.dl)) {
+    padding-inline: var(--vt-space-md);
+  }
+  .cta-band :global(.neu-card.band .dl .cta) {
+    width: 100%;
+    padding-inline: var(--vt-space-sm);
+    white-space: nowrap;
+  }
+  .cta-band :global(.neu-card.band .dl .cta .icon) {
+    margin-inline-end: var(--vt-space-xs);
+  }
+  @media (min-width: 360px) {
+    .cta-band :global(.neu-card.band:has(.dl)) {
+      padding-inline: var(--vt-space-lg);
+    }
+    .cta-band :global(.neu-card.band .dl .cta) {
+      padding-inline: var(--vt-space-md);
+    }
+    .cta-band :global(.neu-card.band .dl .cta .icon) {
+      margin-inline-end: var(--vt-space-sm);
+    }
+  }
+  @media (min-width: 400px) {
+    .cta-band :global(.neu-card.band .dl .cta) {
+      width: auto;
+      padding-inline: var(--vt-space-lg);
+    }
+  }
+  @media (min-width: 1024px) {
+    .cta-band :global(.neu-card.band:has(.dl)) {
+      padding-inline: var(--vt-space-xl);
     }
   }
 </style>
