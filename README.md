@@ -29,11 +29,11 @@ The legal pages render the operator name and details from `src/config/legal.mjs`
 `TODO(owner)` is left in `LEGAL_VARS` or anywhere in `dist/`. CI runs it only for PRs whose base is `main`, so `dev` PRs stay green
 and a release with the placeholder cannot merge. To release: fill the two constants, rebuild, run the script.
 
-## Promotion guard (advisory)
+## Promotion guard
 
 `.github/workflows/promotion-source.yml` (ported from beautica-mobile) runs on `pull_request_target` and shows a red X when a PR
 into `main` is not from `dev` / `hotfix/*` of this repo, or a PR into `dev` is from `main` without a `sync:` title.
-The repo is private on GitHub Free: no rulesets, so it only warns until Pro. It takes effect once it is on `main`
+The repo is public and the rulesets require the check `Promotion source (dev|main)`, so a red run blocks the merge. It takes effect once it is on `main`
 (GitHub runs `pull_request_target` from the default branch). `scripts/forbid_pull_request_target_outside_promotion.sh` (a CI step)
 pins its SHA-256: any edit to the workflow must update `EXPECTED_SHA256` in the same PR. `.github/CODEOWNERS` owns `/.github/`.
 
@@ -48,18 +48,23 @@ pins its SHA-256: any edit to the workflow must update `EXPECTED_SHA256` in the 
 ## Git flow
 
 Feature branch from `dev` -> PR to `dev` -> release PR `dev` -> `main`. Never push `main` / `dev` directly.
-CI (`.github/workflows/ci.yml`) runs on PRs: dependency audit, build, lychee (offline), html-validate, token parity, Lighthouse budget.
-Cloudflare deploys; CI never does.
+CI (`.github/workflows/ci.yml`) runs on PRs: workflow lint (actionlint + zizmor, pinned binaries), dependency audit, build, `astro check`, lychee (offline), html-validate, token parity, Lighthouse budget.
+Cloudflare deploys; CI never does. Dependabot (`.github/dependabot.yml`) opens at most one grouped PR per ecosystem per week into `dev`, with a 7-day release cooldown.
+Every job that needs `dist/` builds it itself (no build artifact: a hand-over job was slower than a parallel build). `site`, `responsive`, `e2e`, `e2e_booking` and `lighthouse` run as parallel legs (matrix, `fail-fast: false`, 10 min each).
 
 ### CI gate, draft PRs, path skip (phase 055)
 
 - **`CI Gate`** is the one required check (rulesets on `dev` + `main`, with `Scan for secrets` and `Promotion source (dev|main)`). It runs always and
-  summarises `changes`, `site`, `e2e`, `e2e_booking`, `lighthouse`: any failure, cancellation or heavy job skipped when it was needed fails it. Its script
-  (`scripts/ci/gate.mjs`) and the classifier (`scripts/ci/classify-changes.mjs`) run from the BASE branch copy. Never require the heavy jobs themselves.
+  summarises `changes`, `site`, `responsive`, `e2e`, `e2e_booking`, `lighthouse`: any failure, cancellation or heavy job skipped when it was needed fails it. The scripts
+  (`scripts/ci/`: gate, classifier, impact) run from the BASE branch copy (`git archive` of the whole directory). Never require the heavy jobs themselves.
 - **Draft PRs** run `site` only; `e2e`, `e2e_booking`, `lighthouse` are deferred and `CI Gate` FAILS with `DEFERRED: draft` (so a draft can never read green).
   Mark the PR ready: all four jobs run on the ready head. A re-run of an old draft run fails closed (`STALE DEFERRED`: the live PR is checked). Label `full-ci` forces the heavy jobs (also on a draft or a docs-only PR): it takes effect on the next push (or close and reopen the PR); a re-run reuses the old event payload and does not see a new label (labeling alone triggers nothing).
 - **Path skip**: the heavy jobs are skipped on a ready PR only when EVERY changed file is root `*.md`, `docs/**`, `LICENSE`, `.gitignore`,
-  `.github/ISSUE_TEMPLATE/**` or `.claude/**`. Any other file, an empty or unreadable diff or a classifier error runs everything. A PR into `main` (the release) always runs all four jobs.
+  `.github/ISSUE_TEMPLATE/**` or `.claude/**`. Any other file, an empty or unreadable diff or a classifier error runs everything. A PR into `main` (the release) always runs all of it.
+- **Impact selection** (`scripts/ci/impact.mjs`): per changed file, the classifier decides which heavy jobs run and how much of each. `src/**` is followed through an import graph to the pages that render it:
+  a static page only -> `e2e` with the booking-area specs skipped (`e2e_scope=pages`) + Lighthouse on that page's URL; a booking component -> `e2e` all + `e2e_booking`; an admin page -> the two admin Lighthouse legs;
+  CI/classifier scripts, other workflows, check scripts and specs run by `site` -> no heavy job. A path no rule knows, an orphan `src` file, a deleted `src` file, `package*.json`, `public/**`, `wrangler.jsonc` ... -> everything. Outputs: `run_e2e`, `run_e2e_booking`, `run_lighthouse`, `e2e_scope`, `lh_urls`, `lh_admin`, `e2e_exclude`.
+  The gate treats a missing output as "needed" (an old base classifier runs everything).
 - **Runners**: every job uses `runs-on: ${{ <fork guard> && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}` (fork PRs always GitHub-hosted; variable unset = `ubuntu-latest`).
   A runner named by the variable must provide `/usr/bin/google-chrome` (the `e2e*` jobs). Pinned by `tests/ci-workflows.test.mjs`.
 - `e2e` keeps 2 test files at once (`TEST_CONCURRENCY`). Raising it to 4 is deferred until 10 consecutive green e2e runs prove it (then 3 on a flake).
@@ -73,13 +78,13 @@ Nothing here touches the mobile or backend repos.
 
 1. `dig MX beautica.app +short` and `dig TXT beautica.app +short`: save the output (it must be identical at the end).
 2. Dashboard -> Workers & Pages -> Create -> **Import a repository** -> GitHub `beautica-website`
-   (grant the Cloudflare GitHub app access to this private repo).
+   (grant the Cloudflare GitHub app access to this repo).
    - Project / Worker name: `beautica-site` (must equal `name` in `wrangler.jsonc`)
    - Production branch: `main`
    - Build command: `npm run build`
    - Deploy command: `npx wrangler deploy`
    - **Non-production branch builds: ON**, preview command `npx wrangler versions upload`
-   - Build variable: `NODE_VERSION` = `22`
+   - Build variable: `NODE_VERSION` = `24` (the major of `.nvmrc`, which CI uses; `tests/node-parity.test.mjs` fails when they differ; `engines.node` in `package.json` must admit it)
 3. Open `beautica-site.<account-subdomain>.workers.dev`: the placeholder renders, and an unknown path shows the custom 404 with HTTP 404.
    Push `dev`: the Previews tab / PR comment shows `dev-beautica-site.<account-subdomain>.workers.dev`.
 4. Old Pages project `beautica` -> Custom domains -> remove `beautica.app` (and `www` if present). This deletes its apex CNAME.
@@ -89,10 +94,21 @@ Nothing here touches the mobile or backend repos.
    Check: `http://beautica.app` and `https://www.beautica.app/x` both 301 to `https://beautica.app/...`; `https://beautica.app/x/` 301s to `/x`.
 7. Re-run step 1: the output must be identical. Send test mails to `support@`, `privacy@`, `admin@beautica.app`; all three must arrive.
 8. Delete the old Pages project `beautica` only after steps 3-7 pass.
-9. GitHub: branch protection is not enforceable on a private Free repo; follow the PR flow by convention.
+9. GitHub: the repo is public; the rulesets `protect dev` and `Protect main` are active and require the checks `CI Gate`, `Scan for secrets` and `Promotion source (<base>)`. Direct pushes to `dev` / `main` are blocked. Also enable secret scanning + push protection (Settings -> Code security); gitleaks stays as the second layer.
 
 Local proof of the deploy config: `npm run build && npx wrangler deploy --dry-run` (uses the config the adapter writes to `dist/client/wrangler.json`
 via `.wrangler/deploy/config.json`; `.assetsignore` keeps it out of the public assets).
+
+## Rollback
+
+Production = Cloudflare Workers Builds on a push to `main`; every deploy is a kept Worker version.
+- Dashboard: Workers & Pages -> `beautica-site` -> Deployments -> pick the last good version -> Rollback.
+- CLI: `npx wrangler rollback [version-id]` (needs `CLOUDFLARE_API_TOKEN` with Workers Scripts edit; list with `npx wrangler deployments list`).
+- Then fix forward on `dev` -> release PR. A rollback does not touch git: the next push to `main` deploys again.
+
+`.github/workflows/post-deploy-smoke.yml` checks the live site with curl only (`scripts/ci/smoke.sh`): `/`, `/privacy`, `assetlinks.json` -> 200, an unknown `/book/<x>` (Worker) and an unknown path -> 404, `www` -> 301 to the apex, and the security headers on `/` (CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy).
+It runs after every push to `main` (it waits for the Cloudflare build of that commit, then retries up to 3 minutes), daily, and by hand. It is not a PR check. **A red smoke run = the deploy failed or the live site is broken: look at the run log, and consider a rollback.**
+Smoke 403 on first run = bot protection: add a Cloudflare WAF custom rule, action Skip (Bot Fight / managed challenge) when `http.request.headers["x-beautica-smoke"][0] eq "<token>"`; store the same token as repo secret `SMOKE_BYPASS_TOKEN`. The smoke sends it as `X-Beautica-Smoke` on every request (omitted when the secret is empty) and reports a 403/503 with `cf-mitigated: challenge` as "blocked by Cloudflare bot protection", not as an outage; a 403 without that header stays an ordinary failure.
 
 ## Owner checklist: search engines (manual, DNS TXT only)
 
@@ -105,6 +121,7 @@ via `.wrangler/deploy/config.json`; `.assetsignore` keeps it out of the public a
 
 Token parity checks out `Denys-Zvarych/beautica-mobile` (branch `dev`, `lib/core/theme` only). That works while the mobile repo is public.
 When it goes private the checkout step fails softly and CI prints a warning (parity is then not verified in CI; run the check locally).
+A self-hosted runner needs actions/runner >= 2.327.1 (Node 24 runtime for upload-artifact v7 / gitleaks-action v3) and linux x86_64.
 
 ## Admin (`/admin*`, phase 039): owner setup per environment
 

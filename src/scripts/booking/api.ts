@@ -2,6 +2,7 @@
 // every outcome is mapped to a small union, so the UI never inspects status codes. No PII is ever logged.
 export type { Fail, Result } from "./http.ts";
 import type { Fail, Result } from "./http.ts";
+import type { OtpSmsFormat } from "./otp-format.ts";
 export interface Slot {
   startsAt: string;
   endsAt: string;

@@ -22,7 +22,9 @@ describe("every spec runs on pull requests", () => {
   for (const f of specs)
     test(`${f} is run by a CI step`, () => {
       const byDefault = !excluded.some((x) => f.includes(x)); // `npm test` runs everything not excluded
-      const explicit = steps.some((s) => s.text.includes(`tests/${f}`)) || /test:static/.test(ci) && f === "static-build.test.mjs";
+      // Named by a step, or in test:static / test:contract (the `site` job runs both; CI pass 2 leaves those out of the e2e pool, where they ran a second time).
+      const inSiteScripts = `${pkg.scripts["test:static"]} ${pkg.scripts["test:contract"]}`.includes(`tests/${f}`) && /run: npm run test:(static|contract)\b/.test(ci);
+      const explicit = steps.some((s) => s.text.includes(`tests/${f}`)) || inSiteScripts;
       assert.ok(byDefault || explicit, `${f} is excluded from npm test and no step runs it by name`);
     });
   test("`npm test` runs in the e2e job with a browser available", () => {
@@ -30,16 +32,17 @@ describe("every spec runs on pull requests", () => {
     assert.equal(s?.job, "e2e");
     assert.match(ci, /CHROMIUM_PATH: \/usr\/bin\/google-chrome/);
   });
-  test("the slow booking specs run in the e2e_booking job and the rest in e2e; both jobs have a job-level cap of 15-30 minutes (a single 12-minute job was cancelled)", () => {
+  test("the slow booking specs run in the e2e_booking job and the rest in e2e; both are matrices whose legs have a job-level cap of 8-15 minutes (CI pass 2: ~4 min legs; the old single 12-minute job was cancelled)", () => {
     const where = (needle) => steps.find((x) => x.text.includes(needle))?.job;
     assert.equal(where("tests/booking-flow.test.mjs"), "e2e");
     assert.equal(where("tests/booking-privacy.test.mjs"), "e2e");
     assert.equal(where("tests/book-salon-wizard.test.mjs"), "e2e_booking");
     assert.equal(where("scripts/lighthouse-ssr.mjs"), "e2e_booking");
     assert.equal(steps.filter((x) => x.job === "e2e_booking" && x.text.includes("tests/book-axe.test.mjs")).length, 2, "axe at 360 and at 768,1280");
+    assert.ok(!/needs:.*\bbuild\b/.test(ci.replace(/^\s*#.*$/gm, "")) && !/download-artifact/.test(ci.replace(/^\s*#.*$/gm, "")), "no heavy job needs a build job or an artifact: each builds for itself");
     for (const job of ["e2e", "e2e_booking"]) {
       const cap = (new RegExp(`^  ${job}:\\n[\\s\\S]*?^    timeout-minutes: (\\d+)`, "m").exec(ci) ?? [])[1];
-      assert.ok(Number(cap) >= 15 && Number(cap) <= 30, `${job}: job timeout-minutes ${cap}`);
+      assert.ok(Number(cap) >= 8 && Number(cap) <= 15, `${job}: job timeout-minutes ${cap}`);
       // the steps of one job add up to less than its cap on a loaded runner (setup ~3 min + the steps' real durations, never all at their 5-minute caps)
       const n = steps.filter((x) => x.job === job && /timeout-minutes/.test(x.text)).length;
       assert.ok(n * 5 <= 80, `${job} has ${n} capped steps`);
@@ -71,9 +74,27 @@ describe("every spec runs on pull requests", () => {
   });
 });
 
+describe("audit cycle 1: lint job, fail-open responsive, CLS probe placement", () => {
+  const stepsOf = (job) => steps.filter((x) => x.job === job).map((x) => x.text.replace(/^\s*#.*$/gm, ""));
+  test("the workflow lint is the `lint` job: no node, no npm, no apt/sudo; the actionlint + zizmor step lives only there", () => {
+    const lint = stepsOf("lint").join("\n");
+    assert.match(lint, /actionlint/);
+    assert.match(lint, /zizmor/);
+    assert.ok(!/setup-node|npm |apt-get|sudo/.test(lint), "lint must not install node/npm/apt packages");
+    for (const j of new Set(steps.map((x) => x.job))) if (j !== "lint") assert.ok(!/ACTIONLINT_VERSION|ZIZMOR_VERSION/.test(stepsOf(j).join("\n").replace(/^\s*#.*$/gm, "")), `${j} runs the workflow lint`);
+  });
+  test("no job installs shellcheck (the runner image has it)", () => assert.ok(!/apt-get install[^\n]*shellcheck/.test(ci)));
+  test("both CLS probes still run, on different e2e legs (Lighthouse profile: pool-2, stress: pool-1)", () => {
+    const cls = stepsOf("e2e").filter((t) => /measure-cls/.test(t));
+    assert.equal(cls.length, 2);
+    assert.match(cls.find((t) => /--profiles lighthouse/.test(t)), /if: matrix\.shard == 'pool-2'/);
+    assert.match(cls.find((t) => /--profiles stress/.test(t)), /if: matrix\.shard == 'pool-1'/);
+  });
+});
+
 describe("the responsive gate (no horizontal scroll, targets >= 48 px) covers the guide pages", () => {
-  test("the check-responsive --routes list in ci.yml has /porady and /porady/yak-obraty-maistra-manikiuru (phase 076: 360 px nav clipping)", () => {
-    const routes = (/check-responsive\.mjs --routes (\S+)/.exec(ci)?.[1] ?? "").split(",");
+  test("the check-responsive --routes lists in ci.yml (both halves) have /porady and /porady/yak-obraty-maistra-manikiuru (phase 076: 360 px nav clipping)", () => {
+    const routes = [...ci.matchAll(/check-responsive\.mjs --routes (\S+)/g)].flatMap((m) => m[1].split(",")); // the two halves of the `responsive` job
     for (const r of ["/porady", "/porady/yak-obraty-maistra-manikiuru"]) assert.ok(routes.includes(r), `${r} is not in the check-responsive --routes list`);
   });
 });
@@ -105,7 +126,7 @@ describe("every route is under Lighthouse", () => {
       for (const group of ["sample", "large"]) {
         const gate = steps.find((x) => x.text.includes(`node scripts/check-admin.mjs --group ${group}`))?.text;
         assert.ok(gate, `no CI step runs scripts/check-admin.mjs --group ${group}`);
-        assert.match(gate, /if: always\(\)/, `the admin gate (${group}) must run even when lhci or the other half is red`);
+        assert.match(gate, new RegExp(`if: matrix\\.shard == 'admin-${group}' && steps\\.subset\\.outputs\\.empty != 'true'`), `the admin gate (${group}) is its own lighthouse leg, skipped only when lh_admin is false`);
         const min = Number(/timeout-minutes:\s*(\d+)/.exec(gate)?.[1]);
         assert.ok(min * 60 >= { sample: 205, large: 244 }[group] * 1.5, `${group}: timeout ${min} min is below the measured time + 50 %`);
       }
@@ -186,18 +207,18 @@ describe("phases 019 / 020 (guest review page, blocked-phone banner) are guarded
 });
 
 describe("phase 018 (legal bump, legal fonts) is guarded on every PR", () => {
-  test("legal-bump.test.mjs runs in the server-less site job (npm run test:static, after the build) and in npm test", () => {
+  test("legal-bump.test.mjs runs in the server-less site job (npm run test:static, after the build); CI pass 2 leaves it out of the e2e pool (TEST_EXCLUDE) instead of running it twice", () => {
     assert.match(pkg.scripts["test:static"], /tests\/legal-bump\.test\.mjs/);
     assert.equal(steps.find((x) => /npm run test:static/.test(x.text))?.job, "site");
-    assert.equal(excluded.some((x) => "legal-bump.test.mjs".includes(x)), false, "legal-bump must not be in TEST_EXCLUDE");
+    assert.equal(excluded.some((x) => "legal-bump.test.mjs".includes(x)), true, "legal-bump is excluded from the pool because `site` runs it");
   });
 });
 
 describe("W042/W043 (delete-account phone identifier, SMSClub policy facts) are guarded on every PR", () => {
-  test("delete-request-account-identifier.test.mjs runs in the server-less site job (npm run test:static) and in npm test", () => {
+  test("delete-request-account-identifier.test.mjs runs in the server-less site job (npm run test:static), not in the e2e pool", () => {
     assert.match(pkg.scripts["test:static"], /tests\/delete-request-account-identifier\.test\.mjs/);
     assert.equal(steps.find((x) => /npm run test:static/.test(x.text))?.job, "site");
-    assert.equal(excluded.some((x) => "delete-request-account-identifier.test.mjs".includes(x)), false);
+    assert.equal(excluded.some((x) => "delete-request-account-identifier.test.mjs".includes(x)), true);
   });
 });
 
@@ -216,7 +237,7 @@ describe("phase 021 (privacy 1.4, Telegram section) is guarded on every PR", () 
   test("privacy-telegram.test.mjs runs after the build in the server-less site job: test:static (dist checks) and test:contract (backend-pinned, REQUIRE_BACKEND)", () => {
     assert.match(pkg.scripts["test:static"], /tests\/privacy-telegram\.test\.mjs/);
     assert.match(pkg.scripts["test:contract"], /tests\/privacy-telegram\.test\.mjs/);
-    assert.equal(excluded.some((x) => "privacy-telegram.test.mjs".includes(x)), false);
+    assert.equal(excluded.some((x) => "privacy-telegram.test.mjs".includes(x)), true, "site runs it (twice: static + contract); the pool does not");
   });
 });
 

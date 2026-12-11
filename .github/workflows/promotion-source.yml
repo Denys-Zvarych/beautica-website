@@ -24,9 +24,8 @@ name: Promotion Source
 #   User rule of 2026-11-15: only `dev` may open a PR into `main`; this replaces phase 370 D4.
 #   any other base is rejected (the `branches` filter below means it never runs for one).
 #
-# ENFORCEMENT (website repo): this repo is PRIVATE on GitHub Free, so rulesets / required status checks
-# are impossible. The check is ADVISORY: a red X on a bad promotion path, nothing blocks the merge button.
-# It becomes enforcing only after an upgrade to Pro (then require the two job names below).
+# ENFORCEMENT (website repo): this repo is PUBLIC and the rulesets `protect dev` + `Protect main` are active. They require the checks
+# `CI Gate`, `Scan for secrets` and `Promotion source (<base>)`, so a red run of this workflow BLOCKS the merge button.
 #   * The job name embeds the PR's base branch: `Promotion source (<base.ref expression>)`, spelled out on the `name:` line of the job below.
 #     The `branches` filter below limits base.ref to main or dev, so exactly two check names can exist:
 #     `Promotion source (dev)` and `Promotion source (main)`. A re-run replays the ORIGINAL event, so with the
@@ -38,7 +37,7 @@ name: Promotion Source
 #     takes effect, never the PR's copy).
 
 on:
-  pull_request_target:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] -- this is the one hardened guard: permissions {}, no checkout, no PR code, env-only values (contract above)
     # `edited` = title or base-branch change. synchronize/reopened keep the result attached to the new head SHA.
     types: [opened, edited, synchronize, reopened]
     branches:
@@ -71,7 +70,7 @@ jobs:
 
           # check_promotion_source <base> <head> <title> <head-repo> <base-repo>; 0 = allowed.
           check_promotion_source() {
-            local target="$1" source="$2" title="$3" src_repo="$4" dst_repo="$5"
+            local target="$1" source="$2" src_repo="$4" dst_repo="$5" # $3 (the PR title) is accepted but not part of the rule
             case "$target" in
               main)
                 [[ "$src_repo" == "$dst_repo" ]] || return 1
