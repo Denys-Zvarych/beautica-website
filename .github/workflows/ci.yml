@@ -21,7 +21,7 @@ jobs:
   # src/ to the pages, Lighthouse URLs, booking area). Every doubt, every unknown path and every PR into main runs everything.
   # Outputs: heavy (OR of run_*), reason, run_e2e, run_e2e_booking, run_lighthouse, e2e_scope (all|pages), lh_urls (all|none|<dist paths>), lh_admin, e2e_exclude,
   # dist_relevant (false only when EVERY file is docs/*.md/LICENSE/...: `responsive` is then skipped), lint_relevant (true when .github/** or *.sh changed: `lint` runs).
-  # The whole scripts/ci/ directory is taken from the BASE branch when it has one (a PR cannot loosen its own rule); the head copy is only the bootstrap.
+  # The whole scripts/ci/ directory is taken from the BASE branch when it has one (a PR cannot loosen its own rule); fail closed when it has none.
   changes:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 5
@@ -55,13 +55,9 @@ jobs:
         run: |
           d="$RUNNER_TEMP/base"
           mkdir -p "$d"
-          if git cat-file -e "$BASE_SHA:scripts/ci/classify-changes.mjs" 2>/dev/null; then
-            git archive "$BASE_SHA" scripts/ci | tar -x -C "$d"
-          else
-            echo "::warning::base branch has no scripts/ci/classify-changes.mjs yet: using the PR's copy (bootstrap)"
-            mkdir -p "$d/scripts"
-            cp -r scripts/ci "$d/scripts/"
-          fi
+          # Always the BASE copy (never the PR's own): fail closed when the base has none.
+          git cat-file -e "$BASE_SHA:scripts/ci/classify-changes.mjs" || { echo "::error::base commit has no scripts/ci/classify-changes.mjs"; exit 1; }
+          git archive "$BASE_SHA" scripts/ci | tar -x -C "$d"
           node "$d/scripts/ci/classify-changes.mjs"
 
   # Workflow + shell lint (moved out of `site`: no node, no npm ci). Runs when a .github/** or *.sh file changed, or on any classifier doubt (lint_relevant != 'false').
@@ -538,7 +534,7 @@ jobs:
 
   # Phase 055: the ONE required check (ruleset on dev + main, owner step OD-1). Runs always; summarises every job and fails on a failure, a
   # cancellation, a heavy job skipped when it was needed, or any draft deferral (`DEFERRED: draft`; a stale deferral is re-checked live and
-  # fails closed). Run from the BASE branch copy of scripts/ci/ (git archive) (the head copy only while the base has none: the shipping PR).
+  # fails closed). Run from the BASE branch copy of scripts/ci/ (git archive) (fail closed when the base has none).
   ci-gate:
     name: CI Gate
     if: always()
@@ -550,15 +546,22 @@ jobs:
       pull-requests: read
     steps:
       # Shallow checkout + ONE base-sha object: the gate only needs scripts/ci/ from the base commit, not the history (`changes` keeps
-      # the full depth for its three-dot diff). Credentials stay persisted so the fetch works on a private repo; a failed fetch fails the job.
-      # persist-credentials stays ON: the next step fetches the base sha from origin (works anonymously while the repo is public, and keeps working if it goes private).
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 # zizmor: ignore[artipacked]
+      # the full depth for its three-dot diff). No persisted credentials: the base-sha fetch passes the token via an explicit one-shot
+      # extraheader (env-passed, masked) (works on a private repo too); a failed fetch fails the job.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
 
       - name: Fetch the base commit
         timeout-minutes: 2
         env:
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
-        run: git fetch --no-tags --depth=1 origin "$BASE_SHA"
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
+          echo "::add-mask::$auth"
+          GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic $auth" \
+            git fetch --no-tags --depth=1 origin "$BASE_SHA"
 
       - name: Gate
         timeout-minutes: 2
@@ -570,11 +573,7 @@ jobs:
         run: |
           d="$RUNNER_TEMP/base"
           mkdir -p "$d"
-          if git cat-file -e "$BASE_SHA:scripts/ci/gate.mjs" 2>/dev/null; then
-            git archive "$BASE_SHA" scripts/ci | tar -x -C "$d"
-          else
-            echo "::warning::base branch has no scripts/ci/gate.mjs yet: using the PR's copy (bootstrap)"
-            mkdir -p "$d/scripts"
-            cp -r scripts/ci "$d/scripts/"
-          fi
+          # Always the BASE copy (never the PR's own): fail closed when the base has none.
+          git cat-file -e "$BASE_SHA:scripts/ci/gate.mjs" || { echo "::error::base commit has no scripts/ci/gate.mjs"; exit 1; }
+          git archive "$BASE_SHA" scripts/ci | tar -x -C "$d"
           node "$d/scripts/ci/gate.mjs"

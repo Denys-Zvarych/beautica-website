@@ -166,15 +166,20 @@ describe("workflow wiring: heavy jobs, the gate, triggers (Q1-Q4)", () => {
     assert.equal([...ci.matchAll(/^    name: CI Gate$/gm)].length, 1);
   });
   test("every job of ci.yml is accounted for: changes, site, responsive, lint, 3 heavy, CI Gate (no `build` job: every heavy job builds for itself)", () => assert.deepEqual([...ci.split("\njobs:\n")[1].matchAll(/^  ([\w-]+):\n/gm)].map((m) => m[1]).sort(), ["changes", "ci-gate", "e2e", "e2e_booking", "lighthouse", "lint", "responsive", "site"].sort()));
-  test("the classifier AND the gate run from the BASE sha's whole scripts/ci/ directory (git archive; bootstrap to the head copy only when the base has none)", () => {
+  test("the classifier AND the gate run from the BASE sha's whole scripts/ci/ directory (git archive; fail closed, no fallback to the PR's copy)", () => {
     for (const [id, file] of [["changes", "classify-changes"], ["ci-gate", "gate"]]) {
       const j = job(ci, id);
       assert.match(j, new RegExp(`git cat-file -e "\\$BASE_SHA:scripts/ci/${file}\\.mjs"`), id);
       assert.match(j, /git archive "\$BASE_SHA" scripts\/ci \| tar -x -C "\$d"/, `${id}: the whole scripts/ci/ directory comes from the base`);
       assert.match(j, new RegExp(`node "\\$d/scripts/ci/${file}\\.mjs"`), id);
-      assert.match(j, /::warning::base branch has no/, id);
-      assert.match(j, /cp -r scripts\/ci "\$d\/scripts\/"/, `${id}: bootstrap copy`);
+      assert.doesNotMatch(j, /bootstrap|cp -r scripts\/ci/, `${id}: no fallback to the PR's own scripts/ci`);
+      assert.doesNotMatch(j, /if git cat-file/, `${id}: the base check is not a branch`);
+      assert.match(j, /exit 1/, `${id}: fails closed`);
     }
+  });
+  test("CI Gate checkout persists no credentials (no zizmor artipacked suppression anywhere)", () => {
+    assert.match(job(ci, "ci-gate"), /checkout@[^\n]*\n\s+with:\n\s+persist-credentials: false/);
+    assert.doesNotMatch(ci, /zizmor: ignore\[artipacked\]/);
   });
   test("every `matrix` job has fail-fast: false (one red leg must not hide the others)", () => {
     const matrixJobs = [...ci.split("\njobs:\n")[1].matchAll(/^  ([\w-]+):\n/gm)].map((m) => m[1]).filter((id) => /^    strategy:/m.test(job(ci, id)));
@@ -275,6 +280,9 @@ describe("post-deploy-smoke.yml: production only, never a PR check", () => {
     assert.match(c, /SMOKE_BYPASS_TOKEN: \$\{\{ secrets\.SMOKE_BYPASS_TOKEN \}\}/);
     assert.ok(!/npm |setup-node/.test(c), "curl only");
     assert.match(c, /timeout-minutes: 20/);
+  });
+  test("the smoke job runs only on refs/heads/main (SMOKE_BYPASS_TOKEN never reaches another ref)", () => {
+    assert.match(sm, /^  smoke:\n(?:    .*\n)*?    if: github\.ref == 'refs\/heads\/main'$/m);
   });
   test("it is not a required check: `CI Gate` does not need it and ci.yml does not mention it", () => assert.ok(!/post-deploy-smoke|smoke\.sh/.test(ci)));
   test("smoke.sh: generic User-Agent, no secrets, the documented checks", () => {

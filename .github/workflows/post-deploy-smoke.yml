@@ -1,7 +1,7 @@
 name: Post-deploy smoke
 
 # Production deploys by Cloudflare Workers Builds on a push to `main`: asynchronous and outside GitHub. This workflow checks the LIVE site
-# (https://beautica.app) with curl only (scripts/ci/smoke.sh): no npm, no browser, no secrets.
+# (https://beautica.app) with curl only (scripts/ci/smoke.sh): no npm, no browser; the only secret is SMOKE_BYPASS_TOKEN.
 #
 #   push to main       wait for the Cloudflare check run of THIS commit ("Workers Builds: beautica-site", app cloudflare-workers-and-pages) to finish,
 #                      then smoke with retries (propagation). The site exposes no commit id of its own, so that check run is the deploy signal;
@@ -30,6 +30,8 @@ concurrency:
 jobs:
   smoke:
     name: Smoke (beautica.app)
+    # SMOKE_BYPASS_TOKEN is only ever exposed to runs of main (a workflow_dispatch from another ref is skipped).
+    if: github.ref == 'refs/heads/main'
     # Never runs on a PR (push to main / schedule / manual): the fork-guarded runner expression of the PR workflows is not needed here (tests/ci-workflows.test.mjs, TC-7 exemption).
     runs-on: ubuntu-latest
     timeout-minutes: 20

@@ -70,7 +70,10 @@ describe("Q3: gate job cost: shallow checkout + one base object; `changes` keeps
   const gate = jobBody("ci-gate").replace(/^\s*#.*$/gm, "");
   test("ci-gate: no fetch-depth: 0; fetches exactly the base sha at depth 1 BEFORE the Gate step reads it", () => {
     assert.ok(!/fetch-depth/.test(gate), "ci-gate must use the default shallow checkout");
-    assert.match(gate, /run: git fetch --no-tags --depth=1 origin "\$BASE_SHA"/);
+    assert.match(gate, /echo "::add-mask::\$auth"/, "the derived base64 auth value must be masked");
+    assert.match(gate, /GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=http\.extraheader GIT_CONFIG_VALUE_0="AUTHORIZATION: basic \$auth" \\\n\s+git fetch --no-tags --depth=1 origin "\$BASE_SHA"/);
+    assert.ok(gate.indexOf('::add-mask::$auth') < gate.indexOf("GIT_CONFIG_COUNT"), "mask before use");
+    assert.ok(!/git -c /.test(gate), "the header must not be on git's command line");
     assert.ok(gate.indexOf("git fetch --no-tags --depth=1") < gate.indexOf("git cat-file -e"), "fetch must precede the cat-file");
     assert.ok(!/continue-on-error|\|\| true/.test(gate), "a failed fetch must fail the job (never fall back to the PR's copy of gate.mjs)");
   });
