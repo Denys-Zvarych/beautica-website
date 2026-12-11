@@ -1,6 +1,6 @@
-// Phase 051 QA (privacy 2.2, 2026-11-27: providers rate guests/walk-ins by phone; anonymous provider comments about clients). No server, no browser,
+// Guards the phase-051 ratings clauses (2026-11-27: providers rate guests/walk-ins by phone; anonymous provider comments about clients). No server, no browser,
 // no network: reads dist/client, the policy source and docs/claims.md. Runs in `npm run test:static`.
-//   1. /privacy shows version 2.2 / 2026-11-27 and PRIVACY_POLICY_VERSION equals it
+//   1. /privacy shows the front-matter version/date (2.3 / 2026-12-11 since phase 075; the 2.2 clauses below must survive every later bump) and PRIVACY_POLICY_VERSION equals it
 //   2. every approved clause (phase 051 scope 1-5) is on the BUILT page, in the right section
 //   3. the legal-bases bullet sits directly before the complaints bullet and routes objections to privacy@
 //   4. the ledger has a row for each new statement and the row's anchor is on the page
@@ -20,11 +20,13 @@ const text = (s) => s.replace(/<(script|style)[\s\S]*?<\/\1>/g, "").replace(/<[^
 const section = (id) => text(html.split(new RegExp(`<h2[^>]*\\bid="${id}"`))[1]?.split(/<h2[\s>]/)[0] ?? "");
 const flat = (s) => s.replace(/\s+/g, " ");
 
-describe("/privacy is policy 2.2 of 2026-11-27", () => {
-  test("PRIVACY_POLICY_VERSION is 2026-11-27 and the page shows «Версія 2.2» with that date", () => {
-    assert.equal(PRIVACY_POLICY_VERSION, "2026-11-27");
-    assert.match(text(html), /Версія 2\.2/);
-    assert.match(html, /<time datetime="2026-11-27"/);
+describe("/privacy shows the current policy version (the phase-051 ratings clauses below must survive later bumps)", () => {
+  const fm = /^version: "([^"]+)"\s*\nupdated: (\S+)/m.exec(read("src/content/legal/uk/privacy.md"));
+  test("PRIVACY_POLICY_VERSION equals `updated:` and the page shows «Версія <version>» with that date", () => {
+    assert.ok(fm, "privacy.md front matter has no version/updated");
+    assert.equal(PRIVACY_POLICY_VERSION, fm[2]);
+    assert.ok(text(html).includes(`Версія ${fm[1]}`), `/privacy does not show «Версія ${fm[1]}»`);
+    assert.ok(html.includes(`<time datetime="${fm[2]}"`));
   });
 });
 
@@ -64,8 +66,9 @@ describe("§5 legal bases: the new bullet and its privacy@ objection route", () 
     assert.ok(t.includes("заперечити проти такої обробки або попросити копію цих даних"));
     assert.ok(t.includes("вказавши свій номер телефону; особу підтверджуємо за номером, як описано в розділі 3."));
   });
-  test("it sits directly before «Скарги, модерація й блокування клієнтів»", () => {
-    assert.ok(text(li[at + 1] ?? "").includes("Скарги, модерація й блокування клієнтів"), "the bullet is not directly before the complaints bullet");
+  test("order: ratings bullet, then the private-notes bullet (phase 075), then «Скарги, модерація й блокування клієнтів»", () => {
+    assert.ok(text(li[at + 1] ?? "").includes("Нотатки майстрів про клієнтів"), "the notes bullet does not follow the ratings bullet");
+    assert.ok(text(li[at + 2] ?? "").includes("Скарги, модерація й блокування клієнтів"), "the complaints bullet does not follow the notes bullet");
   });
 });
 
