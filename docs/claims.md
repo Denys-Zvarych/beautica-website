@@ -21,7 +21,7 @@ Columns:
 | Salon admin opens settings from the profile tune button | delete-account#app | `../beautica-mobile/lib/features/salon/presentation/admin_own_profile_screen.dart:347` | live |
 | Client with more than 50 future bookings must cancel some first | delete-account#app | `../beautica-backend/src/main/java/com/beautica/user/ClientAccountDeletionService.java:79` | live |
 | Master with more than 500 future bookings must cancel some first | delete-account#app | `../beautica-backend/src/main/java/com/beautica/user/StaffAccountSelfDeletionService.java:74` | live |
-| Reply to a deletion request within 30 calendar days (policy commitment, no code behind it) | delete-account#request | `src/content/legal/uk/privacy.md:225` | live |
+| Reply to a deletion request within 30 calendar days (policy commitment, no code behind it) | delete-account#request | `src/content/legal/uk/privacy.md:229` | live |
 | Guest can cancel a booking until 2 hours before it starts | l/cancel#st-closed | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:46` | live |
 | After that window the cancel is refused (422) and the guest is told to contact the master | l/cancel#st-closed | `../beautica-backend/src/main/java/com/beautica/booking/service/BookingCancellationService.java:150` | live |
 | A used or unknown cancel link answers 404 («вже використано або недійсне») | l/cancel#st-notfound | `../beautica-backend/src/main/java/com/beautica/booking/controller/PublicBookingController.java:234` | live |
@@ -332,3 +332,16 @@ Columns:
 | Clients page (070): the 2 h reminder of the same reminder kinds | dlia-kliientiv#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
 | Clients page (070): booking through a master or salon link needs no app: service, time, name, phone, 6-digit SMS code | dlia-kliientiv#h-link | `../docs/specs/guest-booking.md:45` | live |
 | Clients page (070): the link is the master's or the salon's own booking link | dlia-kliientiv#h-link | `../docs/specs/guest-booking.md:32` | live |
+| A note is per booking: text up to 2000 characters and up to 2 photos | privacy#data | `../docs/backend-phases/phase-622-client-notes.md:45` | not-live |
+| Independent master writes the notes (B622) | privacy#data | `../docs/backend-phases/phase-622-client-notes.md:22` | not-live |
+| Salon master and owner-as-master write notes once salon notes ship (B624) | privacy#data | `../docs/backend-phases/phase-624-client-notes-salon.md:14` | not-live |
+| Author reads the note | privacy#data | `../docs/backend-phases/phase-624-client-notes-salon.md:20` | not-live |
+| In a salon the owner reads the masters' notes | privacy#data | `../docs/backend-phases/phase-624-client-notes-salon.md:21` | not-live |
+| In a salon the admin also reads the masters' notes | privacy#data | `../docs/backend-phases/phase-624-client-notes-salon.md:22` | not-live |
+| The admin never sees the owner's own notes | privacy#data | `../docs/backend-phases/phase-624-client-notes-salon.md:22` | not-live |
+| The client never sees the notes and gets no notification about them | privacy#data | `../docs/backend-phases/phase-622-client-notes.md:228` | not-live |
+| Note text is encrypted at rest (CLIENT_NOTE_KEY cipher) | privacy#security | `../docs/backend-phases/phase-622-client-notes.md:50` | not-live |
+| Note photos sit in a private bucket behind temporary signed links (15 min) | privacy#security | `../docs/backend-phases/phase-622-client-notes.md:51` | not-live |
+| Notes stay in the salon when a master leaves or deletes his own account | privacy#retention | `../docs/backend-phases/phase-624-client-notes-salon.md:29` | not-live |
+| Notes are deleted on author delete, client account erase, guest/walk-in anonymisation, and independent-master account deletion | privacy#retention | `../docs/backend-phases/phase-622-client-notes.md:63` | not-live |
+| Notes are deleted when the salon is deleted (including the owner's account deletion) | privacy#retention | `../docs/backend-phases/phase-624-client-notes-salon.md:29` | not-live |
