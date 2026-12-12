@@ -6,3 +6,4 @@ dist
 .lighthouseci
 .dev.vars
 .lhci-shard.json
+public/.well-known/apple-app-site-association

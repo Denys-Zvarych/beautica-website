@@ -330,7 +330,8 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // e2e re-pinned on purpose (audit cycle 1): the Lighthouse-profile CLS probe moved from the pool-1 leg to pool-2 (balances the legs); the stress probe stays on pool-1.
     // Re-pinned on purpose (CI pass 2): the three heavy jobs became matrices (legs selected by `if: matrix.shard == ...`), selection `if:`s on every step, per-leg `npm ci` + `npm run build`
     // (the build-once artifact is gone), lhci runs a shard config. Every original step still exists by name and command (test below); no budget, run count or spec was dropped.
-    e2e: "9919e4e7625651a984c6d6ab91506ed81382699a2bb823f8ddec8ab691fd7e90",
+    // Re-pinned on purpose (audit cycle 3): TEST_EXCLUDE gained ios-links,gen-aasa; those two static specs now run once in test:static, not per e2e leg.
+    e2e: "89e9a3969c72781dcd4dd7336be2eb9a1065eb52fb48bf36d38e533af3153108",
     e2e_booking: "d0287ac9604aba22ec5616f44b7b511f8e4d36bad0241b9374e437b4c240a0f1",
     lighthouse: "f3bd326979dc242bd790d9e9db92462f60eabd613be167742ca5036e03d83e6b",
   };
