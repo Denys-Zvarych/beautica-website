@@ -345,3 +345,6 @@ Columns:
 | Notes stay in the salon when a master leaves or deletes his own account | privacy#retention | `../docs/backend-phases/phase-624-client-notes-salon.md:29` | not-live |
 | Notes are deleted on author delete, client account erase, guest/walk-in anonymisation, and independent-master account deletion | privacy#retention | `../docs/backend-phases/phase-622-client-notes.md:63` | not-live |
 | Notes are deleted when the salon is deleted (including the owner's account deletion) | privacy#retention | `../docs/backend-phases/phase-624-client-notes-salon.md:29` | not-live |
+| iPhone app links (AASA for /invite/accept* and /bookings/*) are served only after a team id is set in src/data/ios-app.json (empty = no file, 404 as today); paths mirror the Android intent-filter | src:scripts/gen-aasa.mjs#PATHS | `../beautica-mobile/android/app/src/main/AndroidManifest.xml:88` | not-live |
+| iPhone app links (AASA) cover the /bookings/ path, as the Android intent-filter does | src:scripts/gen-aasa.mjs#PATHS | `../beautica-mobile/android/app/src/main/AndroidManifest.xml:112` | not-live |
+| App Store badge reads «Скоро в App Store» (no link) until an App Store id is set in src/data/ios-app.json, then links to https://apps.apple.com/app/id<id> | src:src/components/DownloadGroup.astro#appStoreUrl | `src/lib/appLinks.ts:20` | not-live |

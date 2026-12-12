@@ -321,7 +321,7 @@ jobs:
           TEST_CONCURRENCY: "2"
           TEST_SHARD: ${{ matrix.shard == 'pool-1' && '1/2' || '2/2' }}
           TEST_SKIP: ${{ needs.changes.outputs.e2e_exclude }}
-          TEST_EXCLUDE: booking-flow.test,booking-flow-b,book-compact,book-axe,booking-privacy,book-salon-wizard,review-page,book-blocked,book-reminders,service-copy-hint,static-build,guides-content,legal-bump,privacy-telegram,privacy-client-ratings,privacy-crash-reports,legal-owner-delete,delete-request-account-identifier,app-package,build-alerts,ci-changes,ci-gate,ci-workflows,ci-safeguards,node-parity,contract-booking-api,claims-pins,booking-config,ci-wiring,reminder-channel
+          TEST_EXCLUDE: booking-flow.test,booking-flow-b,book-compact,book-axe,booking-privacy,book-salon-wizard,review-page,book-blocked,book-reminders,service-copy-hint,static-build,ios-links,gen-aasa,guides-content,legal-bump,privacy-telegram,privacy-client-ratings,privacy-crash-reports,legal-owner-delete,delete-request-account-identifier,app-package,build-alerts,ci-changes,ci-gate,ci-workflows,ci-safeguards,node-parity,contract-booking-api,claims-pins,booking-config,ci-wiring,reminder-channel
 
       # The flow spec is split in two (phase 025): the single file ran ~273 s with its failures and sat on the 5-minute cap. Each half is ~2 min.
       - name: Tests - guest booking flow, part 1 (browser, mock backend)
