@@ -1,0 +1,82 @@
+name: scripts-macos
+
+# Real macOS proof of the vendored portability scripts (phase 659 D7, R9, R24): BSD userland, /bin/bash 3.2.
+# Never a required check: macOS minutes bill at 10x, so it runs only on PRs touching the portability surface, monthly
+# (drift outside the filter) and on demand. No push trigger. If free minutes run low, drop pull_request and keep
+# workflow_dispatch + schedule.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 5 1 * *'
+  pull_request:
+    paths:
+      - 'scripts/_portable.sh'
+      - 'scripts/forbid_gnu_only.sh'
+      - 'scripts/.gnu_only_allow*'
+      - 'scripts/forbid_pull_request_target_outside_promotion.sh'
+      - 'scripts/ci/smoke.sh'
+      - 'scripts/run-tests.mjs'
+      - 'scripts/check-axe.mjs'
+      - 'scripts/measure-cls.mjs'
+      - 'scripts/check-responsive.mjs'
+      - 'scripts/lighthouse-ssr.mjs'
+      - '.shellcheckrc'
+      - '.nvmrc'
+      - '.github/workflows/scripts-macos.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: scripts-macos-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  scripts-macos:
+    runs-on: macos-15
+    timeout-minutes: 30
+    env:
+      HOMEBREW_NO_AUTO_UPDATE: 1
+      HOMEBREW_NO_INSTALL_CLEANUP: 1
+      HOMEBREW_NO_ANALYTICS: 1
+      HOMEBREW_NO_ENV_HINTS: 1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Node (.nvmrc)
+        id: setup
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: .nvmrc
+
+      - name: Guard self-test and scan under /bin/bash 3.2
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          /bin/bash --version | head -n 1
+          /bin/bash scripts/forbid_gnu_only.sh --self-test
+          /bin/bash scripts/forbid_gnu_only.sh
+
+      - name: Syntax of the vendored and CI shell scripts under /bin/bash 3.2
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          for f in scripts/_portable.sh scripts/forbid_gnu_only.sh scripts/ci/smoke.sh; do
+            echo "bash -n $f"
+            /bin/bash -n "$f"
+          done
+
+      - name: Promotion-trigger guard self-test (PyYAML in a throwaway venv)
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet pyyaml
+          PATH="$RUNNER_TEMP/venv/bin:$PATH" bash scripts/forbid_pull_request_target_outside_promotion.sh --self-test
+
+      - name: Node scripts parse
+        if: ${{ !cancelled() && steps.setup.outcome == 'success' }}
+        run: |
+          for f in scripts/check-axe.mjs scripts/measure-cls.mjs scripts/check-responsive.mjs scripts/lighthouse-ssr.mjs scripts/run-tests.mjs; do
+            node --check "$f"
+          done

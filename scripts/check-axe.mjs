@@ -13,7 +13,7 @@ const urls = argv;
 if (!urls.length) { console.error("usage: check-axe.mjs <url> [url...] [--widths 360,768,1280]"); process.exit(2); }
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const executablePath = process.env.CHROMIUM_PATH ?? ["/usr/bin/chromium-browser", "/usr/bin/chromium", "/usr/bin/google-chrome", "/snap/bin/chromium"].find(existsSync);
+const executablePath = process.env.CHROME_PATH ?? process.env.CHROMIUM_PATH ?? ["/usr/bin/chromium-browser", "/usr/bin/chromium", "/usr/bin/google-chrome", "/snap/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
 const browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
 let bad = 0;
 for (const url of urls) for (const width of widths) {

@@ -306,7 +306,7 @@ scan() {
 
   # Primary check: the pin. Skipped only when self_test set PIN_BYPASS=1.
   if [ "$PIN_BYPASS" != "1" ] && [ -f "$dir/$ALLOWED" ]; then
-    local actual; actual="$(sha256sum "$dir/$ALLOWED" | cut -d' ' -f1)"
+    local actual; actual="$(python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$dir/$ALLOWED")"
     if [ "$actual" != "$EXPECTED_SHA256" ]; then
       out+="$ALLOWED: $ALLOWED changed; review it and update the pinned hash in scripts/$(basename "${BASH_SOURCE[0]}") in the same PR (expected $EXPECTED_SHA256, got $actual)"$'\n'
     fi
@@ -348,7 +348,7 @@ self_test() {
     mk "$1"; cat >"$tmp/$1/other.yml"
   }
   edit() { # name sed-expr: edit the guard copy
-    sed -i "$2" "$tmp/$1/$ALLOWED"
+    sed -i.bak -e "$2" "$tmp/$1/$ALLOWED" && rm -f "$tmp/$1/$ALLOWED.bak"
   }
   local SET='s/^          set -euo pipefail$/          set -euo pipefail\n'
   echo "forbid_pull_request_target_outside_promotion --self-test"
@@ -432,7 +432,7 @@ EOF
 on: [push, pull_request]
 EOF
   run_case on_list_benign 0
-  mk prt_not_only_trigger; sed -i 's/^on:$/on:\n  push:/' "$tmp/prt_not_only_trigger/$ALLOWED"; run_case prt_not_only_trigger 1
+  mk prt_not_only_trigger; sed -i.bak -e 's/^on:$/on:\n  push:/' "$tmp/prt_not_only_trigger/$ALLOWED" && rm -f "$tmp/prt_not_only_trigger/$ALLOWED.bak"; run_case prt_not_only_trigger 1
   mk no_python
   if ( PYTHON=/nonexistent/python3; scan "$tmp/no_python" >/dev/null 2>&1 ); then echo "  FAIL  no_python (failed OPEN)"; rc=1; else echo "  PASS  no_python (fails closed)"; fi
 
@@ -495,7 +495,7 @@ EOF2
 on: push
 EOF2
   run_case verbatim_null_tag 1 "non-string top-level key (null)"
-  mk guard_has_workflow_run; sed -i 's/^on:$/on:\n  workflow_run:\n    workflows: [x]/' "$tmp/guard_has_workflow_run/$ALLOWED"; run_case guard_has_workflow_run 1
+  mk guard_has_workflow_run; sed -i.bak -e 's/^on:$/on:\n  workflow_run:\n    workflows: [x]/' "$tmp/guard_has_workflow_run/$ALLOWED" && rm -f "$tmp/guard_has_workflow_run/$ALLOWED.bak"; run_case guard_has_workflow_run 1
 
   # --- [MEDIUM 2] expression opener outside the 3 allowed line shapes (auditor cases: fold, strip, single, cmt)
   mk expr_folded;      edit expr_folded 's/^        run: |$/        run: >/;'"$SET"'          echo "${{ github.event.pull_request.title }}"/'; run_case expr_folded 1

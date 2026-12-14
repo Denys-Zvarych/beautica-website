@@ -99,6 +99,18 @@ jobs:
           "$d/a/actionlint" -color
           "$d/z/zizmor" --no-progress .github/workflows
 
+      # Phase 659 (D6/D8): portable shell. shellcheck -S error over every tracked *.sh (.shellcheckrc: shell=bash), then the GNU-only guard.
+      # The runner image ships shellcheck (checked above); the guard needs only bash + python-free coreutils.
+      - name: shellcheck (errors block)
+        timeout-minutes: 2
+        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S error
+
+      - name: Portability guard (no GNU-only constructs, no home-path literals)
+        timeout-minutes: 2
+        run: |
+          bash scripts/forbid_gnu_only.sh --self-test
+          bash scripts/forbid_gnu_only.sh
+
   site:
     runs-on: ${{ (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) && vars.CI_RUNNER_LINUX || 'ubuntu-latest' }}
     timeout-minutes: 10
