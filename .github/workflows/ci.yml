@@ -103,7 +103,10 @@ jobs:
       # The runner image ships shellcheck (checked above); the guard needs only bash + python-free coreutils.
       - name: shellcheck (errors block)
         timeout-minutes: 2
-        run: git ls-files -z '*.sh' | xargs -0 shellcheck -S error
+        run: |
+          files=()
+          while IFS= read -r -d '' f; do files+=("$f"); done < <(git ls-files -z '*.sh')
+          [ "${#files[@]}" -eq 0 ] || shellcheck -S error "${files[@]}"
 
       - name: Portability guard (no GNU-only constructs, no home-path literals)
         timeout-minutes: 2
