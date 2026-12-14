@@ -161,15 +161,24 @@ describe("Q6: no spec/script outside the always-on site job reads an allow-liste
   const SITE_ONLY_SCRIPTS = new Set(["scripts/check-claims.mjs", "scripts/check-tokens.mjs", "scripts/check-responsive.mjs", "scripts/check-no-todo-owner.mjs", "scripts/list-not-live.mjs"]); // check-responsive runs in the always-on `responsive` job
   const REF = /["'`]((?:docs\/[\w./-]*|\.claude\/[\w./-]*|\.github\/ISSUE_TEMPLATE\/[\w./-]*|README\.md|LICENSE|\.gitignore|[A-Z][A-Z_-]*\.md))["'`]|\bjoin\([^)]*["'`](?:docs|\.claude)["'`]/;
   const IO = /readFileSync|readdirSync|existsSync|statSync|createReadStream|\bread\(|readText|\bcat\b|\bjoin\(|resolve\(/;
+  // forbid_gnu_only.sh (byte-identical vendored guard) self-test joins `.gitignore` onto its own mktemp git tree `gt`, never the repo's: skip only that exact line shape in that exact file.
+  const isGuardTempGitignore = (f, l) => f === "scripts/forbid_gnu_only.sh" && /os\.path\.join\(gt,\s*["']\.gitignore["']\)/.test(l);
   const offenders = (excludeClaims) => files
     .filter((f) => !SITE_ONLY_SCRIPTS.has(f) && !f.startsWith("scripts/ci/") && !/tests\/ci-[\w-]+\.test\.mjs$/.test(f))
     .filter((f) => !(f.startsWith("tests/") && siteSpecs.includes(f)))
-    .flatMap((f) => read(f).split("\n").map((l, i) => [f, i + 1, l]).filter(([, , l]) => !/^\s*(\/\/|#)/.test(l) && IO.test(l) && REF.test(l) && !(excludeClaims && /claims\.md|["'`]docs["'`],\s*["'`]claims/.test(l))).map(([ff, n, l]) => `${ff}:${n}: ${l.trim().slice(0, 100)}`));
+    .flatMap((f) => read(f).split("\n").map((l, i) => [f, i + 1, l]).filter(([, , l]) => !/^\s*(\/\/|#)/.test(l) && IO.test(l) && REF.test(l) && !isGuardTempGitignore(f, l) && !(excludeClaims && /claims\.md|["'`]docs["'`],\s*["'`]claims/.test(l))).map(([ff, n, l]) => `${ff}:${n}: ${l.trim().slice(0, 100)}`));
   test("found the spec files (a broken walk would pass vacuously)", () => assert.ok(files.length > 80 && files.includes("tests/booking-lib.test.mjs")));
   // docs/claims.md is the one docs/ file a heavy spec reads (booking-lib.test.mjs): the classifier must NOT allow-list it, so the sweep may skip it only then.
   test("docs/claims.md is not allow-listed (its heavy reader would be skipped otherwise)", () => assert.equal(isAllowListed("docs/claims.md"), false));
   test("no heavy-only spec/script reads an allow-listed path (docs/**, root *.md, LICENSE, .gitignore, .claude/**, issue templates); docs/claims.md is excluded from the sweep because it is NOT allow-listed", () => assert.deepEqual(offenders(!isAllowListed("docs/claims.md")), []));
   test("falsified: were docs/claims.md allow-listed, the sweep would flag tests/booking-lib.test.mjs", () => assert.ok(offenders(false).some((o) => o.startsWith("tests/booking-lib.test.mjs")), "booking-lib reader not seen"));
+  test("falsified: the temp-.gitignore exclusion is narrow (only `join(gt, \".gitignore\")` in forbid_gnu_only.sh, not the repo .gitignore or other files)", () => {
+    assert.ok(isGuardTempGitignore("scripts/forbid_gnu_only.sh", '  with open(os.path.join(gt, ".gitignore"), "w") as f:'));
+    assert.ok(!isGuardTempGitignore("scripts/forbid_gnu_only.sh", '  open(os.path.join(repo_root, ".gitignore")).read()'));
+    assert.ok(!isGuardTempGitignore("scripts/forbid_gnu_only.sh", 'cat .gitignore'));
+    assert.ok(!isGuardTempGitignore("scripts/other.sh", '  with open(os.path.join(gt, ".gitignore"), "w") as f:'));
+    assert.ok(IO.test('open(os.path.join(repo_root, ".gitignore"))') && REF.test('open(os.path.join(repo_root, ".gitignore"))'));
+  });
   test("the sweep sees a planted reader (falsified: the pattern is not vacuous)", () => {
     for (const l of ['readFileSync(join(ROOT, "docs", "x.md"))', 'read("docs/a.md")', 'readFileSync("README.md")', 'readFileSync(".gitignore")', 'readFileSync(join(ROOT, "LICENSE"))']) assert.ok(IO.test(l) && REF.test(l), l);
   });
