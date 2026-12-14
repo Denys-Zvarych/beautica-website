@@ -44,10 +44,10 @@
 # and unparseable YAML is rejected. PyYAML missing => FAIL CLOSED. Any workflow file
 # that is a symlink is rejected (the guard would otherwise read/hash its target).
 # No existing workflow legitimately uses a denied trigger (verified
-# 2026-10-18, website repo), so there is no allow-listed exception.
+# 2026-10-16 mobile, 2026-10-18 website), so there is no allow-listed exception.
 #
 # PyYAML: python3-yaml is not documented in the ubuntu-latest image readme, so
-# ci.yml installs it (apt) before this guard when it is missing.
+# pr-validate.yml (mobile) / ci.yml (website) installs it (apt) before this guard when it is missing.
 #
 # Usage: forbid_pull_request_target_outside_promotion.sh [workflows-dir]
 #        forbid_pull_request_target_outside_promotion.sh --self-test
@@ -347,8 +347,15 @@ self_test() {
   other() { # name <stdin>: replace other.yml body
     mk "$1"; cat >"$tmp/$1/other.yml"
   }
-  edit() { # name sed-expr: edit the guard copy
-    sed -i.bak -e "$2" "$tmp/$1/$ALLOWED" && rm -f "$tmp/$1/$ALLOWED.bak"
+  edit() { # name sed-expr: edit the guard copy; \n in the expr = newline (POSIX backslash-newline form, GNU + BSD sed)
+    local f="$tmp/$1/$ALLOWED" e before_n after_n
+    e="$(printf '%s' "$2" | perl -pe 's/\\n/\\\n/g')"
+    cp "$f" "$f.pre"; before_n=$(( $(wc -l <"$f") ))
+    sed -i.bak -e "$e" "$f" && rm -f "$f.bak"
+    after_n=$(( $(wc -l <"$f") ))
+    if cmp -s "$f.pre" "$f"; then rm -f "$f.pre"; printf '  FAIL  %s (mutation did not apply)\n' "$1"; rc=1; return 0; fi
+    if [[ "$2" == *'\n'* ]] && [ "$after_n" -le "$before_n" ]; then rm -f "$f.pre"; printf '  FAIL  %s (mutation did not apply)\n' "$1"; rc=1; return 0; fi
+    rm -f "$f.pre"
   }
   local SET='s/^          set -euo pipefail$/          set -euo pipefail\n'
   echo "forbid_pull_request_target_outside_promotion --self-test"
@@ -432,7 +439,7 @@ EOF
 on: [push, pull_request]
 EOF
   run_case on_list_benign 0
-  mk prt_not_only_trigger; sed -i.bak -e 's/^on:$/on:\n  push:/' "$tmp/prt_not_only_trigger/$ALLOWED" && rm -f "$tmp/prt_not_only_trigger/$ALLOWED.bak"; run_case prt_not_only_trigger 1
+  mk prt_not_only_trigger; edit prt_not_only_trigger 's/^on:$/on:\n  push:/'; run_case prt_not_only_trigger 1
   mk no_python
   if ( PYTHON=/nonexistent/python3; scan "$tmp/no_python" >/dev/null 2>&1 ); then echo "  FAIL  no_python (failed OPEN)"; rc=1; else echo "  PASS  no_python (fails closed)"; fi
 
@@ -495,7 +502,7 @@ EOF2
 on: push
 EOF2
   run_case verbatim_null_tag 1 "non-string top-level key (null)"
-  mk guard_has_workflow_run; sed -i.bak -e 's/^on:$/on:\n  workflow_run:\n    workflows: [x]/' "$tmp/guard_has_workflow_run/$ALLOWED" && rm -f "$tmp/guard_has_workflow_run/$ALLOWED.bak"; run_case guard_has_workflow_run 1
+  mk guard_has_workflow_run; edit guard_has_workflow_run 's/^on:$/on:\n  workflow_run:\n    workflows: [x]/'; run_case guard_has_workflow_run 1
 
   # --- [MEDIUM 2] expression opener outside the 3 allowed line shapes (auditor cases: fold, strip, single, cmt)
   mk expr_folded;      edit expr_folded 's/^        run: |$/        run: >/;'"$SET"'          echo "${{ github.event.pull_request.title }}"/'; run_case expr_folded 1
