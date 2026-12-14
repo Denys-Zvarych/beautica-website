@@ -74,6 +74,22 @@ describe("TC-7 every job runs on the fork-guarded runner expression (Q9)", () =>
     assert.match(t, /^    if: github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository$/m);
     assert.doesNotMatch(t.replace("github.event.pull_request.head.repo.full_name == github.repository", "true"), /head\.repo\.full_name == github\.repository/, "the fork guard is what the regex found");
   });
+  // R38/R39/R40: the macOS job's path filter lists every file its steps read (falsified).
+  test("scripts-macos.yml: pull_request.paths lists the inputs of the tests it runs (R38/R39, falsified)", () => {
+    const paths = (text) => {
+      const c = code(text);
+      const i = c.findIndex((l) => /^ {2}pull_request:\s*$/.test(l));
+      const out = [];
+      for (let k = i + 2; i >= 0 && k < c.length && /^ {6}- /.test(c[k]); k++) out.push(c[k].replace(/^ {6}- '?|'?\s*$/g, ""));
+      return out;
+    };
+    const need = [".github/workflows/promotion-source.yml", "scripts/.bash32_manifest", "scripts/_portable.sh", "scripts/forbid_gnu_only.sh", "scripts/forbid_pull_request_target_outside_promotion.sh", ".github/workflows/scripts-macos.yml"];
+    const missing = (text) => need.filter((p) => !paths(text).includes(p));
+    assert.deepEqual(missing(wf["scripts-macos.yml"]), []);
+    assert.deepEqual(missing(wf["scripts-macos.yml"].replace("      - '.github/workflows/promotion-source.yml'\n", "")), [".github/workflows/promotion-source.yml"], "dropping an input is detected");
+    assert.deepEqual(missing(wf["scripts-macos.yml"].replace("      - 'scripts/.bash32_manifest'\n", "")), ["scripts/.bash32_manifest"], "dropping the manifest is detected");
+    assert.doesNotMatch(wf["scripts-macos.yml"], /monthly cron catches drift|\(drift outside the filter\)/, "no cron-as-coverage rationale (R38e)");
+  });
   test("promotion-source.yml: literal `runs-on: ubuntu-latest` (a pull_request_target job must never see a repo variable or a self-hosted runner)", () => {
     assert.match(code(wf["promotion-source.yml"]).join("\n"), /^    runs-on: ubuntu-latest$/m);
   });

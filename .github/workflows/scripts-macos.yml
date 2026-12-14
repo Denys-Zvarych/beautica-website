@@ -1,9 +1,9 @@
 name: scripts-macos
 
 # Real macOS proof of the vendored portability scripts (phase 659 D7, R9, R24): BSD userland, /bin/bash 3.2.
-# Never a required check: macOS minutes bill at 10x, so it runs only on PRs touching the portability surface, monthly
-# (drift outside the filter) and on demand. No push trigger. If free minutes run low, drop pull_request and keep
-# workflow_dispatch + schedule.
+# Never a required check: it runs on PRs touching the portability surface or an input of a test it runs (R38), and on
+# demand; the monthly schedule is a convenience, never coverage (it fires only from main). No push trigger. If free
+# minutes run low, drop pull_request and keep workflow_dispatch + schedule.
 on:
   workflow_dispatch:
   schedule:
@@ -23,6 +23,11 @@ on:
       - '.shellcheckrc'
       - '.nvmrc'
       - '.github/workflows/scripts-macos.yml'
+      # guard config inputs (R39); the scanned corpus is proven on Linux every PR
+      - 'scripts/.bash32_manifest'
+      # inputs of tests this job runs (R38): the promotion-guard --self-test copies and hash-checks this file. A test
+      # this job runs that reads a new file adds that file here in the same PR.
+      - '.github/workflows/promotion-source.yml'
 
 permissions:
   contents: read
