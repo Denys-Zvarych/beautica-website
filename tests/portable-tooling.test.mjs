@@ -103,6 +103,29 @@ describe("CI runs the portability guards' self-tests", () => {
   });
 });
 
+describe("CI runs shellcheck -S error over the tracked shell scripts", () => {
+  // The step is located by name and only ITS run: block is asserted (no YAML parser in devDependencies).
+  const stepRun = (yml, name) => {
+    const lines = yml.split("\n");
+    const i = lines.findIndex((l) => l.trim() === `- name: ${name}`);
+    if (i < 0) return null;
+    const j = lines.findIndex((l, k) => k > i && /^ {6}- /.test(l));
+    return lines.slice(i, j < 0 ? undefined : j).filter((l) => !/^\s*#/.test(l)).join("\n");
+  };
+  const step = (yml = read(".github/workflows/ci.yml")) => stepRun(yml, "shellcheck (errors block)");
+  test("ci.yml: the `shellcheck (errors block)` step runs shellcheck -S error over `git ls-files '*.sh'`, not made optional", () => {
+    const s = step();
+    assert.ok(s, "the step exists");
+    assert.match(s, /git ls-files -z '\*\.sh'/);
+    assert.match(s, /^\s*\[ "\$\{#files\[@\]\}" -eq 0 \] \|\| shellcheck -S error "\$\{files\[@\]\}"$/m);
+    assert.doesNotMatch(s, /continue-on-error|\|\| *(true|:)/);
+  });
+  test("an unrelated step mentioning shellcheck does not satisfy the pin", () => {
+    const fake = read(".github/workflows/ci.yml").replace(/shellcheck -S error "\$\{files\[@\]\}"/, "true") + "\n      - name: other\n        run: shellcheck -S error x\n";
+    assert.doesNotMatch(step(fake) ?? "", /shellcheck -S error "\$\{files/);
+  });
+});
+
 describe("vendored portability files carry the canonical header", () => {
   for (const f of ["_portable.sh", "forbid_gnu_only.sh"]) {
     test(`scripts/${f}`, () => {

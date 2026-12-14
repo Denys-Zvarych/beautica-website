@@ -93,7 +93,7 @@ jobs:
             --hash=sha256:e24bf71af8a432d7808fabff134d38dfe16d3cbb41f2873bb4b1e42422de0a1a
           REQ
           python3 -m venv "$RUNNER_TEMP/venv"
-          "$RUNNER_TEMP/venv/bin/pip" install --quiet --require-hashes --no-deps -r "$RUNNER_TEMP/req.txt"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet --only-binary=:all: --require-hashes --no-deps -r "$RUNNER_TEMP/req.txt"
           PATH="$RUNNER_TEMP/venv/bin:$PATH" bash scripts/forbid_pull_request_target_outside_promotion.sh --self-test
 
       - name: Node scripts parse

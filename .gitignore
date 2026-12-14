@@ -7,3 +7,4 @@ dist
 .dev.vars
 .lhci-shard.json
 public/.well-known/apple-app-site-association
+dist-ios-fixture
