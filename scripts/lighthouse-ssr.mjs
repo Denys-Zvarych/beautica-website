@@ -11,6 +11,7 @@ import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { gzSizeOfUrls } from "./lib/gzSize.mjs";
+import { findChrome } from "./lib/chrome.mjs";
 import { startMockApi } from "../tests/helpers/mock-api.mjs";
 
 const arg = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
@@ -27,7 +28,7 @@ if (!existsSync("dist/server/wrangler.json")) {
   console.error("lighthouse-ssr: run `npm run build` first");
   process.exit(2);
 }
-const chrome = process.env.CHROME_PATH ?? ["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"].find(existsSync);
+const chrome = findChrome(["/usr/bin/google-chrome", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/snap/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"], { envKeys: ["CHROME_PATH"] });
 const free = () => new Promise((res) => { const s = createServer().listen(0, "127.0.0.1", () => { const { port } = s.address(); s.close(() => res(port)); }); });
 
 const api = await startMockApi();
