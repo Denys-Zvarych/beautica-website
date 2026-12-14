@@ -367,7 +367,7 @@ self_test() {
   mk other_comment_only; printf '# pull_request_target in a comment\n' >>"$tmp/other_comment_only/other.yml"; run_case other_comment_only 0
   mk no_edited;        edit no_edited 's/\[opened, edited, /[opened, /'; run_case no_edited 1
   mk has_checkout;     edit has_checkout 's/^    steps:/    steps:\n      - uses: actions\/checkout@v4/'; run_case has_checkout 1
-  mk no_wf_perms;      edit no_wf_perms '0,/^permissions: {}$/s//permissions: read-all/'; run_case no_wf_perms 1
+  mk no_wf_perms;      edit no_wf_perms 's/^permissions: {}$/permissions: read-all/'; run_case no_wf_perms 1
   mk no_job_perms;     edit no_job_perms 's/^    permissions: {}$/    permissions: read-all/'; run_case no_job_perms 1
   mk expr_in_run;      edit expr_in_run "$SET"'          echo "${{ github.event.pull_request.title }}"/'; run_case expr_in_run 1
   mk loose_name;       edit loose_name 's/^    name: Promotion source (.*$/    name: Promotion source/'; run_case loose_name 1
@@ -517,7 +517,7 @@ EOF2
   mk perms_write_all_line; edit perms_write_all_line 's/^    timeout-minutes: 5$/    timeout-minutes: 5\n    permissions: write-all/'; run_case perms_write_all_line 1
   mk perms_job_map;    edit perms_job_map 's/^    permissions: {}$/    permissions:\n      contents: read/'; run_case perms_job_map 1
   mk perms_job_missing; edit perms_job_missing '/^    permissions: {}$/d'; run_case perms_job_missing 1
-  mk perms_wf_missing; edit perms_wf_missing '0,/^permissions: {}$/{/^permissions: {}$/d}'; run_case perms_wf_missing 1
+  mk perms_wf_missing; edit perms_wf_missing '/^permissions: {}$/d'; run_case perms_wf_missing 1
   mk perms_quoted_key; edit perms_quoted_key 's/^    permissions: {}$/    "permissions": read-all/'; run_case perms_quoted_key 1
   mk perms_second_job; cat >>"$tmp/perms_second_job/$ALLOWED" <<'EOF'
   second:
