@@ -48,13 +48,13 @@ function runsOnOffences(text) {
 }
 
 describe("TC-7 every job runs on the fork-guarded runner expression (Q9)", () => {
-  test("found the four workflows", () => assert.deepEqual(workflows, ["ci.yml", "gitleaks.yml", "post-deploy-smoke.yml", "promotion-source.yml"]));
+  test("found the four workflows", () => assert.deepEqual(workflows, ["ci.yml", "gitleaks.yml", "post-deploy-smoke.yml", "promotion-source.yml", "scripts-macos.yml"]));
   // promotion-source.yml is the one pull_request_target workflow: it is literal hosted (tested below), not guarded.
   // NARROW EXEMPTION: post-deploy-smoke.yml has no pull_request trigger (push to main / schedule / manual), so no fork can reach it and it runs on a literal hosted runner.
   // Any workflow with a pull_request / pull_request_target trigger stays on the guarded expression (or, for the guard workflow, the literal above).
   const hasPrTrigger = (text) => /^\s+pull_request(_target)?\s*:|^on:.*pull_request/m.test(code(text).join("\n"));
   const NO_PR_EXEMPT = ["post-deploy-smoke.yml"];
-  for (const f of workflows.filter((x) => x !== "promotion-source.yml" && !NO_PR_EXEMPT.includes(x))) test(`${f}: every job has exactly the fork-guarded runs-on, no hard-coded label`, () => assert.deepEqual(runsOnOffences(wf[f]), []));
+  for (const f of workflows.filter((x) => x !== "promotion-source.yml" && x !== "scripts-macos.yml" && !NO_PR_EXEMPT.includes(x))) test(`${f}: every job has exactly the fork-guarded runs-on, no hard-coded label`, () => assert.deepEqual(runsOnOffences(wf[f]), []));
   test("the runs-on exemption applies only to workflows WITHOUT a PR trigger: each exempt workflow has none and runs `ubuntu-latest`; every PR-triggered workflow is guarded (falsified)", () => {
     for (const f of NO_PR_EXEMPT) {
       assert.ok(!hasPrTrigger(wf[f]), `${f} has a PR trigger: it may not use the exemption`);
@@ -64,6 +64,15 @@ describe("TC-7 every job runs on the fork-guarded runner expression (Q9)", () =>
     for (const f of workflows.filter((x) => hasPrTrigger(wf[x]) && x !== "promotion-source.yml")) assert.ok(!NO_PR_EXEMPT.includes(f), `${f} has a PR trigger and is exempt`);
     assert.ok(hasPrTrigger(wf["post-deploy-smoke.yml"].replace("push:", "pull_request:\n    branches: [dev]\n  push:")), "adding a PR trigger to the smoke workflow is detected (the exemption would then fail)");
     assert.ok(hasPrTrigger(wf["ci.yml"]) && hasPrTrigger(wf["gitleaks.yml"]), "the PR workflows are recognised");
+  });
+  // scripts-macos.yml (phase 659b) is the one macOS job: a literal GitHub-hosted `macos-15` (a self-hosted Linux runner cannot prove BSD userland), PR-triggered, so fork PRs are kept out by
+  // a job-level `if` on the head repo instead of the runner expression (same condition as ci.yml's).
+  test("scripts-macos.yml: literal `runs-on: macos-15`, no repo variable / self-hosted, fork PRs skipped by the job `if` (falsified)", () => {
+    const t = code(wf["scripts-macos.yml"]).join("\n");
+    assert.match(t, /^    runs-on: macos-15$/m);
+    assert.ok(!/vars\.|self-hosted/.test(t.split("\n").filter((l) => /runs-on/.test(l)).join("\n")));
+    assert.match(t, /^    if: github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository$/m);
+    assert.doesNotMatch(t.replace("github.event.pull_request.head.repo.full_name == github.repository", "true"), /head\.repo\.full_name == github\.repository/, "the fork guard is what the regex found");
   });
   test("promotion-source.yml: literal `runs-on: ubuntu-latest` (a pull_request_target job must never see a repo variable or a self-hosted runner)", () => {
     assert.match(code(wf["promotion-source.yml"]).join("\n"), /^    runs-on: ubuntu-latest$/m);

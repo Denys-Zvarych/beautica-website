@@ -1,0 +1,7 @@
+# Allow-list for scripts/forbid_gnu_only.sh — <path>:<line>:<fingerprint> (phase 659 D6, R2: exact lines only, no wildcards)
+#
+# Each entry is a justified exception with a `#` rationale above it. The fingerprint must appear on that exact line or the
+# entry FAILS as STALE. New GNU-isms are fixed with scripts/_portable.sh pt_* or the D1 idiom
+# (.claude/reference/portable-scripts.md in the root repo), not added here.
+#
+# Website (659b): no exceptions needed; every inventory row was fixed in place.

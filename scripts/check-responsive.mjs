@@ -10,6 +10,7 @@ import { createServer } from "node:http";
 import { readFileSync, existsSync, mkdirSync } from "node:fs";
 import { join, extname, resolve } from "node:path";
 import { chromium } from "playwright-core";
+import { findChrome } from "./lib/chrome.mjs";
 
 const arg = (k, d) => (process.argv.includes(k) ? process.argv[process.argv.indexOf(k) + 1] : d);
 const ROUTES = arg("--routes", "/,/404").split(",");
@@ -30,7 +31,7 @@ const server = BASE ? null : createServer((req, res) => {
 if (server) await new Promise((r) => server.listen(0, "127.0.0.1", r));
 const base = BASE ? BASE.replace(/\/$/, "") : `http://127.0.0.1:${server.address().port}`;
 
-const executablePath = process.env.CHROMIUM_PATH ?? ["/usr/bin/chromium-browser", "/usr/bin/chromium", "/snap/bin/chromium"].find(existsSync);
+const executablePath = findChrome(["/usr/bin/chromium-browser", "/usr/bin/chromium", "/snap/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]);
 const browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
 const problems = [];
 if (SHOTS) mkdirSync(SHOTS, { recursive: true });
