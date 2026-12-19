@@ -1,4 +1,4 @@
-// Phase 075 QA (privacy 2.3, 2026-12-11: private master notes about a client, text + photos). No server, no browser, no network:
+// Phase 075 QA (private master notes about a client, text + photos; introduced in privacy 2.3). The version check follows the current policy. No server, no browser, no network:
 // reads dist/client, the policy source and docs/claims.md. Runs in `npm run test:static`.
 //   1. /privacy shows the front-matter version and PRIVACY_POLICY_VERSION equals its date
 //   2. E1 (§2): limits, authors, readers, admin/owner exclusion, client blindness, health data, copy via support
@@ -29,13 +29,14 @@ const e1 = () => {
   return p;
 };
 
-describe("/privacy is policy 2.3 and the version constant matches", () => {
+describe("/privacy shows the current policy version and the version constant matches", () => {
   const fm = /^version: "([^"]+)"\s*\nupdated: (\S+)/m.exec(read("src/content/legal/uk/privacy.md"));
-  test("front matter is 2.3 / 2026-12-11, PRIVACY_POLICY_VERSION equals `updated:`, the page shows both", () => {
-    assert.deepEqual([fm[1], fm[2]], ["2.3", "2026-12-11"]);
+  test("front matter has a version and date, PRIVACY_POLICY_VERSION equals `updated:`, the page shows both", () => {
+    assert.match(fm[1], /^\d+\.\d+$/);
+    assert.match(fm[2], /^\d{4}-\d{2}-\d{2}$/);
     assert.equal(PRIVACY_POLICY_VERSION, fm[2]);
-    assert.match(text(html), /Версія 2\.3/);
-    assert.match(html, /<time datetime="2026-12-11"/);
+    assert.match(text(html), new RegExp(`Версія ${fm[1].replace(".", "\\.")}`));
+    assert.match(html, new RegExp(`<time datetime="${fm[2]}"`));
   });
 });
 
