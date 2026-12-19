@@ -89,6 +89,55 @@ describe("docs/claims.md after the bump", () => {
   });
 });
 
+describe("W082 social sign-in disclosures keep their claims-ledger rows (privacy 2.4)", () => {
+  // claim prefix -> phrase the cited backend/phase-doc line must still contain (a moved or rewritten source line fails here).
+  const NEEDLES = {
+    "from Google we get the account identifier": /given_name/,
+    "the phone is never taken from the provider": /never taken from Google/,
+    "the provider name pre-fills": /suggestedName/,
+    "the provider email is not the notifications email": /never counts as confirmed/,
+    "no Google token is kept": /No Google token is held server-side/,
+    "the security notice on link and unlink": /security notice/,
+    "shows which provider account is linked": /each linked provider with its masked email/,
+    "provider data is not used for advertising": /none of it for advertising/,
+    "Google and Apple act as independent controllers": /independent providers/,
+    "nothing is sent to Google": /JWKS/,
+    "to Apple the server sends the one-time authorization code": /authorizationCode/,
+    "Apple server notifications (access revoked": /consent-revoked/,
+    "Apple relay on/off notifications": /email-disabled/,
+    "the Apple token is stored encrypted": /encrypted/,
+    "the Apple token is revoked on unlink": /expired Apple ticket/,
+    "unfinished sign-up / link data lives 15 minutes": /15 min/,
+    "expired tickets are deleted by an hourly job": /Hourly/,
+    "account deletion removes every linked sign-in identity": /removes every linked sign-in identity/,
+    "the last sign-in method cannot be unlinked": /LAST_SIGN_IN_METHOD/,
+  };
+  const rows = read("docs/claims.md").split("\n").filter((l) => l.startsWith("| Social sign-in (privacy"));
+  test("one not-live row per disclosure, citing B671-B674 phase docs (or the W082 phase for policy-only statements)", () => {
+    assert.equal(rows.length, Object.keys(NEEDLES).length, "row count differs from the pinned disclosure list: add/remove the needle together with the row");
+    for (const r of rows) {
+      assert.match(r, /\| privacy#(data|purposes|recipients|transfers|retention) \|/, `bad anchor: ${r.slice(0, 60)}`);
+      assert.match(r, /`\.\.\/docs\/(backend-phases\/phase-67[1-4]-[\w-]+|website-phases\/phase-082-[\w-]+)\.md:\d+` \| not-live \|$/, `not-live row must cite B671-B674 / W082: ${r.slice(0, 60)}`);
+    }
+  });
+  test("each cited source line still says what the disclosure claims (skipped when the monorepo docs are absent, as in the public-repo CI)", () => {
+    for (const [prefix, needle] of Object.entries(NEEDLES)) {
+      const row = rows.find((r) => r.includes(`| Social sign-in (privacy §`) && r.split("|")[1].includes(prefix));
+      assert.ok(row, `ledger row «${prefix}…» missing`);
+      const [, rel, line] = /`(\.\.\/docs\/[^`:]+):(\d+)`/.exec(row);
+      const file = join(ROOT, rel);
+      if (!existsSync(file)) continue;
+      assert.match(readFileSync(file, "utf8").split("\n")[Number(line) - 1], needle, `${rel}:${line} no longer supports «${prefix}»: repoint the row`);
+    }
+  });
+  test("the policy discloses what the rows claim (the sign-in block exists in privacy.md and is in the built /privacy)", () => {
+    for (const phrase of ["**Вхід через Google або Apple.**", "Токенів Google ми не зберігаємо", "лише одноразовий код входу"]) {
+      assert.ok(privacyMd.includes(phrase), `privacy.md lost «${phrase}»`);
+      assert.ok(page("privacy").includes(phrase.replace(/\*\*/g, "")), `/privacy lacks «${phrase}»`);
+    }
+  });
+});
+
 describe("the opt-out button quoted in the policy is the page's button", () => {
   test("privacy.md quotes «uk.review.optOut» verbatim, and /privacy renders it", () => {
     assert.equal(uk.review.optOut, "Не надсилати мені такі СМС", "the button text changed: update the policy sentence and bump the version");
