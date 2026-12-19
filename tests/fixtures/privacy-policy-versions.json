@@ -56,6 +56,10 @@
     {
       "version": "2026-12-11",
       "sha256": "7da24a20909c3bbb1cad6321b68c63e14012e3bd4f80713d8021fe8583bd98fc"
+    },
+    {
+      "version": "2026-12-19",
+      "sha256": "d3b629c8808716bb019939092aece1134bbb6ea0c87c9e9c4dbc8c7c51e0d8b2"
     }
   ]
 }
