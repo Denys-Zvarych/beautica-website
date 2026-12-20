@@ -1,14 +1,14 @@
 // Playwright (playwright-core + a system Chromium/Chrome) helpers. No test touches the network outside localhost:
 // every context blocks other origins and reports them, tests that need the API mock it explicitly.
-import { existsSync } from "node:fs";
 import { chromium } from "playwright-core";
 import { BASE, API_ORIGIN, MOCK_API } from "./env.mjs";
+import { findChrome } from "../../scripts/lib/chrome.mjs";
 
-const CANDIDATES = ["/snap/bin/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable"];
+const CANDIDATES = ["/snap/bin/chromium", "/usr/bin/chromium", "/usr/bin/chromium-browser", "/usr/bin/google-chrome", "/usr/bin/google-chrome-stable", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"];
 
 export async function launch() {
-  const executablePath = process.env.CHROMIUM_PATH ?? CANDIDATES.find(existsSync);
-  if (!executablePath) throw new Error("No Chromium found: set CHROMIUM_PATH");
+  const executablePath = findChrome(CANDIDATES);
+  if (!executablePath) throw new Error("No Chromium found: set CHROME_PATH or CHROMIUM_PATH");
   return chromium.launch({ executablePath, args: ["--no-sandbox"] });
 }
 

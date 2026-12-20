@@ -137,7 +137,8 @@ function reapStaleServers() {
     }
     if (Number.isFinite(owner) && alive(owner)) continue;
     // The wrangler of that run carries its state dir on its command line; its group (workerd included) goes with it.
-    for (const pid of readdirSync("/proc").filter((p) => /^\d+$/.test(p))) {
+    // /proc exists on Linux only; elsewhere there is nothing to scan (the group kill below is best effort).
+    for (const pid of existsSync("/proc") ? readdirSync("/proc").filter((p) => /^\d+$/.test(p)) : []) {
       try {
         const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8");
         if (cmd.includes(dir) && cmd.includes("wrangler")) process.kill(-Number(pid), "SIGKILL");

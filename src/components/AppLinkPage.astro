@@ -8,7 +8,7 @@ import NeuCard from "./NeuCard.astro";
 import CtaButton from "./CtaButton.astro";
 import Chip from "./Chip.astro";
 import { t } from "../i18n/t";
-import { PLAY_STORE_URL } from "../lib/appLinks";
+import { PLAY_STORE_URL, appStoreUrl } from "../lib/appLinks";
 
 interface Props {
   title: string;
@@ -19,6 +19,7 @@ interface Props {
   openInApp?: boolean;
 }
 const { title, description, h1, text, openInApp = true } = Astro.props;
+const appStore = appStoreUrl();
 ---
 
 <Layout title={title} description={description} noindex noReferrer analytics={false}>
@@ -42,7 +43,7 @@ const { title, description, h1, text, openInApp = true } = Astro.props;
               {/* add when live: QR code to the Play listing */}
               <ul class="chips">
                 <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer">{t("index.getGooglePlay")}</Chip></li>
-                <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
+                <li>{appStore ? <Chip icon="app-store" href={appStore} rel="noopener noreferrer">{t("index.getAppStore")}</Chip> : <Chip icon="app-store">{t("index.soonAppStore")}</Chip>}</li>
               </ul>
             </>
           )

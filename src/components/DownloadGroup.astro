@@ -7,7 +7,7 @@ import Chip from "./Chip.astro";
 import CtaButton from "./CtaButton.astro";
 import Icon from "./Icon.astro";
 import { t } from "../i18n/t";
-import { PLAY_STORE_URL } from "../lib/appLinks";
+import { PLAY_STORE_URL, appStoreUrl } from "../lib/appLinks";
 
 interface Props {
   placement?: string;
@@ -16,6 +16,7 @@ interface Props {
   tone?: "light";
 }
 const { placement = "hero", cta = false, caption = true, tone } = Astro.props;
+const appStore = appStoreUrl();
 ---
 
 {
@@ -23,7 +24,11 @@ const { placement = "hero", cta = false, caption = true, tone } = Astro.props;
     <div class="dl-group">
       <div class="dl">
         <CtaButton icon="google-play" tone={tone} href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</CtaButton>
-        <span class:list={["soon", { light: tone === "light" }]}><Icon name="app-store" />{t("index.soonAppStore")}</span>
+        {appStore ? (
+          <CtaButton icon="app-store" tone={tone} href={appStore} rel="noopener noreferrer" data={{ event: "store_click", store: "app_store", placement }}>{t("index.getAppStore")}</CtaButton>
+        ) : (
+          <span class:list={["soon", { light: tone === "light" }]}><Icon name="app-store" />{t("index.soonAppStore")}</span>
+        )}
       </div>
       {caption && <p class="vt-card-title caption">{t("download.caption")}</p>}
     </div>
@@ -31,7 +36,7 @@ const { placement = "hero", cta = false, caption = true, tone } = Astro.props;
     <div class="cta-group">
       <ul class="chips">
         <li><Chip icon="google-play" href={PLAY_STORE_URL} rel="noopener noreferrer" data={{ event: "store_click", store: "google_play", placement }}>{t("index.getGooglePlay")}</Chip></li>
-        <li><Chip icon="app-store">{t("index.soonAppStore")}</Chip></li>
+        <li>{appStore ? <Chip icon="app-store" href={appStore} rel="noopener noreferrer" data={{ event: "store_click", store: "app_store", placement }}>{t("index.getAppStore")}</Chip> : <Chip icon="app-store">{t("index.soonAppStore")}</Chip>}</li>
       </ul>
       {caption && <p class="vt-card-title caption">{t("download.caption")}</p>}
     </div>

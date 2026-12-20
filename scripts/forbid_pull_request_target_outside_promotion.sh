@@ -44,10 +44,10 @@
 # and unparseable YAML is rejected. PyYAML missing => FAIL CLOSED. Any workflow file
 # that is a symlink is rejected (the guard would otherwise read/hash its target).
 # No existing workflow legitimately uses a denied trigger (verified
-# 2026-10-18, website repo), so there is no allow-listed exception.
+# 2026-10-16 mobile, 2026-10-18 website), so there is no allow-listed exception.
 #
 # PyYAML: python3-yaml is not documented in the ubuntu-latest image readme, so
-# ci.yml installs it (apt) before this guard when it is missing.
+# pr-validate.yml (mobile) / ci.yml (website) installs it (apt) before this guard when it is missing.
 #
 # Usage: forbid_pull_request_target_outside_promotion.sh [workflows-dir]
 #        forbid_pull_request_target_outside_promotion.sh --self-test
@@ -306,7 +306,7 @@ scan() {
 
   # Primary check: the pin. Skipped only when self_test set PIN_BYPASS=1.
   if [ "$PIN_BYPASS" != "1" ] && [ -f "$dir/$ALLOWED" ]; then
-    local actual; actual="$(sha256sum "$dir/$ALLOWED" | cut -d' ' -f1)"
+    local actual; actual="$(python3 -c 'import hashlib,sys;print(hashlib.sha256(open(sys.argv[1],"rb").read()).hexdigest())' "$dir/$ALLOWED")"
     if [ "$actual" != "$EXPECTED_SHA256" ]; then
       out+="$ALLOWED: $ALLOWED changed; review it and update the pinned hash in scripts/$(basename "${BASH_SOURCE[0]}") in the same PR (expected $EXPECTED_SHA256, got $actual)"$'\n'
     fi
@@ -347,8 +347,15 @@ self_test() {
   other() { # name <stdin>: replace other.yml body
     mk "$1"; cat >"$tmp/$1/other.yml"
   }
-  edit() { # name sed-expr: edit the guard copy
-    sed -i "$2" "$tmp/$1/$ALLOWED"
+  edit() { # name sed-expr: edit the guard copy; \n in the expr = newline (POSIX backslash-newline form, GNU + BSD sed)
+    local f="$tmp/$1/$ALLOWED" e before_n after_n
+    e="$(printf '%s' "$2" | perl -pe 's/\\n/\\\n/g')"
+    cp "$f" "$f.pre"; before_n=$(( $(wc -l <"$f") ))
+    sed -i.bak -e "$e" "$f" && rm -f "$f.bak"
+    after_n=$(( $(wc -l <"$f") ))
+    if cmp -s "$f.pre" "$f"; then rm -f "$f.pre"; printf '  FAIL  %s (mutation did not apply)\n' "$1"; rc=1; return 0; fi
+    if [[ "$2" == *'\n'* ]] && [ "$after_n" -le "$before_n" ]; then rm -f "$f.pre"; printf '  FAIL  %s (mutation did not apply)\n' "$1"; rc=1; return 0; fi
+    rm -f "$f.pre"
   }
   local SET='s/^          set -euo pipefail$/          set -euo pipefail\n'
   echo "forbid_pull_request_target_outside_promotion --self-test"
@@ -360,7 +367,7 @@ self_test() {
   mk other_comment_only; printf '# pull_request_target in a comment\n' >>"$tmp/other_comment_only/other.yml"; run_case other_comment_only 0
   mk no_edited;        edit no_edited 's/\[opened, edited, /[opened, /'; run_case no_edited 1
   mk has_checkout;     edit has_checkout 's/^    steps:/    steps:\n      - uses: actions\/checkout@v4/'; run_case has_checkout 1
-  mk no_wf_perms;      edit no_wf_perms '0,/^permissions: {}$/s//permissions: read-all/'; run_case no_wf_perms 1
+  mk no_wf_perms;      edit no_wf_perms 's/^permissions: {}$/permissions: read-all/'; run_case no_wf_perms 1
   mk no_job_perms;     edit no_job_perms 's/^    permissions: {}$/    permissions: read-all/'; run_case no_job_perms 1
   mk expr_in_run;      edit expr_in_run "$SET"'          echo "${{ github.event.pull_request.title }}"/'; run_case expr_in_run 1
   mk loose_name;       edit loose_name 's/^    name: Promotion source (.*$/    name: Promotion source/'; run_case loose_name 1
@@ -432,7 +439,7 @@ EOF
 on: [push, pull_request]
 EOF
   run_case on_list_benign 0
-  mk prt_not_only_trigger; sed -i 's/^on:$/on:\n  push:/' "$tmp/prt_not_only_trigger/$ALLOWED"; run_case prt_not_only_trigger 1
+  mk prt_not_only_trigger; edit prt_not_only_trigger 's/^on:$/on:\n  push:/'; run_case prt_not_only_trigger 1
   mk no_python
   if ( PYTHON=/nonexistent/python3; scan "$tmp/no_python" >/dev/null 2>&1 ); then echo "  FAIL  no_python (failed OPEN)"; rc=1; else echo "  PASS  no_python (fails closed)"; fi
 
@@ -495,7 +502,7 @@ EOF2
 on: push
 EOF2
   run_case verbatim_null_tag 1 "non-string top-level key (null)"
-  mk guard_has_workflow_run; sed -i 's/^on:$/on:\n  workflow_run:\n    workflows: [x]/' "$tmp/guard_has_workflow_run/$ALLOWED"; run_case guard_has_workflow_run 1
+  mk guard_has_workflow_run; edit guard_has_workflow_run 's/^on:$/on:\n  workflow_run:\n    workflows: [x]/'; run_case guard_has_workflow_run 1
 
   # --- [MEDIUM 2] expression opener outside the 3 allowed line shapes (auditor cases: fold, strip, single, cmt)
   mk expr_folded;      edit expr_folded 's/^        run: |$/        run: >/;'"$SET"'          echo "${{ github.event.pull_request.title }}"/'; run_case expr_folded 1
@@ -510,7 +517,7 @@ EOF2
   mk perms_write_all_line; edit perms_write_all_line 's/^    timeout-minutes: 5$/    timeout-minutes: 5\n    permissions: write-all/'; run_case perms_write_all_line 1
   mk perms_job_map;    edit perms_job_map 's/^    permissions: {}$/    permissions:\n      contents: read/'; run_case perms_job_map 1
   mk perms_job_missing; edit perms_job_missing '/^    permissions: {}$/d'; run_case perms_job_missing 1
-  mk perms_wf_missing; edit perms_wf_missing '0,/^permissions: {}$/{/^permissions: {}$/d}'; run_case perms_wf_missing 1
+  mk perms_wf_missing; edit perms_wf_missing '/^permissions: {}$/d'; run_case perms_wf_missing 1
   mk perms_quoted_key; edit perms_quoted_key 's/^    permissions: {}$/    "permissions": read-all/'; run_case perms_quoted_key 1
   mk perms_second_job; cat >>"$tmp/perms_second_job/$ALLOWED" <<'EOF'
   second:

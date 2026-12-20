@@ -2,7 +2,14 @@
 import { defineConfig } from "astro/config";
 import cloudflare from "@astrojs/cloudflare";
 import sitemap from "@astrojs/sitemap";
+import { resolve } from "node:path";
 import { sitemapLastmod } from "./src/lib/seoDates.ts";
+
+// Build-time override of src/data/ios-app.json (only scripts/build-ios-fixture.mjs sets it, to a temp file); unset = the real file, unchanged.
+const iosAppConfig = process.env.BEAUTICA_IOS_APP_CONFIG;
+// Never in a CI / Workers build unless the fixture script says so: a stray variable must not ship an unreviewed appStoreId.
+if (iosAppConfig && (process.env.CI || process.env.WORKERS_CI) && process.env.BEAUTICA_IOS_FIXTURE_BUILD !== "1")
+  throw new Error("BEAUTICA_IOS_APP_CONFIG is set in a CI build: it is only for scripts/build-ios-fixture.mjs. Unset it.");
 
 // Static by default, deployed as a Cloudflare Worker with static assets (wrangler.jsonc, Workers Builds).
 // SSR routes (/book/{slug}, phase 008) only need `export const prerender = false`.
@@ -18,7 +25,10 @@ export default defineConfig({
   security: { checkOrigin: false },
   build: { format: "file", inlineStylesheets: "always" },
   // Never inline module scripts into the HTML (CSP: no inline scripts, README D8); they ship as /_astro/*.js.
-  vite: { build: { assetsInlineLimit: 0 } },
+  vite: {
+    build: { assetsInlineLimit: 0 },
+    resolve: iosAppConfig ? { alias: [{ find: /^(?:\.{1,2}\/)+(?:.*\/)?data\/ios-app\.json$/, replacement: resolve(iosAppConfig) }] } : {},
+  },
   adapter: cloudflare({ imageService: "compile" }),
   integrations: [
     sitemap({

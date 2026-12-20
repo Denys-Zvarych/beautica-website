@@ -2,9 +2,10 @@
 // axe-core on one or more URLs with Playwright (the `@axe-core/cli` needs a chromedriver that does not run here).
 //   node scripts/check-axe.mjs http://127.0.0.1:4399/admin [more urls ...] [--widths 360,768,1280]
 // Fails (exit 1) on any violation (WCAG 2.x A/AA + best-practice). Browser: CHROMIUM_PATH or a Chromium in the usual places.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { chromium } from "playwright-core";
+import { findChrome } from "./lib/chrome.mjs";
 
 const argv = process.argv.slice(2);
 const wi = argv.indexOf("--widths");
@@ -13,7 +14,7 @@ const urls = argv;
 if (!urls.length) { console.error("usage: check-axe.mjs <url> [url...] [--widths 360,768,1280]"); process.exit(2); }
 
 const axeSource = readFileSync(createRequire(import.meta.url).resolve("axe-core/axe.min.js"), "utf8");
-const executablePath = process.env.CHROMIUM_PATH ?? ["/usr/bin/chromium-browser", "/usr/bin/chromium", "/usr/bin/google-chrome", "/snap/bin/chromium"].find(existsSync);
+const executablePath = findChrome(["/usr/bin/chromium-browser", "/usr/bin/chromium", "/usr/bin/google-chrome", "/snap/bin/chromium", "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"]);
 const browser = await chromium.launch({ executablePath, args: ["--no-sandbox"] });
 let bad = 0;
 for (const url of urls) for (const width of widths) {

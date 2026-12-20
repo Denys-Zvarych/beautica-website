@@ -48,13 +48,13 @@ function runsOnOffences(text) {
 }
 
 describe("TC-7 every job runs on the fork-guarded runner expression (Q9)", () => {
-  test("found the four workflows", () => assert.deepEqual(workflows, ["ci.yml", "gitleaks.yml", "post-deploy-smoke.yml", "promotion-source.yml"]));
+  test("found the four workflows", () => assert.deepEqual(workflows, ["ci.yml", "gitleaks.yml", "post-deploy-smoke.yml", "promotion-source.yml", "scripts-macos.yml"]));
   // promotion-source.yml is the one pull_request_target workflow: it is literal hosted (tested below), not guarded.
   // NARROW EXEMPTION: post-deploy-smoke.yml has no pull_request trigger (push to main / schedule / manual), so no fork can reach it and it runs on a literal hosted runner.
   // Any workflow with a pull_request / pull_request_target trigger stays on the guarded expression (or, for the guard workflow, the literal above).
   const hasPrTrigger = (text) => /^\s+pull_request(_target)?\s*:|^on:.*pull_request/m.test(code(text).join("\n"));
   const NO_PR_EXEMPT = ["post-deploy-smoke.yml"];
-  for (const f of workflows.filter((x) => x !== "promotion-source.yml" && !NO_PR_EXEMPT.includes(x))) test(`${f}: every job has exactly the fork-guarded runs-on, no hard-coded label`, () => assert.deepEqual(runsOnOffences(wf[f]), []));
+  for (const f of workflows.filter((x) => x !== "promotion-source.yml" && x !== "scripts-macos.yml" && !NO_PR_EXEMPT.includes(x))) test(`${f}: every job has exactly the fork-guarded runs-on, no hard-coded label`, () => assert.deepEqual(runsOnOffences(wf[f]), []));
   test("the runs-on exemption applies only to workflows WITHOUT a PR trigger: each exempt workflow has none and runs `ubuntu-latest`; every PR-triggered workflow is guarded (falsified)", () => {
     for (const f of NO_PR_EXEMPT) {
       assert.ok(!hasPrTrigger(wf[f]), `${f} has a PR trigger: it may not use the exemption`);
@@ -64,6 +64,31 @@ describe("TC-7 every job runs on the fork-guarded runner expression (Q9)", () =>
     for (const f of workflows.filter((x) => hasPrTrigger(wf[x]) && x !== "promotion-source.yml")) assert.ok(!NO_PR_EXEMPT.includes(f), `${f} has a PR trigger and is exempt`);
     assert.ok(hasPrTrigger(wf["post-deploy-smoke.yml"].replace("push:", "pull_request:\n    branches: [dev]\n  push:")), "adding a PR trigger to the smoke workflow is detected (the exemption would then fail)");
     assert.ok(hasPrTrigger(wf["ci.yml"]) && hasPrTrigger(wf["gitleaks.yml"]), "the PR workflows are recognised");
+  });
+  // scripts-macos.yml (phase 659b) is the one macOS job: a literal GitHub-hosted `macos-15` (a self-hosted Linux runner cannot prove BSD userland), PR-triggered, so fork PRs are kept out by
+  // a job-level `if` on the head repo instead of the runner expression (same condition as ci.yml's).
+  test("scripts-macos.yml: literal `runs-on: macos-15`, no repo variable / self-hosted, fork PRs skipped by the job `if` (falsified)", () => {
+    const t = code(wf["scripts-macos.yml"]).join("\n");
+    assert.match(t, /^    runs-on: macos-15$/m);
+    assert.ok(!/vars\.|self-hosted/.test(t.split("\n").filter((l) => /runs-on/.test(l)).join("\n")));
+    assert.match(t, /^    if: github\.event_name != 'pull_request' \|\| github\.event\.pull_request\.head\.repo\.full_name == github\.repository$/m);
+    assert.doesNotMatch(t.replace("github.event.pull_request.head.repo.full_name == github.repository", "true"), /head\.repo\.full_name == github\.repository/, "the fork guard is what the regex found");
+  });
+  // R38/R39/R40: the macOS job's path filter lists every file its steps read (falsified).
+  test("scripts-macos.yml: pull_request.paths lists the inputs of the tests it runs (R38/R39, falsified)", () => {
+    const paths = (text) => {
+      const c = code(text);
+      const i = c.findIndex((l) => /^ {2}pull_request:\s*$/.test(l));
+      const out = [];
+      for (let k = i + 2; i >= 0 && k < c.length && /^ {6}- /.test(c[k]); k++) out.push(c[k].replace(/^ {6}- '?|'?\s*$/g, ""));
+      return out;
+    };
+    const need = [".github/workflows/promotion-source.yml", "scripts/.bash32_manifest", "scripts/_portable.sh", "scripts/forbid_gnu_only.sh", "scripts/forbid_pull_request_target_outside_promotion.sh", ".github/workflows/scripts-macos.yml"];
+    const missing = (text) => need.filter((p) => !paths(text).includes(p));
+    assert.deepEqual(missing(wf["scripts-macos.yml"]), []);
+    assert.deepEqual(missing(wf["scripts-macos.yml"].replace("      - '.github/workflows/promotion-source.yml'\n", "")), [".github/workflows/promotion-source.yml"], "dropping an input is detected");
+    assert.deepEqual(missing(wf["scripts-macos.yml"].replace("      - 'scripts/.bash32_manifest'\n", "")), ["scripts/.bash32_manifest"], "dropping the manifest is detected");
+    assert.doesNotMatch(wf["scripts-macos.yml"], /monthly cron catches drift|\(drift outside the filter\)/, "no cron-as-coverage rationale (R38e)");
   });
   test("promotion-source.yml: literal `runs-on: ubuntu-latest` (a pull_request_target job must never see a repo variable or a self-hosted runner)", () => {
     assert.match(code(wf["promotion-source.yml"]).join("\n"), /^    runs-on: ubuntu-latest$/m);
@@ -330,7 +355,8 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // e2e re-pinned on purpose (audit cycle 1): the Lighthouse-profile CLS probe moved from the pool-1 leg to pool-2 (balances the legs); the stress probe stays on pool-1.
     // Re-pinned on purpose (CI pass 2): the three heavy jobs became matrices (legs selected by `if: matrix.shard == ...`), selection `if:`s on every step, per-leg `npm ci` + `npm run build`
     // (the build-once artifact is gone), lhci runs a shard config. Every original step still exists by name and command (test below); no budget, run count or spec was dropped.
-    e2e: "9919e4e7625651a984c6d6ab91506ed81382699a2bb823f8ddec8ab691fd7e90",
+    // Re-pinned on purpose (audit cycle 3): TEST_EXCLUDE gained ios-links,gen-aasa; those two static specs now run once in test:static, not per e2e leg.
+    e2e: "89e9a3969c72781dcd4dd7336be2eb9a1065eb52fb48bf36d38e533af3153108",
     e2e_booking: "d0287ac9604aba22ec5616f44b7b511f8e4d36bad0241b9374e437b4c240a0f1",
     lighthouse: "f3bd326979dc242bd790d9e9db92462f60eabd613be167742ca5036e03d83e6b",
   };
