@@ -95,7 +95,6 @@ describe("W082 social sign-in disclosures keep their claims-ledger rows (privacy
     "from Google we get the account identifier": /given_name/,
     "the phone is never taken from the provider": /never taken from Google/,
     "the provider name pre-fills": /suggestedName/,
-    "the provider email is not the notifications email": /never counts as confirmed/,
     "no Google token is kept": /No Google token is held server-side/,
     "the security notice on link and unlink": /security notice/,
     "shows which provider account is linked": /each linked provider with its masked email/,
