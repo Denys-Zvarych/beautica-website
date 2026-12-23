@@ -14,11 +14,11 @@ Columns:
 | claim | page anchor | source | status |
 |---|---|---|---|
 | Client, independent master, salon master and salon admin can delete their account in the app; a salon owner can once no active salon remains (first «Видалити салон» per salon) | delete-account#app | `../beautica-mobile/lib/features/auth/presentation/auth_selectors.dart:152` | live |
-| «Акаунт» → «Видалити акаунт» is the last row of the account page | delete-account#app | `../beautica-mobile/lib/features/settings/presentation/settings_screen.dart:564` | live |
+| «Акаунт» → «Видалити акаунт» is the last row of the account page | delete-account#app | `../beautica-mobile/lib/features/settings/presentation/settings_screen.dart:500` | live |
 | Row label is «Видалити акаунт» | delete-account#app | `../beautica-mobile/lib/l10n/app_uk.arb:3218` | live |
 | Salon owner sees «Видалити салон» per salon; «Видалити акаунт» appears only after every salon is deleted (backend 409 OWNER_HAS_ACTIVE_SALONS / OWNER_SALON_HAS_STAFF otherwise) | delete-account#app | `../beautica-mobile/lib/features/settings/presentation/settings_screen.dart:548` | live |
 | Client path starts at the hub row «Акаунт» | delete-account#app | `../beautica-mobile/lib/features/home/presentation/client_settings_hub_screen.dart:187` | live |
-| Salon admin opens settings from the profile tune button | delete-account#app | `../beautica-mobile/lib/features/salon/presentation/admin_own_profile_screen.dart:347` | live |
+| Salon admin opens settings from the profile tune button | delete-account#app | `../beautica-mobile/lib/features/salon/presentation/admin_own_profile_screen.dart:357` | live |
 | Client with more than 50 future bookings must cancel some first | delete-account#app | `../beautica-backend/src/main/java/com/beautica/user/ClientAccountDeletionService.java:79` | live |
 | Master with more than 500 future bookings must cancel some first | delete-account#app | `../beautica-backend/src/main/java/com/beautica/user/StaffAccountSelfDeletionService.java:74` | live |
 | Reply to a deletion request within 30 calendar days (policy commitment, no code behind it) | delete-account#request | `src/content/legal/uk/privacy.md:238` | live |
@@ -35,7 +35,7 @@ Columns:
 | Guest booking: the booked master / salon sees the guest's name, surname AND phone (USER DECISION 2026-10-22; the backend DTO still omits the phone, see BookingDetailResponse:89 — backend change owed) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/dto/BookingDetailResponse.java:89` | not-live |
 | Guest booking: the calendar offers today up to 730 days (2 years) ahead (the API refuses later dates) | src:src/scripts/booking/calendar.ts#WINDOW_DAYS = 730 | `../beautica-backend/src/main/java/com/beautica/common/BookingWindow.java:44` | live |
 | Guest booking: at most 10 services can be ticked for one visit (the 11th tap is ignored) | src:src/scripts/booking/app.ts#st.picked.size >= 10 | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:102` | live |
-| Guest booking: the optional comment for the master holds at most 500 characters (the app's limit; the API accepts 1000) | src:src/components/book/BookingFlow.astro#maxlength="500" | `../beautica-mobile/lib/features/booking/presentation/booking_confirm_screen.dart:147` | live |
+| Guest booking: the optional comment for the master holds at most 500 characters (the app's limit; the API accepts 1000) | src:src/components/book/BookingFlow.astro#maxlength="500" | `../beautica-mobile/lib/features/booking/presentation/booking_confirm_screen.dart:148` | live |
 | Guest booking: privacy page states the same 2-hour cancel rule | privacy#guest | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:46` | live |
 | Analytics (privacy § 4): the site sets no cookie, also after interactions (guarded by tests/analytics.test.mjs «no cookies, ever») | privacy#analytics | `tests/analytics.test.mjs:182` | live |
 | Analytics (privacy § 4): page addresses are sent without parameters after «?» and without the fragment (Umami `data-exclude-search` / `-hash`; guarded by tests/analytics.test.mjs «loader timing and attributes») | privacy#analytics | `src/scripts/analytics.ts:27` | live |
@@ -53,7 +53,7 @@ Columns:
 | Reports (terms §7): reportable content = review, client review, portfolio photo, master/salon profile, client profile; reporting your own content is refused | terms#prohibited | `../docs/backend-phases/phase-395-ugc-content-reports.md:22` | live |
 | Reports (terms §7): every signed-in role may report; guests without an account write to support | terms#prohibited | `../docs/backend-phases/phase-395-ugc-content-reports.md:38` | live |
 | Reports (terms §7): reasons are spam, offensive, harassment, false info, sexual content, other (app labels «Спам або реклама», «Образливий зміст», «Переслідування або погрози», «Неправдива інформація», «Відвертий або сексуальний зміст», «Інше») | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7439` | live |
-| Reports (terms §7): the button in the app is «Поскаржитися» (on a photo «Поскаржитися на фото», on a client «Поскаржитися на клієнта») | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7573` | live |
+| Reports (terms §7): the button in the app is «Поскаржитися» (on a photo «Поскаржитися на фото», on a client «Поскаржитися на клієнта») | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7533` | live |
 | Reports (terms §7): the report is anonymous, the author is not told who reported | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7475` | live |
 | Reports (privacy §2): the team e-mail carries only report number, target type and id, reason and reporter id, never the comment or the review text | privacy#data | `../docs/backend-phases/phase-395-ugc-content-reports.md:35` | live |
 | Moderation (terms §4): 3 different clients with a completed visit at that master or salon hide a review automatically (staff do not count) | terms#reviews | `../beautica-backend/src/main/resources/application.yml:827` | live |
@@ -87,12 +87,12 @@ Columns:
 | Telegram (opt-in, guests): the confirmation of a booking the master / salon made for the guest can go to Telegram (2026-11-04) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/notification/channel/GuestMessageKind.java:14` | live |
 | Telegram link is keyed by an HMAC-SHA-256 of the phone | privacy#guest | `../beautica-backend/src/main/java/com/beautica/common/security/PhoneHasher.java:29` | live |
 | Telegram link row holds the phone hash and no raw phone (the number shared in the bot is compared once and discarded) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/notification/telegram/link/TelegramLink.java:42` | live |
-| Telegram link is deleted with the guest data 12 months after the last visit | privacy#retention | `../beautica-backend/src/main/resources/application.yml:820` | live |
+| Telegram link is deleted with the guest data 12 months after the last visit | privacy#retention | `../beautica-backend/src/main/resources/application.yml:832` | live |
 | Telegram link is deleted 12 months after the bot was blocked (phase 409 D2, NOT SHIPPED: release gate) | privacy#retention | `../docs/backend-phases/phase-409-telegram-retention-erasure.md:20` | not-live |
 | Telegram link codes are deleted at most 2 days after they expire: 1 day past expiry, daily job (phase 409 D4, NOT SHIPPED: release gate) | privacy#retention | `../docs/backend-phases/phase-409-telegram-retention-erasure.md:25` | not-live |
 | In-app crash reports are on by default (opt-out switch) | privacy#data | `../beautica-mobile/lib/core/diagnostics/install_id.dart:93` | live |
 | In-app crash reports: no screenshots, no default PII | privacy#data | `../beautica-mobile/lib/core/diagnostics/crash_reporting.dart:201` | live |
-| In-app crash reports: emails, phones, tokens, SMS codes, long numbers are redacted before sending; request URLs reduced to a path without query | privacy#data | `../beautica-mobile/lib/core/diagnostics/crash_scrubber.dart:90` | live |
+| In-app crash reports: emails, phones, tokens, SMS codes, long numbers are redacted before sending; request URLs reduced to a path without query | privacy#data | `../beautica-mobile/lib/core/diagnostics/crash_scrubber.dart:134` | live |
 | In-app crash reports: the install ID is random, rotates when reporting is switched off and on, and is sent only to Sentry (never to our backend) | privacy#data | `../beautica-mobile/lib/core/diagnostics/install_id.dart:81` | live |
 | In-app crash reports: IP storage off in Sentry, 30-day retention (Sentry free plan; mobile phase 410 M1, done 2026-11-05) | privacy#data | `../docs/mobile-phases/phase-410-R.3-crash-reporting.md:102` | live |
 | In-app crash reports: the opt-out switch is labelled «Надсилати звіти про збої» | privacy#data | `../beautica-mobile/lib/l10n/app_uk.arb:2989` | live |
@@ -108,7 +108,7 @@ Columns:
 | Privacy 2.2 (W051): guest and walk-in ratings are deleted when the guest data is anonymised (12 months after the visit) | privacy#retention | `../docs/specs/reviews.md:61` | live |
 | Landing (phase 056, text 2026-12-04): the app lets clients see a master's portfolio works («Портфоліо») | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
 | Landing (phase 056, text 2026-12-04): clients see free hours for booking («Вільний час») | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4493` | live |
-| Landing (phase 056, text 2026-12-04): the app finds masters and salons in the user's search | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4130` | live |
+| Landing (phase 056, text 2026-12-04): the app finds masters and salons in the user's search | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4141` | live |
 | Landing (phase 056): clients see reviews of masters and can book online | index#main | `../beautica-backend/src/main/java/com/beautica/review/controller/ReviewController.java:61` | live |
 | Landing (phase 056, text 2026-12-04): masters and salons take online bookings through a shareable booking link, with a schedule and a client list in the same app | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:7273` | live |
 | Home (071) and B2B: a client gets a reminder 24 hours and again 2 hours before the visit | index#h-why | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
@@ -327,7 +327,7 @@ Columns:
 | Clients page (070): the master profile shows the portfolio («Портфоліо») | dlia-kliientiv#h-anat | `../beautica-mobile/lib/l10n/app_uk.arb:1393` | live |
 | Clients page (070): the master profile button is «Записатись до майстра» (leads to the service and time choice) | dlia-kliientiv#h-anat | `../beautica-mobile/lib/l10n/app_uk.arb:4286` | live |
 | Clients page (070): the profile button is wired in the public master profile screen | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/public_master_profile_screen.dart:1040` | live |
-| Clients page (070): the profile screen is titled «Профіль майстра» | dlia-kliientiv#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:4246` | live |
+| Clients page (070): the profile screen is titled «Профіль майстра» | dlia-kliientiv#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:4257` | live |
 | Clients page (070): a client gets a reminder 24 hours and again 2 hours before the visit | dlia-kliientiv#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17` | live |
 | Clients page (070): the 2 h reminder of the same reminder kinds | dlia-kliientiv#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18` | live |
 | Clients page (070): booking through a master or salon link needs no app: service, time, name, phone, 6-digit SMS code | dlia-kliientiv#h-link | `../docs/specs/guest-booking.md:45` | live |
@@ -348,22 +348,22 @@ Columns:
 | iPhone app links (AASA for /invite/accept* and /bookings/*) are served only after a team id is set in src/data/ios-app.json (empty = no file, 404 as today); paths mirror the Android intent-filter | src:scripts/gen-aasa.mjs#PATHS | `../beautica-mobile/android/app/src/main/AndroidManifest.xml:88` | not-live |
 | iPhone app links (AASA) cover the /bookings/ path, as the Android intent-filter does | src:scripts/gen-aasa.mjs#PATHS | `../beautica-mobile/android/app/src/main/AndroidManifest.xml:112` | not-live |
 | App Store badge reads «Скоро в App Store» (no link) until an App Store id is set in src/data/ios-app.json, then links to https://apps.apple.com/app/id<id> | src:src/components/DownloadGroup.astro#appStoreUrl | `src/lib/appLinks.ts:20` | not-live |
-| Social sign-in (privacy §2): from Google we get the account identifier, name and email (given/family name, name, email, email verified); nothing else is mapped (W082; not-live until prod APP_AUTH_GOOGLE_ENABLED=true) | privacy#data | `../docs/backend-phases/phase-671-social-identity-model.md:145` | not-live |
-| Social sign-in (privacy §2): the phone is never taken from the provider; it is confirmed by SMS code as in normal sign-up | privacy#data | `../docs/backend-phases/phase-672-google-sign-in-signup.md:27` | not-live |
-| Social sign-in (privacy §2, §5): the provider name pre-fills the sign-up name step (the user edits it) | privacy#data | `../docs/backend-phases/phase-672-google-sign-in-signup.md:69` | not-live |
+| Social sign-in (privacy §2): from Google we get the account identifier, name and email (given/family name, name, email, email verified); nothing else is mapped (W082; not-live until prod APP_AUTH_GOOGLE_ENABLED=true) | privacy#data | `../docs/backend-phases/phase-671-social-identity-model.md:148` | not-live |
+| Social sign-in (privacy §2): the phone is never taken from the provider; it is confirmed by SMS code as in normal sign-up | privacy#data | `../docs/backend-phases/phase-672-google-sign-in-signup.md:36` | not-live |
+| Social sign-in (privacy §2, §5): the provider name pre-fills the sign-up name step (the user edits it) | privacy#data | `../docs/backend-phases/phase-672-google-sign-in-signup.md:83` | not-live |
 | Social sign-in (privacy §2, §5): the provider email is not the notifications email until the user confirms it by code | privacy#data | `../docs/backend-phases/phase-672-google-sign-in-signup.md:295` | not-live |
-| Social sign-in (privacy §2): no Google token is kept on the server | privacy#data | `../docs/backend-phases/phase-673-sign-in-methods-settings.md:191` | not-live |
-| Social sign-in (privacy §5): the security notice on link and unlink (in-app, email when a confirmed email exists) | privacy#purposes | `../docs/backend-phases/phase-672-google-sign-in-signup.md:299` | not-live |
-| Social sign-in (privacy §5): «Вхід і безпека» shows which provider account is linked | privacy#purposes | `../docs/backend-phases/phase-673-sign-in-methods-settings.md:186` | not-live |
-| Social sign-in (privacy §5): provider data is not used for advertising (policy commitment, no code behind it) | privacy#purposes | `../docs/website-phases/phase-082-privacy-social-sign-in.md:32` | not-live |
-| Social sign-in (privacy §6): Google and Apple act as independent controllers of their sign-in (policy statement, no code behind it) | privacy#recipients | `../docs/website-phases/phase-082-privacy-social-sign-in.md:38` | not-live |
-| Social sign-in (privacy §6, §7): nothing is sent to Google; the server only checks the token against Google's public keys (JWKS) | privacy#recipients | `../docs/backend-phases/phase-671-social-identity-model.md:145` | not-live |
-| Social sign-in (privacy §6, §7): to Apple the server sends the one-time authorization code (exchanged for a token) | privacy#recipients | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:43` | not-live |
-| Social sign-in (privacy §6): Apple server notifications (access revoked, account deleted) remove the Apple link | privacy#recipients | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:216` | not-live |
-| Social sign-in (privacy §6): Apple relay on/off notifications are received | privacy#recipients | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:77` | not-live |
-| Social sign-in (privacy §8): the Apple token is stored encrypted, only to revoke access at Apple | privacy#retention | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:45` | not-live |
-| Social sign-in (privacy §8): the Apple token is revoked on unlink, on account deletion and when sign-up is not finished | privacy#retention | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:64` | not-live |
+| Social sign-in (privacy §2): no Google token is kept on the server | privacy#data | `../docs/backend-phases/phase-673-sign-in-methods-settings.md:199` | not-live |
+| Social sign-in (privacy §5): the security notice on link and unlink (in-app, email when a confirmed email exists) | privacy#purposes | `../docs/backend-phases/phase-672-google-sign-in-signup.md:330` | not-live |
+| Social sign-in (privacy §5): «Вхід і безпека» shows which provider account is linked | privacy#purposes | `../docs/backend-phases/phase-673-sign-in-methods-settings.md:193` | not-live |
+| Social sign-in (privacy §5): provider data is not used for advertising (policy commitment, no code behind it) | privacy#purposes | `../docs/website-phases/phase-082-privacy-social-sign-in.md:35` | not-live |
+| Social sign-in (privacy §6): Google and Apple act as independent controllers of their sign-in (policy statement, no code behind it) | privacy#recipients | `../docs/website-phases/phase-082-privacy-social-sign-in.md:41` | not-live |
+| Social sign-in (privacy §6, §7): nothing is sent to Google; the server only checks the token against Google's public keys (JWKS) | privacy#recipients | `../docs/backend-phases/phase-671-social-identity-model.md:148` | not-live |
+| Social sign-in (privacy §6, §7): to Apple the server sends the one-time authorization code (exchanged for a token) | privacy#recipients | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:46` | not-live |
+| Social sign-in (privacy §6): Apple server notifications (access revoked, account deleted) remove the Apple link | privacy#recipients | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:236` | not-live |
+| Social sign-in (privacy §6): Apple relay on/off notifications are received | privacy#recipients | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:81` | not-live |
+| Social sign-in (privacy §8): the Apple token is stored encrypted, only to revoke access at Apple | privacy#retention | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:48` | not-live |
+| Social sign-in (privacy §8): the Apple token is revoked on unlink, on account deletion and when sign-up is not finished | privacy#retention | `../docs/backend-phases/phase-674-apple-sign-in-disabled.md:67` | not-live |
 | Social sign-in (privacy §8): unfinished sign-up / link data lives 15 minutes (ticket expiry) | privacy#retention | `../docs/backend-phases/phase-671-social-identity-model.md:94` | not-live |
-| Social sign-in (privacy §8): expired tickets are deleted by an hourly job, so unfinished data is gone within two hours | privacy#retention | `../docs/backend-phases/phase-671-social-identity-model.md:141` | not-live |
-| Social sign-in (privacy §8): account deletion removes every linked sign-in identity | privacy#retention | `../docs/backend-phases/phase-673-sign-in-methods-settings.md:191` | not-live |
-| Social sign-in (privacy §8): the last sign-in method cannot be unlinked (409 LAST_SIGN_IN_METHOD) | privacy#retention | `../docs/backend-phases/phase-673-sign-in-methods-settings.md:187` | not-live |
+| Social sign-in (privacy §8): expired tickets are deleted by an hourly job, so unfinished data is gone within two hours | privacy#retention | `../docs/backend-phases/phase-671-social-identity-model.md:144` | not-live |
+| Social sign-in (privacy §8): account deletion removes every linked sign-in identity | privacy#retention | `../docs/backend-phases/phase-673-sign-in-methods-settings.md:199` | not-live |
+| Social sign-in (privacy §8): the last sign-in method cannot be unlinked (409 LAST_SIGN_IN_METHOD) | privacy#retention | `../docs/backend-phases/phase-673-sign-in-methods-settings.md:194` | not-live |
