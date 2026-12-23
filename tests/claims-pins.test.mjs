@@ -12,7 +12,7 @@ const gate = backendGate();
 const read = (rel) => readFileSync(join(ROOT, rel), "utf8");
 const ledgerRows = read("docs/claims.md").split("\n").filter((l) => l.startsWith("|") && !/^\|\s*(claim|-)/.test(l)).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
 const sourceLine = (cells) => {
-  const m = /^`(.+):(\d+)`$/.exec(cells[2]);
+  const m = /^`(.+):(\d+)(?:#[^`]+)?`$/.exec(cells[2]);
   const file = siblingPath(m[1]) ?? resolve(ROOT, m[1]);
   return { file: m[1], absent: !mobileGate(file), line: existsSync(file) ? readFileSync(file, "utf8").split("\n")[Number(m[2]) - 1] : "" };
 };
@@ -62,7 +62,7 @@ describe("the ledger rows added for the booking pages still point at the line th
     });
   test("every sibling-repo source line in the ledger is code, not a blank or a comment", () => {
     for (const r of ledgerRows) {
-      const m = /^`(\.\.\/.+):(\d+)`$/.exec(r[2]);
+      const m = /^`(\.\.\/.+):(\d+)(?:#[^`]+)?`$/.exec(r[2]);
       if (!m || r[3] !== "live") continue; // a not-live row may cite the comment that documents the gap
       const file = siblingPath(m[1]);
       if (!file || !existsSync(file)) continue; // not in this (sparse) checkout: the pinned rows above are the ones that must be present
