@@ -26,7 +26,7 @@ const tgRows = ledger.filter((r) => r[0].startsWith("Telegram"));
 const rowFor = (needle) => {
   const r = tgRows.find((x) => x[0].includes(needle));
   assert.ok(r, `no ledger row «Telegram … ${needle}»`);
-  const [, file, line] = /^`(.+):(\d+)`$/.exec(r[2]);
+  const [, file, line] = /^`(.+):(\d+)(?:#[^`]+)?`$/.exec(r[2]);
   const abs = siblingPath(file) ?? resolve(ROOT, file);
   return { r, file, text: existsSync(abs) ? read0(abs).split("\n")[Number(line) - 1] : undefined };
 };

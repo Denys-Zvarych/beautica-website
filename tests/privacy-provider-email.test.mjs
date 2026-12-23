@@ -109,7 +109,7 @@ describe("docs/claims.md: the 17 `Provider email` rows", () => {
       assert.equal(at, `privacy#${anchor}`, phrase);
       assert.ok(html.includes(`id="${anchor}"`), `no #${anchor} on /privacy`);
       assert.equal(is, status, phrase);
-      const want = status === "live" ? /^`\.\.\/beautica-backend\/src\/main\/[^`:]+:\d+`$/ : /^`\.\.\/docs\/(backend-phases\/phase-689|website-phases\/phase-083)-[\w-]+\.md:\d+`$/;
+      const want = status === "live" ? /^`\.\.\/beautica-backend\/src\/main\/[^`:]+:\d+#[^`]+`$/ : /^`\.\.\/docs\/(backend-phases\/phase-689|website-phases\/phase-083)-[\w-]+\.md:\d+`$/;
       assert.match(source, want, phrase);
     }
   });
@@ -118,7 +118,7 @@ describe("docs/claims.md: the 17 `Provider email` rows", () => {
   // branch, point BACKEND_DIR at an origin/dev worktree (the live rows cite origin/dev lines).
   for (const [phrase, , needle, status] of ROWS) {
     test(`cited line still supports «${phrase}»`, (t) => {
-      const [, rel, line] = /`([^`:]+):(\d+)`/.exec(rowFor(phrase)[2]);
+      const [, rel, line] = /`([^`:]+):(\d+)(?:#[^`]+)?`/.exec(rowFor(phrase)[2]);
       const file = status === "live" ? siblingPath(rel) : join(ROOT, rel);
       if (!existsSync(file)) return t.skip("cited repo absent");
       assert.match(readFileSync(file, "utf8").split("\n")[Number(line) - 1] ?? "", needle, `${rel}:${line} no longer supports the claim: repoint the row`);

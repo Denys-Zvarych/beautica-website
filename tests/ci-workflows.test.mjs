@@ -356,7 +356,8 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // Re-pinned on purpose (CI pass 2): the three heavy jobs became matrices (legs selected by `if: matrix.shard == ...`), selection `if:`s on every step, per-leg `npm ci` + `npm run build`
     // (the build-once artifact is gone), lhci runs a shard config. Every original step still exists by name and command (test below); no budget, run count or spec was dropped.
     // Re-pinned on purpose (audit cycle 3): TEST_EXCLUDE gained ios-links,gen-aasa; those two static specs now run once in test:static, not per e2e leg.
-    e2e: "89e9a3969c72781dcd4dd7336be2eb9a1065eb52fb48bf36d38e533af3153108",
+    // Re-pinned on purpose (W084): TEST_EXCLUDE gained claims-needle-guard, a new contract-only spec excluded from the e2e pool (it runs in test:contract).
+    e2e: "a726534c5b5c88ea5a40b0d64f6b9553b75640cf6adc2f08679e305519cb43cc",
     e2e_booking: "d0287ac9604aba22ec5616f44b7b511f8e4d36bad0241b9374e437b4c240a0f1",
     lighthouse: "f3bd326979dc242bd790d9e9db92462f60eabd613be167742ca5036e03d83e6b",
   };

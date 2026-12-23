@@ -209,7 +209,7 @@ describe("category icon files", () => {
   test("the app's category_icons.dart still maps «масаж» to the body massage icon (the line the claims row points at)", (t) => {
     const row = readFileSync(join(ROOT, "docs", "claims.md"), "utf8").split("\n").find((l) => l.includes("category_icons.dart:"));
     assert.ok(row, "claims row for category_icons.dart is gone");
-    const [, rel, line] = /`(\.\.\/beautica-mobile\/[^:`]+):(\d+)`/.exec(row);
+    const [, rel, line] = /`(\.\.\/beautica-mobile\/[^:`]+):(\d+)(?:#[^`]+)?`/.exec(row);
     const file = siblingPath(rel);
     if (!mobileGate(file)) return t.skip("sibling repo absent");
     const lines = readFileSync(file, "utf8").split("\n");
