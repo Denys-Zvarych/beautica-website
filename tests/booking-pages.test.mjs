@@ -777,7 +777,7 @@ describe("audit cycle 3", () => {
   });
 
   test("tabs follow the WAI-ARIA pattern: roving tabindex, arrows / Home / End move and select", async () => {
-    for (const [path, names] of [["/book/oksana-ab12", ["Про майстра", "Послуги", "Відгуки"]], ["/book/s/lavanda-1111", ["Про салон", "Майстри", "Послуги", "Відгуки"]]]) {
+    for (const [path, names] of [["/book/oksana-ab12", ["Про себе", "Послуги", "Відгуки"]], ["/book/s/lavanda-1111", ["Про салон", "Майстри", "Послуги", "Відгуки"]]]) {
       const env = await bookPage(browser, null, { path });
       try {
         const { page } = env;
