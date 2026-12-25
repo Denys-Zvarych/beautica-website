@@ -30,7 +30,7 @@
       "assertMatrix": [
         {
           "matchingUrlPattern": "http://[^/]+/(index|dlia-kliientiv|dlia-maistriv)\\.html$",
-          "_comment": "Image-LCP pages (phase 073): the poster hero reads ~2.0 s under Lantern although the observed LCP is ~0.2 s. One shared 2000 ms gate, CI median target <= 1900 ms; the three per-page exceptions of 069 D13 / 070 D1 / 071 are replaced by this one shared entry (WEB-27).",
+          "_comment": "Image-LCP pages (phase 073): the home page's CI median reads about 1.65 s under Lantern (GitHub runner, Lighthouse 12.6.1) although the observed LCP is ~0.2 s. One shared 2000 ms gate, CI median target <= 1900 ms; the three per-page exceptions of 069 D13 / 070 D1 / 071 are replaced by this one shared entry (WEB-27).",
           "aggregationMethod": "median",
           "assertions": {
             "categories:performance": ["error", { "minScore": 0.95 }],
