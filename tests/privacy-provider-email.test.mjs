@@ -76,23 +76,23 @@ describe("the replaced wording is gone", () => {
 describe("docs/claims.md: the 18 `Provider email` rows", () => {
   // [claim phrase, anchor, needle the cited line must contain, status]
   const ROWS = [
-    ["only a verified Gmail address", "data", /gmail\.com.*privaterelay|privaterelay.*gmail/, "not-live"],
-    ["no code is needed", "data", /proves possession|proves the mailbox/, "not-live"],
-    ["replaces the user's own email", "data", /manual_email := previous/, "not-live"],
-    ["stops working for sign-in", "data", /email sign-in identifier/, "not-live"],
+    ["only a verified Gmail address", "data", /APPLE_RELAY_DOMAIN\.equals\(domain\) && !identity\.isEmailRelayDisabled\(\)/, "not-live"],
+    ["no code is needed", "data", /confirmEmail\(providerEmail\)/, "not-live"],
+    ["replaces the user's own email", "data", /this\.manualEmail = this\.email/, "not-live"],
+    ["stops working for sign-in", "data", /userRepository\.findByEmail\(key\)/, "not-live"],
     ["cannot be changed by hand", "data", /EMAIL_MANAGED_BY_PROVIDER/, "not-live"],
-    ["the most recently linked one wins", "data", /most recently linked/, "not-live"],
-    ["after unlink, Apple revoke", "data", /existsByEmailOnOtherUser\(manual_email/, "not-live"],
-    ["a switch to another address or a removal", "data", /emailRemoved\(userId, previous\)/, "not-live"],
-    ["held by another Beautica account", "data", /existsByEmailOnOtherUser/, "not-live"],
-    ["are never used", "data", /Workspace/, "not-live"],
-    ["go by SMS", "data", /resetsBySms/, "not-live"],
+    ["the most recently linked one wins", "data", /UserIdentity::getCreatedAt, Comparator\.reverseOrder\(\)/, "not-live"],
+    ["after unlink, Apple revoke", "data", /!userRepository\.existsByEmailOnOtherUser\(parked/, "not-live"],
+    ["a switch to another address or a removal", "data", /contactChangeNotifier\.emailRemoved\(user\.getId\(\), previous\)/, "not-live"],
+    ["held by another Beautica account", "data", /existsByEmailOnOtherUser\(email, user\.getId\(\)\)/, "not-live"],
+    ["are never used", "data", /GOOGLE_DOMAIN\.equals\(domain\)/, "not-live"],
+    ["go by SMS", "data", /emailSource == SocialProvider\.APPLE/, "not-live"],
     ["domain registered with Apple", "data", /Email Communication/, "not-live"],
     ["the ATTENDEE of the calendar file", "data", /getEmail/, "live"],
     ["our support sees the account email", "data", /senderEmail/, "live"],
     ["sees the reported account's email", "data", /getEmail/, "live"],
     ["relay service forwards relay mail", "recipients", /Apple forwards it/, "not-live"],
-    ["deleted with the account", "retention", /SUP-10 hard delete/, "not-live"],
+    ["deleted with the account", "retention", /ADD COLUMN manual_email/, "not-live"],
     ["Brevo is the email processor", "recipients", /brevo-api/, "live"],
   ];
   const rows = read("docs/claims.md").split("\n").filter((l) => l.startsWith("| Provider email (privacy §")).map((l) => l.split("|").slice(1, -1).map((c) => c.trim()));
@@ -104,23 +104,24 @@ describe("docs/claims.md: the 18 `Provider email` rows", () => {
 
   test("there are exactly 17", () => assert.equal(rows.length, ROWS.length));
 
-  test("each has its anchor (on the page) and its status; not-live rows cite the phase-689 / phase-083 doc", () => {
+  test("each has its anchor (on the page) and its status; not-live rows cite backend src/main with a needle or a phase-689 / phase-083 doc line", () => {
     for (const [phrase, anchor, , status] of ROWS) {
       const [, at, source, is] = rowFor(phrase);
       assert.equal(at, `privacy#${anchor}`, phrase);
       assert.ok(html.includes(`id="${anchor}"`), `no #${anchor} on /privacy`);
       assert.equal(is, status, phrase);
-      const want = status === "live" ? /^`\.\.\/beautica-backend\/src\/main\/[^`:]+:\d+#[^`]+`$/ : /^`\.\.\/docs\/(backend-phases\/phase-689|website-phases\/phase-083)-[\w-]+\.md:\d+`$/;
-      assert.match(source, want, phrase);
+      const code = /^`\.\.\/beautica-backend\/src\/main\/[^`:]+:\d+#[^`]+`$/;
+      const doc = /^`\.\.\/docs\/(backend-phases\/phase-689|website-phases\/phase-083)-[\w-]+\.md:\d+(#[^`]+)?`$/;
+      assert.ok(code.test(source) || (status === "not-live" && doc.test(source)), `${phrase}: ${source}`);
     }
   });
 
-  // Monorepo docs are absent in the public-repo CI and the backend may be too: those rows skip there. With the backend on a feature
-  // branch, point BACKEND_DIR at an origin/dev worktree (the live rows cite origin/dev lines).
-  for (const [phrase, , needle, status] of ROWS) {
+  // Monorepo docs are absent in the public-repo CI and the backend may be too: doc rows skip there. With the backend on a feature
+  // branch, point BACKEND_DIR at an origin/dev worktree (code rows cite origin/dev lines).
+  for (const [phrase, , needle] of ROWS) {
     test(`cited line still supports «${phrase}»`, (t) => {
       const [, rel, line] = /`([^`:]+):(\d+)(?:#[^`]+)?`/.exec(rowFor(phrase)[2]);
-      const file = status === "live" ? siblingPath(rel) : join(ROOT, rel);
+      const file = siblingPath(rel) ?? join(ROOT, rel); // by path prefix: sibling repo or the monorepo docs
       if (!existsSync(file)) return t.skip("cited repo absent");
       assert.match(readFileSync(file, "utf8").split("\n")[Number(line) - 1] ?? "", needle, `${rel}:${line} no longer supports the claim: repoint the row`);
     });
