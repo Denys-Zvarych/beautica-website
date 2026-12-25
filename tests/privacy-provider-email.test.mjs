@@ -3,7 +3,7 @@
 //   1. /privacy shows the front-matter version; `updated:`, PRIVACY_POLICY_VERSION and the newest pin agree, and the pin matches the body
 //   2. the new disclosures are in privacy.md and in the built page, in their sections
 //   3. the replaced sentences and the Brevo "add when live" marker are gone
-//   4. the ledger holds exactly 17 `Provider email` rows with the right anchor, source and status, and each cited line carries its needle
+//   4. the ledger holds exactly 18 `Provider email` rows with the right anchor, source and status, and each cited line carries its needle
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
 import { privacyDigest } from "./helpers/legal-pin.mjs";
@@ -73,7 +73,7 @@ describe("the replaced wording is gone", () => {
   test("privacy.md has no `add when live: Brevo` marker", () => assert.ok(!md.includes("add when live: Brevo")));
 });
 
-describe("docs/claims.md: the 17 `Provider email` rows", () => {
+describe("docs/claims.md: the 18 `Provider email` rows", () => {
   // [claim phrase, anchor, needle the cited line must contain, status]
   const ROWS = [
     ["only a verified Gmail address", "data", /gmail\.com.*privaterelay|privaterelay.*gmail/, "not-live"],
@@ -90,6 +90,7 @@ describe("docs/claims.md: the 17 `Provider email` rows", () => {
     ["domain registered with Apple", "data", /Email Communication/, "not-live"],
     ["the ATTENDEE of the calendar file", "data", /getEmail/, "live"],
     ["our support sees the account email", "data", /senderEmail/, "live"],
+    ["sees the reported account's email", "data", /getEmail/, "live"],
     ["relay service forwards relay mail", "recipients", /Apple forwards it/, "not-live"],
     ["deleted with the account", "retention", /SUP-10 hard delete/, "not-live"],
     ["Brevo is the email processor", "recipients", /brevo-api/, "live"],
