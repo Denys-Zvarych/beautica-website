@@ -30,7 +30,7 @@ describe("axe: master and salon pages, every tab", () => {
       const env = await bookPage(browser, "oksana-ab12", { width });
       try {
         await env.page.waitForSelector("[role=tablist]");
-        for (const tab of ["Про майстра", "Послуги", "Відгуки"]) {
+        for (const tab of ["Про себе", "Послуги", "Відгуки"]) {
           await env.page.getByRole("tab", { name: tab }).click();
           await sweep(env.page, `master ${tab} @${width}`);
         }
