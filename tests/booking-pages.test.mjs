@@ -4,7 +4,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { rawRequest, requireBase, freshIp, BASE, MOCK_API } from "./helpers/env.mjs";
 import { launch } from "./helpers/browser.mjs";
-import { bookPage, mockLog, logMark, callsTo, shot } from "./helpers/book.mjs";
+import { bookPage, mockLog, logMark, callsTo, shot, MASTER_TAB } from "./helpers/book.mjs";
 import { EVIL, ICON_REMOTE, ICON_EVIL } from "./helpers/mock-api.mjs";
 import { visibleBox } from "./helpers/browser.mjs";
 import { PRIVACY_POLICY_VERSION } from "../src/config/legal.mjs";
@@ -109,7 +109,8 @@ describe("master page without optional data", async () => {
     const text = strip(h);
     assert.ok(text.includes("Опис майстра поки не додано"));
     assert.ok(text.includes("Ще немає відгуків"));
-    assert.ok(!text.includes("Портфоліо"), "no portfolio block without photos");
+    assert.ok(text.includes("Портфоліо") && text.includes("Фото робіт поки не додано"), "the portfolio tab is there, with its empty text");
+    assert.ok(!h.includes('class="rail"'), "no photo row without photos");
     assert.ok(text.includes("—"), "rating shows a dash, never a fabricated 0");
   });
   test("JSON-LD has no rating or review without reviews, and no address without a city", () => {
@@ -402,7 +403,7 @@ describe("site wiring", () => {
 
 describe("rendering at 360 / 768 / 1280", () => {
   const ROUTES = [
-    { path: "/book/oksana-ab12", name: "master", boxes: [".avatar-well", ".stat", ".rolechip", ".shelf .cta", ".tab", ".bio", ".ptile"], h1: "Оксана Коваленко" },
+    { path: "/book/oksana-ab12", name: "master", boxes: [".avatar-well", ".stat", ".rolechip", ".shelf .cta", ".tab", ".bio"], h1: "Оксана Коваленко" },
     { path: "/book/sparse-0001", name: "master-sparse", boxes: [".avatar-well", ".stat", ".shelf .cta"], h1: "Нова Майстриня" },
     { path: "/book/s/lavanda-1111", name: "salon", boxes: [".cover", ".hero-wrap", ".slogo", "[data-tabs]", ".bio-text", ".shelf .cta"], h1: "Салон «Лаванда»" },
     { path: "/book/closed-aaaa", name: "unbookable", boxes: [".notice"], h1: "Ця сторінка більше не працює" },
@@ -460,9 +461,9 @@ describe("rendering at 360 / 768 / 1280", () => {
   test("tabs: without JS every panel is in the page; with JS they become tabs and swap", async () => {
     const noJs = await bookPage(browser, null, { path: "/book/oksana-ab12", js: false });
     try {
-      for (const sel of ["[data-panel='0']", "[data-panel='1']", "[data-panel='2']"]) assert.ok(await visibleBox(noJs.page.locator(sel)), `${sel} hidden without JS`);
+      for (const sel of Object.values(MASTER_TAB).map((i) => `[data-panel='${i}']`)) assert.ok(await visibleBox(noJs.page.locator(sel)), `${sel} hidden without JS`);
       assert.equal(await noJs.page.locator("[data-tabs]").isVisible(), true, "the tab bar is server-rendered (anchor links): no shift when the script runs");
-      assert.deepEqual(await noJs.page.locator("[data-tabs] a").evaluateAll((a) => a.map((x) => x.getAttribute("href"))), ["#panel-0", "#panel-1", "#panel-2"]);
+      assert.deepEqual(await noJs.page.locator("[data-tabs] a").evaluateAll((a) => a.map((x) => x.getAttribute("href"))), ["#panel-0", "#panel-1", "#panel-2", "#panel-3"]);
       assert.equal(await noJs.page.locator("[role=tab]").count(), 0, "no ARIA tab roles without the script");
       assert.equal(await noJs.page.locator("#book-cta").isVisible(), false, "the booking button needs JS");
       assert.equal(await noJs.page.locator("[data-nojs]").isVisible(), true, "the JS-required note is shown");
@@ -473,11 +474,11 @@ describe("rendering at 360 / 768 / 1280", () => {
     try {
       const { page } = js;
       await page.waitForSelector("[data-tabs][role=tablist]");
-      assert.equal(await page.locator("[data-panel='0']").isVisible(), true);
-      assert.equal(await page.locator("[data-panel='1']").isVisible(), false);
+      assert.equal(await page.locator(`[data-panel='${MASTER_TAB.about}']`).isVisible(), true);
+      assert.equal(await page.locator(`[data-panel='${MASTER_TAB.portfolio}']`).isVisible(), false);
       await page.getByRole("tab", { name: "Відгуки" }).click();
-      assert.equal(await page.locator("[data-panel='2']").isVisible(), true);
-      assert.equal(await page.locator("[data-panel='0']").isVisible(), false);
+      assert.equal(await page.locator(`[data-panel='${MASTER_TAB.reviews}']`).isVisible(), true);
+      assert.equal(await page.locator(`[data-panel='${MASTER_TAB.about}']`).isVisible(), false);
       assert.equal(await page.getByRole("tab", { name: "Відгуки" }).getAttribute("aria-selected"), "true");
       assert.equal(await page.locator("[data-nojs]").isVisible(), false);
       assert.equal(await page.locator("#book-cta").isVisible(), true);
@@ -503,17 +504,18 @@ describe("rendering at 360 / 768 / 1280", () => {
     const env = await bookPage(browser, "rail-8888");
     try {
       const { page } = env;
+      await page.waitForSelector("[data-tabs][role=tablist]");
+      await page.getByRole("tab", { name: "Портфоліо" }).click();
       const rail = await page.locator(".rail").evaluate((r) => ({ sw: r.scrollWidth, cw: r.clientWidth, ox: getComputedStyle(r).overflowX, tops: [...r.children].map((c) => Math.round(c.getBoundingClientRect().top)) }));
       assert.ok(rail.sw > rail.cw && rail.ox === "auto", `rail scrolls sideways (${rail.sw} > ${rail.cw})`);
       assert.equal(new Set(rail.tops).size, 1, "tiles stay on one row");
-      await page.waitForSelector("[data-tabs][role=tablist]");
       await page.getByRole("tab", { name: "Послуги" }).click();
-      const first = await page.locator("[data-panel='1']").evaluate((p) => {
+      const first = await page.locator(`[data-panel='${MASTER_TAB.services}']`).evaluate((p) => {
         const visible = [...p.children].find((c) => c.getBoundingClientRect().height > 1);
         return visible.className;
       });
       assert.match(first, /cat-group/, "the services panel opens with the category accordions, not a heading");
-      const gap = await page.evaluate(() => document.querySelector("[data-panel='1'] .cat").getBoundingClientRect().top - document.querySelector(".tabs").getBoundingClientRect().bottom);
+      const gap = await page.evaluate((i) => document.querySelector(`[data-panel='${i}'] .cat`).getBoundingClientRect().top - document.querySelector(".tabs").getBoundingClientRect().bottom, MASTER_TAB.services);
       assert.ok(gap >= 20 && gap <= 30, `underline to first category card is ${gap}px (design 25)`);
       const bg = await page.locator("#book-cta").evaluate((b) => getComputedStyle(b).backgroundImage);
       assert.equal((bg.match(/linear-gradient/g) ?? []).length, 2, "overlay + accent gradient");
@@ -581,15 +583,15 @@ describe("parity with the app (backend 383-385)", () => {
       const hero = (await text(page.locator(".hero-row"))).replace(/\s+/g, " ");
       assert.ok(hero.includes("Київ, вул. Хрещатик, 22") && hero.includes("2 поверх, офіс 5"), hero);
       await page.getByRole("tab", { name: "Послуги" }).click();
-      const groups = await page.locator("[data-panel='1'] [data-cat-group]").evaluateAll((gs) => gs.map((g) => ({ name: g.querySelector(".lbl").textContent.trim(), badge: g.querySelector(".badge:not(.sel)").textContent.trim(), tiles: g.querySelectorAll(".stile").length, open: g.open })));
+      const groups = await page.locator(`[data-panel='${MASTER_TAB.services}'] [data-cat-group]`).evaluateAll((gs) => gs.map((g) => ({ name: g.querySelector(".lbl").textContent.trim(), badge: g.querySelector(".badge:not(.sel)").textContent.trim(), tiles: g.querySelectorAll(".stile").length, open: g.open })));
       assert.deepEqual(groups, [
         { name: "Нігтьовий сервіс", badge: "2", tiles: 2, open: true },
         { name: "Подологія", badge: "1", tiles: 1, open: false },
         { name: "Оформлення брів", badge: "1", tiles: 1, open: false },
       ]);
-      await page.locator("[data-panel='1'] summary").nth(1).click();
-      assert.equal(await page.locator("[data-panel='1'] [data-cat-group]").nth(1).evaluate((g) => g.open), true, "only the first category is open; the others open on tap");
-      assert.ok(await page.locator("[data-panel='1'] [data-cat-group] .ai").first().evaluate((e) => getComputedStyle(e).maskImage.includes("category_nail_service.svg")), "icon follows the category key");
+      await page.locator(`[data-panel='${MASTER_TAB.services}'] summary`).nth(1).click();
+      assert.equal(await page.locator(`[data-panel='${MASTER_TAB.services}'] [data-cat-group]`).nth(1).evaluate((g) => g.open), true, "only the first category is open; the others open on tap");
+      assert.ok(await page.locator(`[data-panel='${MASTER_TAB.services}'] [data-cat-group] .ai`).first().evaluate((e) => getComputedStyle(e).maskImage.includes("category_nail_service.svg")), "icon follows the category key");
     } finally {
       await env.context.close();
     }
@@ -606,11 +608,11 @@ describe("parity with the app (backend 383-385)", () => {
     try {
       const { page } = env;
       await page.getByRole("tab", { name: "Відгуки" }).click();
-      const rows = await page.locator("[data-panel='2'] .drow").evaluateAll((rs) => rs.map((r) => [r.children[0].textContent.trim(), r.querySelector(".cnt").textContent.trim(), r.querySelector(".fillbar").className.match(/\bw(\d+)\b/)[1] + "%"]));
+      const rows = await page.locator(`[data-panel='${MASTER_TAB.reviews}'] .drow`).evaluateAll((rs) => rs.map((r) => [r.children[0].textContent.trim(), r.querySelector(".cnt").textContent.trim(), r.querySelector(".fillbar").className.match(/\bw(\d+)\b/)[1] + "%"]));
       assert.deepEqual(rows.map((r) => r.slice(0, 2)), [["5", "110"], ["4", "14"], ["3", "3"], ["2", "1"], ["1", "0"]]);
       assert.equal(rows[0][2], "86%");
       assert.equal(rows[4][2], "0%");
-      assert.ok(await visibleBox(page.locator("[data-panel='2'] .rsum .divider")));
+      assert.ok(await visibleBox(page.locator(`[data-panel='${MASTER_TAB.reviews}'] .rsum .divider`)));
     } finally {
       await env.context.close();
     }
@@ -618,7 +620,7 @@ describe("parity with the app (backend 383-385)", () => {
 
   test("reviews without JS: the sort menu is ?sort= links; the server renders page 0 of that sort, cached separately from the default", async () => {
     const def = await get("/book/oksana-ab12");
-    assert.ok(def.body.includes('href="?sort=LOWEST#panel-2"'));
+    assert.ok(def.body.includes('href="?sort=LOWEST#panel-3"'));
     const low = await get("/book/oksana-ab12?sort=LOWEST");
     const text1 = strip(low.body);
     assert.ok(text1.indexOf("Клієнт5 К.") > -1 && text1.indexOf("Клієнт5 К.") < text1.indexOf("Клієнт3 К."), "lowest rating first");
@@ -714,10 +716,18 @@ describe("parity with the app (backend 383-385)", () => {
 
 describe("audit cycle 3", () => {
   test("portfolio rails are keyboard-reachable regions (master and salon)", async () => {
-    for (const [path, tab, label] of [["/book/oksana-ab12", null, "Портфоліо"], ["/book/s/lavanda-1111", null, "Портфоліо"]]) {
+    for (const [path, tab, label] of [["/book/oksana-ab12", null, "Фото робіт"], ["/book/s/lavanda-1111", null, "Портфоліо"]]) {
       const env = await bookPage(browser, null, { path });
       try {
         const rail = env.page.locator(".rail");
+        if (path === "/book/oksana-ab12") {
+          // phase 090: the master's row is in its own tab; one Tab from the selected tab must land on it.
+          const portfolio = env.page.getByRole("tab", { name: "Портфоліо" });
+          await portfolio.click();
+          await portfolio.focus();
+          await env.page.keyboard.press("Tab");
+          assert.equal(await rail.evaluate((e) => e === document.activeElement), true, "Tab from «Портфоліо» focuses the photo row");
+        }
         assert.equal(await rail.getAttribute("tabindex"), "0", path);
         assert.equal(await rail.evaluate((e) => e.tagName), "SECTION", "a labelled <section> is the region landmark");
         assert.equal(await rail.getAttribute("aria-label"), label);
@@ -777,7 +787,7 @@ describe("audit cycle 3", () => {
   });
 
   test("tabs follow the WAI-ARIA pattern: roving tabindex, arrows / Home / End move and select", async () => {
-    for (const [path, names] of [["/book/oksana-ab12", ["Про себе", "Послуги", "Відгуки"]], ["/book/s/lavanda-1111", ["Про салон", "Майстри", "Послуги", "Відгуки"]]]) {
+    for (const [path, names] of [["/book/oksana-ab12", ["Про себе", "Портфоліо", "Послуги", "Відгуки"]], ["/book/s/lavanda-1111", ["Про салон", "Майстри", "Послуги", "Відгуки"]]]) {
       const env = await bookPage(browser, null, { path });
       try {
         const { page } = env;
@@ -836,9 +846,9 @@ describe("audit cycle 3", () => {
 
 describe("html validity and robots consistency", () => {
   test("rails are <section> (focusable, labelled); notice pages stay noindex, nofollow even with ?sort=", async () => {
-    for (const path of ["/book/oksana-ab12", "/book/s/lavanda-1111"]) {
+    for (const [path, label] of [["/book/oksana-ab12", "Фото робіт"], ["/book/s/lavanda-1111", "Портфоліо"]]) {
       const h = (await get(path)).body;
-      assert.match(h, /<section class="rail" tabindex="0" aria-label="Портфоліо"/);
+      assert.match(h, new RegExp(`<section class="rail" tabindex="0" aria-label="${label}"`));
       assert.equal(/<div class="rail"/.test(h), false);
     }
     for (const path of ["/book/nobody-0000?sort=OLDEST", "/book/closed-aaaa?sort=LOWEST", "/book/s/nosalon-3333?sort=OLDEST"]) {
@@ -871,7 +881,7 @@ describe("user text never becomes markup (stored HTML injection)", () => {
       const { page } = env;
       assert.equal(await page.locator("img[src='x'], svg[onload], meta[http-equiv]").count(), 0);
       assert.ok(page.url().endsWith("/book/evil-0666"), "no meta refresh happened");
-      assert.ok((await text(page.locator("[data-panel='0']"))).includes(EVIL.bio), "the bio is displayed as text");
+      assert.ok((await text(page.locator(`[data-panel='${MASTER_TAB.about}']`))).includes(EVIL.bio), "the bio is displayed as text");
     } finally {
       await env.context.close();
     }

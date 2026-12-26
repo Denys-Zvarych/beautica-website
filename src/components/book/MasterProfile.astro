@@ -15,6 +15,11 @@ import { formatDuration, formatPriceFrom, formatRating, groupByCategory, streetL
 import type { MasterInfo, ReviewItem } from "../../lib/booking/types";
 import { serviceNameHints } from "../../lib/booking/serviceHint.ts";
 import "../../styles/book-row-button.css"; // phase 088: the service-row button exists on this page only
+import "../../styles/book-master-tabs.css"; // phase 090: four labels on the master page only
+
+// Phase 090: this order is the tab order; it gives each tab its label, panel id and data-panel.
+const TABS = ["about", "portfolio", "services", "reviews"] as const;
+const panel = (k: (typeof TABS)[number]) => ({ id: `panel-${TABS.indexOf(k)}`, "data-panel": TABS.indexOf(k) });
 
 interface Props {
   info: MasterInfo;
@@ -89,11 +94,11 @@ const canBook = info.bookable && info.services.length > 0;
 
       <div class="g-lg"></div>
       {/* Anchor links without script (jump to the section); the script upgrades them to ARIA tabs. Always rendered: no layout shift. */}
-      <nav class="tabs" data-tabs aria-label={t("book.master.tabsLabel")}>
+      <nav class="tabs fit" data-tabs aria-label={t("book.master.tabsLabel")}>
         {
-          ["about", "services", "reviews"].map((k, i) => (
+          TABS.map((k, i) => (
             <a class="tab" href={`#panel-${i}`} data-tab={i} aria-current={i === 0 ? "true" : undefined}>
-              <span class="t-sub11 ellipsis">{t(`book.master.tabs.${k}`)}</span>
+              <span class="t-sub11">{t(`book.master.tabs.${k}`)}</span>
               <span class="bar"></span>
             </a>
           ))
@@ -102,38 +107,39 @@ const canBook = info.bookable && info.services.length > 0;
       <div class="g-lg"></div>
 
       <div data-panels>
-        <div class="tabpanel" id="panel-0" data-panel="0">
+        <div class="tabpanel" {...panel("about")}>
           <div class="sect">
+            {/* The tab is already named «Про себе»: the heading stays for the outline/panel name only. */}
+            <h2 class="sr-only">{t("book.master.aboutLabel")}</h2>
             {
               info.bio ? (
-                <>
-                  {/* The tab is already named «Про себе»: the heading stays for the outline/panel name only. */}
-                  <h2 class="sr-only">{t("book.master.aboutLabel")}</h2>
-                  <NeuInset class="bio"><p class="t-strong">{info.bio}</p></NeuInset>
-                </>
+                <NeuInset class="bio"><p class="t-strong">{info.bio}</p></NeuInset>
               ) : (
-                <>
-                  <h2 class="t-section sect-label">{t("book.master.aboutLabel")}</h2>
-                  <p class="t-fb muted muted-note">{t("book.master.noAbout")}</p>
-                </>
+                <p class="t-fb muted muted-note">{t("book.master.noAbout")}</p>
               )
             }
           </div>
-          {
-            info.portfolio.length > 0 && (
-              <div class="sect">
-                <h2 class="t-section sect-label">{t("book.master.portfolio")}</h2>
-                <section class="rail" tabindex="0" aria-label={t("book.master.portfolio")}>
+        </div>
+
+        <div class="tabpanel" {...panel("portfolio")}>
+          {/* The heading stays inside .sect, as in «Про себе»: a .sect that is not the first child gets a top margin. */}
+          <div class="sect">
+            <h2 class="sr-only">{t("book.master.tabs.portfolio")}</h2>
+            {
+              info.portfolio.length > 0 ? (
+                <section class="rail" tabindex="0" aria-label={t("book.master.portfolioRail")}>
                   {info.portfolio.map((src, i) => (
                     <span class="ptile"><img src={src} alt={t("book.master.photoAlt", { n: i + 1 })} width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
                   ))}
                 </section>
-              </div>
-            )
-          }
+              ) : (
+                <p class="t-fb muted muted-note">{t("book.master.noPortfolio")}</p>
+              )
+            }
+          </div>
         </div>
 
-        <div class="tabpanel" id="panel-1" data-panel="1">
+        <div class="tabpanel" {...panel("services")}>
           <h2 class="sr-only">{t("book.master.servicesLabel")}</h2>
           {
             groups.map((g, i) => (
@@ -148,9 +154,9 @@ const canBook = info.bookable && info.services.length > 0;
           }
         </div>
 
-        <div class="tabpanel" id="panel-2" data-panel="2">
+        <div class="tabpanel" {...panel("reviews")}>
           <h2 class="sr-only">{t("book.master.reviewsLabel")}</h2>
-          <ReviewsSection kind="master" slug={info.slug} apiOrigin={apiOrigin} avg={info.avgRating} count={info.reviewCount} buckets={info.ratingDistribution} reviews={reviews} sort={sort} anchor="panel-2" />
+          <ReviewsSection kind="master" slug={info.slug} apiOrigin={apiOrigin} avg={info.avgRating} count={info.reviewCount} buckets={info.ratingDistribution} reviews={reviews} sort={sort} anchor={panel("reviews").id} />
         </div>
       </div>
     </div>

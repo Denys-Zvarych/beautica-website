@@ -600,6 +600,7 @@
       "noJs": "Щоб записатися онлайн, увімкніть JavaScript у браузері або скористайтеся застосунком Beautica.",
       "tabs": {
         "about": "Про себе",
+        "portfolio": "Портфоліо",
         "services": "Послуги",
         "reviews": "Відгуки"
       },
@@ -610,7 +611,8 @@
       },
       "aboutLabel": "Про себе",
       "noAbout": "Опис майстра поки не додано",
-      "portfolio": "Портфоліо",
+      "noPortfolio": "Фото робіт поки не додано",
+      "portfolioRail": "Фото робіт",
       "photoAlt": "Фото робіт, {n}",
       "servicesLabel": "Послуги",
       "reviewsLabel": "Відгуки",

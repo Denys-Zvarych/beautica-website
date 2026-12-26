@@ -7,7 +7,7 @@ import { gzSize } from "../scripts/lib/gzSize.mjs";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { salonPage, pickServices, toggleMaster, clickAndLoadDays, scheduleMaster } from "./helpers/salon.mjs";
-import { driveTo } from "./helpers/book.mjs";
+import { driveTo, MASTER_TAB } from "./helpers/book.mjs";
 import { bookPage, mockLog, logMark, callsTo, PNG, FAKE_TURNSTILE } from "./helpers/book.mjs";
 import { rawRequest, requireBase, BASE, ROOT } from "./helpers/env.mjs";
 
@@ -72,7 +72,7 @@ describe("first load", () => {
       await page.waitForLoadState("networkidle");
       await page.getByRole("tab", { name: "Послуги" }).click();
       await page.waitForFunction(() => document.querySelector(".ai[data-src][data-ready]"));
-      const painted = await page.locator("[data-panel='1'] .ai").first().evaluate((e) => getComputedStyle(e).maskImage);
+      const painted = await page.locator(`[data-panel='${MASTER_TAB.services}'] .ai`).first().evaluate((e) => getComputedStyle(e).maskImage);
       assert.match(painted, /category_nail_service\.svg/);
       assert.ok(await page.locator(".rstar svg").count() >= 2, "inline star");
     } finally {
@@ -156,11 +156,11 @@ describe("no JavaScript", () => {
   test("category icons are in the page for visitors without script (<noscript>); with script they come from data-src after load", async () => {
     const env = await bookPage(browser, "oksana-ab12", { js: false });
     try {
-      const icon = await env.page.locator("[data-panel='1'] .cat .ico .ai:not([data-src])").first().evaluate((e) => ({ mask: getComputedStyle(e).maskImage, vis: getComputedStyle(e).visibility, w: e.getBoundingClientRect().width }));
+      const icon = await env.page.locator(`[data-panel='${MASTER_TAB.services}'] .cat .ico .ai:not([data-src])`).first().evaluate((e) => ({ mask: getComputedStyle(e).maskImage, vis: getComputedStyle(e).visibility, w: e.getBoundingClientRect().width }));
       assert.match(icon.mask, /category_nail_service\.svg/);
       assert.equal(icon.vis, "visible");
       assert.ok(icon.w > 0);
-      assert.equal(await env.page.locator("[data-panel='1'] .ai[data-src]").first().evaluate((e) => getComputedStyle(e).visibility), "hidden", "the deferred copy stays hidden without script");
+      assert.equal(await env.page.locator(`[data-panel='${MASTER_TAB.services}'] .ai[data-src]`).first().evaluate((e) => getComputedStyle(e).visibility), "hidden", "the deferred copy stays hidden without script");
     } finally {
       await env.context.close();
     }

@@ -80,6 +80,9 @@ export async function fillContact(page, { name = "Марина", surname = "Ко
   await toggleConsent(page);
 }
 
+/** Tab numbers of the master link page (phase 090): data-tab / data-panel. The salon page has its own order. */
+export const MASTER_TAB = { about: 0, portfolio: 1, services: 2, reviews: 3 };
+
 export const SVC_ID = {
   classic: "11111111-1111-4111-8111-111111111111",
   gel: "22222222-2222-4222-8222-222222222222",

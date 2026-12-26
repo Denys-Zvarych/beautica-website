@@ -4,7 +4,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { launch, visibleBox } from "./helpers/browser.mjs";
 import { BASE, MOCK_API } from "./helpers/env.mjs";
-import { bookPage, mockLog, callsTo, driveTo, fillContact, pickableDay, shot, toggleConsent, SVC_ID } from "./helpers/book.mjs";
+import { bookPage, mockLog, callsTo, driveTo, fillContact, pickableDay, shot, toggleConsent, SVC_ID, MASTER_TAB } from "./helpers/book.mjs";
 import { PRIVACY_POLICY_VERSION } from "../src/config/legal.mjs";
 import { UMAMI_SCRIPT_SRC, UMAMI_HOST_URL, CF_BEACON_SRC } from "../src/config/analytics.mjs";
 
@@ -129,9 +129,9 @@ describe("no JavaScript", () => {
   test("the profile and services stay readable; the page says booking needs JavaScript or the app", async () => {
     await withPage("oksana-ab12", { js: false }, async ({ page }) => {
       const body = (await text(page.locator("body"))).replace(/\s+/g, " ");
-      assert.ok(await page.locator("[data-panel='1'] .stile").first().isVisible(), "the first category is open: its services are readable without a tap");
+      assert.ok(await page.locator(`[data-panel='${MASTER_TAB.services}'] .stile`).first().isVisible(), "the first category is open: its services are readable without a tap");
       assert.equal(await page.locator("[data-book-service]:visible").count(), 0, "no row button without script");
-      const pads = await page.locator("[data-panel='1'] .stile").first().evaluate((e) => [getComputedStyle(e).paddingLeft, getComputedStyle(e).paddingRight]);
+      const pads = await page.locator(`[data-panel='${MASTER_TAB.services}'] .stile`).first().evaluate((e) => [getComputedStyle(e).paddingLeft, getComputedStyle(e).paddingRight]);
       assert.equal(pads[1], pads[0], "no gap reserved for a button that never appears");
       for (const s of ["Оксана Коваленко", "Манікюр класичний", "від 450 ₴", "Марина К."]) assert.ok(body.includes(s.replace(/ /g, " ")) || body.includes(s), s);
       assert.ok(body.includes("увімкніть JavaScript"));
