@@ -614,6 +614,8 @@
       "noPortfolio": "Фото робіт поки не додано",
       "portfolioRail": "Фото робіт",
       "photoAlt": "Фото робіт, {n}",
+      "photoClose": "Закрити перегляд фото",
+      "photoPosition": "Фото {n} з {total}",
       "servicesLabel": "Послуги",
       "reviewsLabel": "Відгуки",
       "ratingOf": "Оцінка {rating} з 5",

@@ -248,6 +248,35 @@ describe("JS budget: before intent and after a full walk", () => {
 // gzSize (the phase notes record 3807 B from another measurement); the feature moved its code into the lazy icon-probe / icons-remote chunks, so main.js
 // may not exceed the dev figure. Lower it when main.js shrinks; do not raise it: put new code in a chunk.
 const MAIN_JS_DEV_GZ = 3822;
+// Phase 091 D8: the photo row's own script (loads with the master page) and the viewer (loads on intent).
+describe("photo viewer scripts", () => {
+  for (const [name, pattern, limit] of [["row script", /^PortfolioRow\.astro.*\.js$/, 0.9], ["viewer", /^photo-viewer\.[\w-]+\.js$/, 2.5]]) {
+    test(`${name} <= ${limit} KB gz`, () => {
+      const dir = join(ROOT, "dist/client/_astro");
+      const files = readdirSync(dir).filter((f) => pattern.test(f));
+      assert.equal(files.length, 1, `${name}: ${files.join(", ")}`);
+      const size = gzSize(readFileSync(join(dir, files[0])));
+      console.log(`${name}: ${size} B gz`);
+      assert.ok(size <= limit * 1024, `${files[0]} is ${size} B gz`);
+    });
+  }
+  test("the viewer is not fetched at load, only on intent", async () => {
+    const env = await bookPage(browser, "oksana-ab12");
+    try {
+      const got = [];
+      env.page.on("request", (r) => got.push(r.url()));
+      await env.page.reload({ waitUntil: "networkidle" });
+      assert.equal(got.some((u) => /\/_astro\/photo-viewer\./.test(u)), false);
+      await env.page.getByRole("tab", { name: "Портфоліо" }).click();
+      const file = env.page.waitForResponse((r) => /\/_astro\/photo-viewer\./.test(r.url()));
+      await env.page.locator("[data-prow] a").first().dispatchEvent("pointerover");
+      await file;
+    } finally {
+      await env.context.close();
+    }
+  });
+});
+
 describe("main.js gz size vs the dev baseline", () => {
   test(`dist main.js <= ${MAIN_JS_DEV_GZ} B gz`, () => {
     const dir = join(ROOT, "dist/client/_astro");

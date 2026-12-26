@@ -36,6 +36,7 @@
   --vt-radius-button: 16px; /* @src VelvetRadii.button */
   --vt-radius-card: 24px; /* @src VelvetRadii.card */
   --vt-radius-pill: 999px; /* @src VelvetRadii.pill */
+  --vt-radius-snack-icon: 12px; /* @src VelvetRadii.snackIcon */
 
   /* --- Spacing (VelvetSpacing) --- */
   --vt-space-xs: 4px; /* @src VelvetSpacing.xs */
@@ -198,6 +199,7 @@
      --vt-app-grad-logo: SalonLogo monogram
      --vt-app-grad-cover: salon cover placeholder
      --vt-app-color-cover-btn: _CoverIconButton fill
+     --vt-app-viewer-black / -chrome: PortfolioPhotoViewer background and button / counter fill
      (--vt-app-icon-*: Icon(size:) values in those widgets; --vt-app-fs-*: VelvetText copyWith(fontSize:) variants.) --- */
   --vt-app-col: 420px;
   --vt-app-hair: 1px;
@@ -264,6 +266,8 @@
   --vt-app-grad-cover: linear-gradient(to bottom right, #8A6840, #6A4A28, #4A3322);
   --vt-app-color-cover-btn: rgba(245, 237, 224, 0.86);
   --vt-app-cta-overlay: linear-gradient(135deg, rgba(255, 255, 255, 0.28), transparent 45%, rgba(0, 0, 0, 0.14));
+  --vt-app-viewer-black: #000000;
+  --vt-app-viewer-chrome: rgba(0, 0, 0, 0.45);
 }
 
 @media (min-width: 1024px) {
