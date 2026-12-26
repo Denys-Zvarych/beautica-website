@@ -596,9 +596,11 @@
       "avatarAlt": "Фото профілю",
       "tabsLabel": "Розділи профілю",
       "cta": "Записатись до майстра",
+      "bookService": "Записатись: {service}",
       "noJs": "Щоб записатися онлайн, увімкніть JavaScript у браузері або скористайтеся застосунком Beautica.",
       "tabs": {
-        "about": "Про майстра",
+        "about": "Про себе",
+        "portfolio": "Портфоліо",
         "services": "Послуги",
         "reviews": "Відгуки"
       },
@@ -607,10 +609,13 @@
         "services": "Послуги",
         "reviews": "Відгуки"
       },
-      "aboutLabel": "Про майстра",
+      "aboutLabel": "Про себе",
       "noAbout": "Опис майстра поки не додано",
-      "portfolio": "Портфоліо",
+      "noPortfolio": "Фото робіт поки не додано",
+      "portfolioRail": "Фото робіт",
       "photoAlt": "Фото робіт, {n}",
+      "photoClose": "Закрити перегляд фото",
+      "photoPosition": "Фото {n} з {total}",
       "servicesLabel": "Послуги",
       "reviewsLabel": "Відгуки",
       "ratingOf": "Оцінка {rating} з 5",

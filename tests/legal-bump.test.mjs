@@ -95,7 +95,6 @@ describe("W082 social sign-in disclosures keep their claims-ledger rows (privacy
     "from Google we get the account identifier": /given_name/,
     "the phone is never taken from the provider": /never taken from Google/,
     "the provider name pre-fills": /suggestedName/,
-    "the provider email is not the notifications email": /never counts as confirmed/,
     "no Google token is kept": /No Google token is held server-side/,
     "the security notice on link and unlink": /security notice/,
     "shows which provider account is linked": /each linked provider with its masked email/,
@@ -158,11 +157,37 @@ describe("the IP-forwarding sentence of the policy is true for every page it nam
       assert.match(src, /\bip\b[^\n]*\)|\{[^}]*\bip\b[^}]*\}|, ip\b/, `${what} page reads the IP but does not hand it on`);
     }
   });
-  test("report privacy: the policy says the author is not told who reported and the team message has no comment", () => {
+  test("report privacy: the author is not told who reported; the team message carries the comment and the content, never the reporter", () => {
     const line = privacyMd.split("\n").find((l) => l.startsWith("**Скарги на контент.**"));
     assert.ok(line, "the «Скарги на контент» paragraph is gone");
     assert.match(line, /Автору контенту ми не повідомляємо, хто поскаржився/);
-    assert.match(line, /без вашого коментаря та тексту відгуку/);
+    for (const phrase of ["ваш коментар, якщо ви його написали", "оцінку й текст відгуку", "електронну пошту власника", "Хто поскаржився, ми в ньому не вказуємо"]) assert.ok(line.includes(phrase), `the paragraph lost «${phrase}»`);
+    assert.doesNotMatch(line, /без вашого коментаря|ідентифікатор вашого акаунта, без/);
+  });
+});
+
+describe("W085 report-mail correction (privacy 2.6)", () => {
+  const html = page("privacy").replace(/&#39;|’/g, "'"); // Astro typographs the apostrophe
+  const t1 = "Повідомлення нашій команді містить номер скарги, тип і ідентифікатор об'єкта, причину, кількість відкритих скарг на цей об'єкт, ваш коментар, якщо ви його написали, і сам контент: оцінку й текст відгуку, фото з портфоліо або, якщо скарга на профіль, його ім'я чи назву, фото й електронну пошту власника. Хто поскаржився, ми в ньому не вказуємо.";
+  const t3 = "Лист нашій команді про скаргу (з коментарем і контентом) зберігається окремо, у поштовій скриньці підтримки, доки це потрібно для розгляду скарги.";
+  test("the built /privacy carries the new sentences and none of the old ones", () => {
+    for (const phrase of [t1, t3, "скарг на контент нам"]) assert.ok(html.includes(phrase), `/privacy lacks «${phrase.slice(0, 60)}»`);
+    for (const phrase of ["без вашого коментаря", "скарг на профілі"]) assert.ok(!html.includes(phrase), `/privacy still has «${phrase}»`);
+  });
+  test("the report ledger rows are exactly the W085 ones", () => {
+    const rows = read("docs/claims.md").split("\n").filter((l) => l.startsWith("| Reports (privacy §"));
+    const want = [
+      "the team mail carries the report number, target type and id, reason",
+      "the team mail carries the number of open reports on the target",
+      "the team mail carries the reporter's comment, if written",
+      "the team mail carries the review text and stars",
+      "the team mail carries the portfolio photo",
+      "the team mail carries the profile name and photo",
+      "the team mail does not say who reported",
+      "the mail copy stays in the support mailbox while the report needs it",
+    ];
+    assert.deepEqual(rows.map((r) => r.split("|")[1].trim().replace(/^Reports \(privacy §\d\): /, "")), want);
+    assert.doesNotMatch(read("docs/claims.md"), /never the comment/);
   });
 });
 

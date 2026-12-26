@@ -27,7 +27,8 @@ describe("Q2: the `site` job step list is unchanged (pinned from the pre-phase-0
   // Re-pinned on purpose (audit cycle 1): the actionlint + zizmor step moved to its own `lint` job (no node, no npm ci); every other site step unchanged.
   // Re-pinned on purpose (CI pass 2): the responsive check moved to its own `responsive` job (matrix a|b, always runs, required by the gate); every other site step unchanged.
   // Re-pinned on purpose (phase 659b): the site job runs the promotion-guard `--self-test` (forbid_pull_request_target_outside_promotion.sh) so the BSD-portable guard self-tests run on every ready PR; every other site step unchanged.
-  const SITE = "0242b9711e51426369b62a99cc0cd492b74ea25f090fcf5865efd9aa19ad5678";
+  // Re-pinned on purpose (W084): the claims needle guard reads sibling sources, so the claims ledger step moved after both sibling checkouts (BACKEND_DIR/MOBILE_DIR/REQUIRE_* env) and the mobile sparse checkout widened to lib, integration_test, android/app; every other site step unchanged.
+  const SITE = "50c1c00648c167f87876d3826c7844fdb533116ab9a3644fb0e44dcc073f6820";
   test("site steps byte-pinned (change on purpose: update the pin in the same PR and say why)", () => assert.equal(sha(stepText("site")), SITE, `current: ${sha(stepText("site"))}`));
   test("site still runs build, audit, lychee, html-validate, tokens, claims, responsive, static + contract suites", () => {
     const s = stepText("site");

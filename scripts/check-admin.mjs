@@ -36,17 +36,22 @@ const run = (name, [cmd, ...args]) => {
   console.log(`\n== ${name}`);
   if (spawnSync(cmd, args, { stdio: "inherit" }).status !== 0) { failed++; console.error(`check-admin: ${name} FAILED`); }
 };
+// Phase 087: one unrecorded run on the group's first page takes the cold start; autorun's collect deletes its report. A failure only warns.
+const lighthouse = (name, urls) => {
+  if (spawnSync("npx", ["--no-install", "lhci", "collect", "--config=scripts/lighthouserc-admin.json", "--numberOfRuns=1", `--url=${urls[0]}`], { stdio: "inherit" }).status !== 0) console.warn(`check-admin: WARN warm-up of ${name} failed`);
+  run(name, lh(urls));
+};
 if (!["all", "sample", "large"].includes(group)) { console.error("check-admin: --group must be sample or large"); process.exit(2); }
 
 if (group !== "large") {
   const base = await start({});
   run("check-responsive", [process.execPath, "scripts/check-responsive.mjs", "--base", base, "--routes", "/admin,/admin/requests,/admin/catalog,/admin/catalog?open=NAILS"]);
   run("check-axe", [process.execPath, "scripts/check-axe.mjs", `${base}/admin`, `${base}/admin/requests`, `${base}/admin/catalog`, `${base}/admin/catalog?open=NAILS`]);
-  if (!noLh) run("lighthouse (sample data)", lh([`${base}/admin`, `${base}/admin/requests`, `${base}/admin/catalog`]));
+  if (!noLh) lighthouse("lighthouse (sample data)", [`${base}/admin`, `${base}/admin/requests`, `${base}/admin/catalog`]);
 }
 if (group !== "sample") {
   const big = await start({ CATALOG_MOCK_ROWS: "100", CATALOG_MOCK_CATEGORIES: "200" });
   run("check-responsive (100 rows / 200 categories, page 1 + last page, one category open)", [process.execPath, "scripts/check-responsive.mjs", "--base", big, "--routes", "/admin/requests,/admin/requests?p=4,/admin/catalog,/admin/catalog?p=20,/admin/catalog?open=GEN_0001"]);
-  if (!noLh) run("lighthouse (100-row queue + 200-category catalog, page 1 + one category open)", lh([`${big}/admin/requests`, `${big}/admin/catalog`, `${big}/admin/catalog?open=GEN_0001`]));
+  if (!noLh) lighthouse("lighthouse (100-row queue + 200-category catalog, page 1 + one category open)", [`${big}/admin/requests`, `${big}/admin/catalog`, `${big}/admin/catalog?open=GEN_0001`]);
 }
 process.exit(failed ? 1 : 0);

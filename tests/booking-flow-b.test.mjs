@@ -4,9 +4,10 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { launch, visibleBox } from "./helpers/browser.mjs";
 import { BASE, MOCK_API } from "./helpers/env.mjs";
-import { bookPage, mockLog, callsTo, driveTo, fillContact, pickableDay, shot, toggleConsent, SVC_ID } from "./helpers/book.mjs";
+import { bookPage, mockLog, callsTo, driveTo, fillContact, pickableDay, shot, toggleConsent, SVC_ID, MASTER_TAB } from "./helpers/book.mjs";
 import { PRIVACY_POLICY_VERSION } from "../src/config/legal.mjs";
 import { UMAMI_SCRIPT_SRC, UMAMI_HOST_URL, CF_BEACON_SRC } from "../src/config/analytics.mjs";
+import UK from "../src/i18n/uk.json" with { type: "json" };
 
 let browser;
 before(async () => (browser = await launch()));
@@ -24,6 +25,24 @@ async function withPage(slug, opts, fn) {
   } finally {
     await env.context.close();
   }
+}
+
+/** Holds the first booking request until `release()`; `how` = "drop" loses the answer after the backend booked. */
+async function heldRequest(env, slug, how) {
+  let release, arrived;
+  const gate = new Promise((r) => (release = r));
+  const seen = new Promise((r) => (arrived = r));
+  let first = true;
+  await env.context.route(`${MOCK_API}/api/v1/book/${slug}/booking`, async (route) => {
+    if (!first) return route.fallback();
+    first = false;
+    arrived();
+    await gate;
+    if (how !== "drop") return route.fallback();
+    await route.fetch();
+    return route.abort("failed");
+  });
+  return { seen, release };
 }
 
 describe("navigation, focus, privacy", () => {
@@ -128,9 +147,11 @@ describe("navigation, focus, privacy", () => {
 describe("no JavaScript", () => {
   test("the profile and services stay readable; the page says booking needs JavaScript or the app", async () => {
     await withPage("oksana-ab12", { js: false }, async ({ page }) => {
-      await page.locator("[data-panel='1'] summary").first().click(); // the category accordions are native <details>: they open without script
       const body = (await text(page.locator("body"))).replace(/\s+/g, " ");
-      assert.ok(await page.locator("[data-panel='1'] .stile").first().isVisible(), "a service is readable after opening its category");
+      assert.ok(await page.locator(`[data-panel='${MASTER_TAB.services}'] .stile`).first().isVisible(), "the first category is open: its services are readable without a tap");
+      assert.equal(await page.locator("[data-book-service]:visible").count(), 0, "no row button without script");
+      const pads = await page.locator(`[data-panel='${MASTER_TAB.services}'] .stile`).first().evaluate((e) => [getComputedStyle(e).paddingLeft, getComputedStyle(e).paddingRight]);
+      assert.equal(pads[1], pads[0], "no gap reserved for a button that never appears");
       for (const s of ["Оксана Коваленко", "Манікюр класичний", "від 450 ₴", "Марина К."]) assert.ok(body.includes(s.replace(/ /g, " ")) || body.includes(s), s);
       assert.ok(body.includes("увімкніть JavaScript"));
       assert.equal(await page.locator("#book-cta").isVisible(), false);
@@ -430,6 +451,64 @@ describe("audit cycle 2: a booking of unknown outcome, and the caches (master li
       await env.context.close();
     }
   });
+
+  test("Back does nothing while the request runs (arrow, six browser Backs, arrow); after a dropped answer the retry sends the same services and time", async () => {
+    const slug = "ambig-d141";
+    const env = await bookPage(browser, slug);
+    try {
+      const { page } = env;
+      const held = await heldRequest(env, slug, "drop");
+      await driveTo(page, "confirm");
+      await page.click("#cta-confirm");
+      await held.seen;
+      const arrow = page.locator("[data-screen=confirm] [data-back]");
+      await arrow.click();
+      assert.equal(await visibleScreen(page), "confirm", "the on-page arrow");
+      await page.waitForTimeout(300); // history.back() is asynchronous: give a wrongly started one time to land
+      assert.equal(await page.evaluate(() => history.state?.bk), "confirm", "the arrow used up no history entry");
+      for (let i = 1; i <= 6; i++) {
+        await page.goBack();
+        assert.equal(await visibleScreen(page), "confirm", `browser Back ${i}`);
+      }
+      assert.equal(await page.evaluate(() => history.state?.bk ?? null), null, "the six Backs used up the flow's history entries");
+      await arrow.click();
+      assert.equal(await visibleScreen(page), "confirm", "the arrow with no history entry left");
+      held.release();
+      await page.locator("#submit-error:not([hidden])").waitFor();
+      assert.match(await text(page.locator("#submit-error")), MSG);
+      await page.click("#cta-confirm");
+      await page.waitForFunction(() => !document.querySelector("#cta-confirm").disabled);
+      const posts = callsTo(await mockLog(), "POST", `/book/${slug}/booking`);
+      assert.equal(posts.length, 2);
+      assert.deepEqual(posts[1].body.masterServiceIds ?? posts[1].body.serviceId, posts[0].body.masterServiceIds ?? posts[0].body.serviceId);
+      assert.ok(posts[0].body.masterServiceIds ?? posts[0].body.serviceId, "the service ids were sent");
+      assert.equal(posts[1].body.startsAt, posts[0].body.startsAt);
+      okProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  });
+
+  test("Back while the request runs, then success: the done step with the booked service, one POST", async () => {
+    const slug = "sending-d142";
+    const env = await bookPage(browser, slug);
+    try {
+      const { page } = env;
+      const held = await heldRequest(env, slug);
+      await driveTo(page, "confirm");
+      await page.click("#cta-confirm");
+      await held.seen;
+      await page.goBack();
+      assert.equal(await visibleScreen(page), "confirm");
+      held.release();
+      await page.waitForSelector("#done-card", { state: "visible" });
+      assert.match(await text(page.locator("#done-card")), /Манікюр класичний/);
+      assert.equal(callsTo(await mockLog(), "POST", `/book/${slug}/booking`).length, 1);
+      okProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  });
 });
 
 describe("audit cycle 3: a booking of unknown outcome survives a reload (sessionStorage marker, no personal data)", () => {
@@ -601,5 +680,360 @@ describe("audit cycle 3: a booking of unknown outcome survives a reload (session
         await env.context.close();
       }
     }
+  });
+});
+
+describe("phase 089: the notice is saved before the request; no contact, code or confirm step without a time", () => {
+  const okProblems = (env) => assert.deepEqual(env.problems.filter((p) => !/status of (409|401|429|503|400|504)|net::ERR_FAILED/.test(p)), [], "no console / page errors");
+  const stored = (page, slug) => page.evaluate((k) => sessionStorage.getItem(k), `bk-unsure:master:${slug}`);
+  const onFlow = async (slug, fn, opts) => {
+    const env = await bookPage(browser, slug, opts);
+    try {
+      await fn(env);
+      okProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  };
+  /** A history traversal, then time for the popstate handler (and a skip it starts) to land. */
+  async function traverse(page, delta) {
+    await page.evaluate((d) => history.go(d), delta);
+    await page.waitForTimeout(350);
+  }
+  const otpSends = async (phone) => (await mockLog((e) => e.path.includes("/otp/send") && e.body?.phone === phone)).length;
+
+  test("a reload while the request runs shows the notice with the day and time; the marker holds nothing personal", async () => {
+    const slug = "mark-0891";
+    await onFlow(slug, async (env) => {
+      const { page } = env;
+      const held = await heldRequest(env, slug);
+      await driveTo(page, "confirm");
+      await page.click("#cta-confirm");
+      await held.seen;
+      const m = JSON.parse(await stored(page, slug));
+      assert.deepEqual(Object.keys(m).sort(), ["at", "label", "slotStartIso"]);
+      await page.reload({ waitUntil: "load" });
+      await page.locator("#unsure-note").waitFor();
+      assert.ok((await text(page.locator("#unsure-note"))).includes(`Можливо, ви вже записані на ${m.label}. Перевірте SMS перед новим записом.`));
+      assert.match(m.label, /\d{1,2} \S+, \d\d:\d\d$/);
+    });
+  });
+
+  test("a clear refusal (409, 503, 400, 401) leaves no marker, and puts an older one back unchanged", async () => {
+    const slug = "mark-0892";
+    for (const status of [409, 503, 400, 401])
+      for (const older of [false, true]) {
+        const seed = `try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); sessionStorage.setItem("bk-unsure:master:${slug}", JSON.stringify({ slotStartIso: "2030-01-02T10:00:00+02:00", label: "вівторок, 2 січня, 10:00", at: Date.now() - 60000 })); } } catch {}`;
+        await onFlow(slug, async (env) => {
+          const { page } = env;
+          await env.context.route(`${MOCK_API}/api/v1/book/${slug}/booking`, (route) => route.fulfill({ status, contentType: "text/plain", body: "x" }));
+          const before = await stored(page, slug);
+          assert.equal(!!before, older);
+          await driveTo(page, "confirm");
+          const answered = page.waitForResponse((r) => r.url().endsWith(`/book/${slug}/booking`));
+          await page.click("#cta-confirm");
+          await answered;
+          await page.waitForFunction(() => !document.querySelector("#cta-confirm").hasAttribute("aria-busy"));
+          assert.equal(await stored(page, slug), before, `${status}, older marker ${older}`);
+        }, older ? { init: seed } : {});
+      }
+  });
+
+  test("an unknown outcome, then 401 on the retry 16 minutes later: the marker is still there", async () => {
+    const slug = "ambig-0893";
+    await onFlow(slug, async (env) => {
+      const { page } = env;
+      let n = 0;
+      await env.context.route(`${MOCK_API}/api/v1/book/${slug}/booking`, (route) => (++n === 1 ? route.abort("failed") : route.fulfill({ status: 401, contentType: "text/plain", body: "x" })));
+      await driveTo(page, "confirm");
+      await page.click("#cta-confirm");
+      await page.locator("#submit-error:not([hidden])").waitFor();
+      assert.ok(await stored(page, slug));
+      await page.evaluate(() => (window.__skew = 16 * 60_000)); // past the marker's life: only the retry itself can keep a notice
+      await page.click("#cta-confirm");
+      await page.locator("#otp-session:not([hidden])").waitFor();
+      assert.ok(await stored(page, slug), "the booking may still exist");
+    }, { init: () => { window.__skew = 0; const now = Date.now.bind(Date); Date.now = () => now() + window.__skew; } });
+  });
+
+  test("services changed after the time step: Forward stops at the time step and asks for no code; a new time goes on with both services", async () => {
+    const slug = "steps-0894";
+    await onFlow(slug, async ({ page }) => {
+      await driveTo(page, "contact", { contact: { phone: "671089004" } });
+      for (const screen of ["time", "date", "services"]) {
+        await traverse(page, -1);
+        assert.equal(await visibleScreen(page), screen);
+      }
+      await page.click(`#svc-list [data-id="${SVC_ID.gel}"]`);
+      for (const screen of ["date", "time", "time"]) {
+        await traverse(page, 1);
+        assert.equal(await visibleScreen(page), screen);
+      }
+      assert.equal(await otpSends("+380671089004"), 0);
+      await page.locator("#slots .slot").nth(2).click();
+      await page.click("#cta-time");
+      assert.equal(await visibleScreen(page), "contact");
+      await page.click("#cta-contact");
+      await page.waitForSelector("#otp", { state: "visible" });
+      await page.locator("#otp input").fill("123456");
+      await page.waitForSelector("#confirm-card", { state: "visible" });
+      assert.match(await text(page.locator("#confirm-card")), /Манікюр класичний.*Манікюр\+гель лак/);
+    });
+  });
+
+  test("the same, jumping three entries forward at once: the time step (or the date step), never contact", async () => {
+    await onFlow("steps-0895", async ({ page }) => {
+      await driveTo(page, "contact");
+      await traverse(page, -3);
+      await page.click(`#svc-list [data-id="${SVC_ID.gel}"]`);
+      await traverse(page, 3);
+      assert.ok(["time", "date"].includes(await visibleScreen(page)), await visibleScreen(page));
+    });
+  });
+
+  test("every service unticked: Forward leaves the picker on screen", async () => {
+    await onFlow("steps-0896", async ({ page }) => {
+      await driveTo(page, "time");
+      await traverse(page, -2);
+      await page.click(`#svc-list [data-id="${SVC_ID.classic}"]`);
+      await traverse(page, 1);
+      assert.equal(await visibleScreen(page), "services");
+      await traverse(page, 2);
+      assert.equal(await visibleScreen(page), "services");
+    });
+  });
+
+  test("a late SMS code answer after the services changed does not open the code step", async () => {
+    await onFlow("steps-0897", async (env) => {
+      const { page } = env;
+      let release, arrived;
+      const gate = new Promise((r) => (release = r));
+      const seen = new Promise((r) => (arrived = r));
+      await env.context.route(`${MOCK_API}/api/v1/book/otp/send`, async (route) => {
+        arrived();
+        await gate;
+        return route.fallback();
+      });
+      await driveTo(page, "contact", { contact: { phone: "671089007" } });
+      await page.click("#cta-contact");
+      await seen;
+      await traverse(page, -3);
+      await page.click(`#svc-list [data-id="${SVC_ID.gel}"]`);
+      const answered = page.waitForResponse((r) => r.url().includes("/otp/send") && r.request().method() === "POST");
+      release();
+      await answered;
+      await page.waitForTimeout(350);
+      assert.equal(await visibleScreen(page), "services");
+      assert.equal(await page.evaluate(() => document.activeElement?.id === "otp-proxy"), false);
+    });
+  });
+
+  test("a late security-check failure of «send again» after the services were unticked does not open the contact step", async () => {
+    await onFlow("steps-0916", async (env) => {
+      const { page } = env;
+      // A token on render only: after the first send the widget never answers again, so the resend fails after its 8 s wait.
+      await env.context.route("https://challenges.cloudflare.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: `window.turnstile={render:function(el,o){setTimeout(function(){o.callback("TOKEN-1")},5);return "w1"},reset:function(){}};` }));
+      await driveTo(page, "otp", { contact: { phone: "671089016" }, code: "" });
+      await page.clock.runFor(61000);
+      await page.click("#otp-resend-btn");
+      await page.waitForSelector("#otp-resend-btn[aria-busy]", { state: "attached" });
+      await traverse(page, -4);
+      await page.click(`#svc-list [data-id="${SVC_ID.classic}"]`);
+      await page.clock.runFor(9000);
+      await page.waitForSelector("#otp-resend-btn:not([aria-busy])", { state: "attached" });
+      assert.equal(await page.locator("#turn-err .t-fb").textContent(), UK.book.contact.turnstileErr, "the failure has arrived");
+      assert.equal(await visibleScreen(page), "services");
+      assert.equal(await otpSends("+380671089016"), 1);
+    });
+  });
+
+  test("after a 409: Back, Back opens the date step, still on the link page", async () => {
+    const slug = "conflict-0898";
+    await onFlow(slug, async ({ page }) => {
+      await driveTo(page, "confirm");
+      await page.click("#cta-confirm");
+      await page.locator("#time-conflict:not([hidden])").waitFor();
+      await traverse(page, -1);
+      assert.equal(await visibleScreen(page), "time", "the used code and contact steps are skipped");
+      await traverse(page, -1);
+      assert.equal(await visibleScreen(page), "date");
+      assert.equal(new URL(page.url()).pathname, `/book/${slug}`);
+    });
+  });
+
+  test("Back from the confirm step while a code is being sent opens the code step", async () => {
+    await onFlow("steps-0899", async (env) => {
+      const { page } = env;
+      let release, arrived, n = 0;
+      const gate = new Promise((r) => (release = r));
+      const seen = new Promise((r) => (arrived = r));
+      await env.context.route(`${MOCK_API}/api/v1/book/otp/send`, async (route) => {
+        if (++n === 1) return route.fallback();
+        arrived();
+        await gate;
+        return route.fallback();
+      });
+      await driveTo(page, "confirm");
+      await traverse(page, -2);
+      assert.equal(await visibleScreen(page), "contact");
+      await page.click("#cta-contact");
+      await seen;
+      await traverse(page, 2);
+      assert.equal(await visibleScreen(page), "confirm");
+      await traverse(page, -1);
+      assert.equal(await visibleScreen(page), "otp");
+      release();
+    });
+  });
+
+  test("a late list of times for another day does not replace the open day's", async () => {
+    await onFlow("times-0910", async (env) => {
+      const { page } = env;
+      let release, arrived, first = true;
+      const gate = new Promise((r) => (release = r));
+      const seen = new Promise((r) => (arrived = r));
+      await env.context.route(`${MOCK_API}/api/v1/book/times-0910/availability*`, async (route) => {
+        if (!first) return route.fallback();
+        first = false;
+        arrived();
+        await gate;
+        return route.fallback();
+      });
+      const dayA = await driveTo(page, "date");
+      await page.click("#cta-date");
+      await seen;
+      await traverse(page, -1);
+      const dayB = await pickableDay(page, { nth: 1 });
+      assert.notEqual(dayB, dayA);
+      await page.click(`[data-day="${dayB}"]`);
+      await page.click("#cta-date");
+      await page.waitForSelector("#slots .slot");
+      const late = page.waitForResponse((r) => r.url().includes("/availability") && r.url().includes(dayA));
+      release();
+      await late;
+      await page.waitForTimeout(300);
+      const days = await page.locator("#slots .slot").evaluateAll((e) => [...new Set(e.map((c) => c.dataset.t.slice(0, 10)))]);
+      assert.deepEqual(days, [dayB]);
+      assert.equal(await page.locator("#time-loading").isHidden(), true);
+      await page.locator("#slots .slot").nth(2).click();
+      await page.click("#cta-time");
+      await fillContact(page, { name: "ПізніЧаси", phone: "671089010" });
+      await page.click("#cta-contact");
+      await page.waitForSelector("#otp", { state: "visible" });
+      await page.locator("#otp input").fill("123456");
+      await page.waitForSelector("#confirm-card", { state: "visible" });
+      await page.click("#cta-confirm");
+      await page.waitForSelector("#done-card", { state: "visible" });
+      const post = callsTo(await mockLog(), "POST", "/book/times-0910/booking").at(-1);
+      assert.equal(post.body.startsAt.slice(0, 10), dayB);
+    });
+  });
+
+  test("an earlier request for the same day that fails late shows no error over the newer times", async () => {
+    await onFlow("times-0915", async (env) => {
+      const { page } = env;
+      let release, arrived, first = true;
+      const gate = new Promise((r) => (release = r));
+      const seen = new Promise((r) => (arrived = r));
+      await env.context.route(`${MOCK_API}/api/v1/book/times-0915/availability*`, async (route) => {
+        if (!first) return route.fallback();
+        first = false;
+        arrived();
+        await gate;
+        return route.fulfill({ status: 503, contentType: "text/plain", body: "x", headers: { "access-control-allow-origin": "*" } });
+      });
+      await driveTo(page, "date");
+      await page.click("#cta-date");
+      await seen;
+      await traverse(page, -1);
+      await page.click("#cta-date");
+      await page.waitForSelector("#slots .slot");
+      const late = page.waitForResponse((r) => r.url().includes("/availability") && r.status() === 503);
+      release();
+      await late;
+      await page.waitForTimeout(300);
+      assert.equal(await page.locator("#time-error").isHidden(), true);
+    });
+  });
+
+  test("the phone changed after the code: no confirm step and no booking; the new number gets a code and its token books", async () => {
+    await onFlow("phone-0911", async (env) => {
+      const { page } = env;
+      let verifies = 0;
+      // The first number's token differs from the second's (the mock books only with the second).
+      await env.context.route(`${MOCK_API}/api/v1/book/otp/verify`, (route) => (++verifies === 1 ? route.fulfill({ status: 200, contentType: "application/json", headers: { "access-control-allow-origin": "*" }, body: JSON.stringify({ success: true, data: { guestToken: "guest-token-old" } }) }) : route.fallback()));
+      await driveTo(page, "confirm", { contact: { phone: "671089011" } });
+      await traverse(page, -2);
+      assert.equal(await visibleScreen(page), "contact");
+      await page.fill("#phone", "671089111");
+      await traverse(page, 1);
+      assert.equal(await visibleScreen(page), "contact");
+      await traverse(page, 2);
+      assert.equal(await visibleScreen(page), "contact");
+      assert.equal(callsTo(await mockLog(), "POST", "/book/phone-0911/booking").length, 0);
+      await page.click("#cta-contact");
+      await page.waitForSelector("#otp", { state: "visible" });
+      assert.match((await text(page.locator("#otp-phone"))).replace(/\D/g, ""), /671089111$/);
+      await page.locator("#otp input").fill("123456");
+      await page.waitForSelector("#confirm-card", { state: "visible" });
+      await page.click("#cta-confirm");
+      await page.waitForSelector("#done-card", { state: "visible" });
+      const post = callsTo(await mockLog(), "POST", "/book/phone-0911/booking").at(-1);
+      assert.equal(post.headers.authorization, "Bearer guest-token-ok");
+    });
+  });
+
+  test("the same number typed again, or written another way, needs no new code", async () => {
+    await onFlow("phone-0913", async ({ page }) => {
+      await driveTo(page, "confirm", { contact: { phone: "671089013" } });
+      await traverse(page, -2);
+      await page.fill("#phone", "");
+      await page.type("#phone", "671089013");
+      await page.fill("#phone", "+38 (067) 108-90-13");
+      await traverse(page, 2);
+      assert.equal(await visibleScreen(page), "confirm");
+      await page.click("#cta-confirm");
+      await page.waitForSelector("#done-card", { state: "visible" });
+      assert.equal(await otpSends("+380671089013"), 1);
+    });
+  });
+
+  test("the phone changed while the code is being sent: the code step does not open", async () => {
+    await onFlow("phone-0912", async (env) => {
+      const { page } = env;
+      let release, arrived;
+      const gate = new Promise((r) => (release = r));
+      const seen = new Promise((r) => (arrived = r));
+      await env.context.route(`${MOCK_API}/api/v1/book/otp/send`, async (route) => {
+        arrived();
+        await gate;
+        return route.fallback();
+      });
+      await driveTo(page, "contact", { contact: { phone: "671089012" } });
+      await page.click("#cta-contact");
+      await seen;
+      await page.fill("#phone", "671089112");
+      const answered = page.waitForResponse((r) => r.url().includes("/otp/send") && r.request().method() === "POST");
+      release();
+      await answered;
+      await page.waitForTimeout(350);
+      assert.equal(await visibleScreen(page), "contact");
+    });
+  });
+
+  test("an older notice on screen goes when a booking request starts; the new marker is stored", async () => {
+    const slug = "note-0914";
+    const seed = `try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); sessionStorage.setItem("bk-unsure:master:${slug}", JSON.stringify({ slotStartIso: "2030-01-02T10:00:00+02:00", label: "вівторок, 2 січня, 10:00", at: Date.now() - 60000 })); } } catch {}`;
+    await onFlow(slug, async (env) => {
+      const { page } = env;
+      const held = await heldRequest(env, slug);
+      await page.locator("#unsure-note").waitFor();
+      await driveTo(page, "confirm");
+      await page.click("#cta-confirm");
+      await held.seen;
+      assert.equal(await page.locator("#unsure-note").count(), 0);
+      assert.notEqual(JSON.parse(await stored(page, slug)).label, "вівторок, 2 січня, 10:00");
+      held.release();
+    }, { init: seed });
   });
 });

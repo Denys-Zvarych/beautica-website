@@ -25,7 +25,7 @@ if (root?.hasAttribute("data-booking") && cta) {
   // With script the button replaces the "needs JavaScript" note straight away; the heavy part loads on intent.
   document.querySelector("[data-nojs]")?.setAttribute("hidden", "");
   document.querySelector<HTMLElement>("[data-book-cta]")!.hidden = false;
-  let island: Promise<{ open(): void }> | null = null;
+  let island: Promise<{ open(serviceId?: string): void }> | null = null;
   const salon = root.dataset.mode === "salon";
   // Salon link: the wizard module, its steps and the salon info all start at the first sign of intent, in parallel (the app chunk alone is not
   // enough). A failure (offline, API down) is shown under the button and the next tap tries again.
@@ -38,22 +38,27 @@ if (root?.hasAttribute("data-booking") && cta) {
       island = null;
       throw e;
     }));
-  for (const ev of ["pointerenter", "touchstart", "focus"]) cta.addEventListener(ev, () => void load().catch(() => {}), { once: true, passive: true });
-  cta.addEventListener("click", () => {
-    void load().then(
-      (i) => {
-        document.getElementById("book-cta-error")?.remove();
-        i.open();
-      },
-      () => {
-        if (document.getElementById("book-cta-error")) return;
-        const p = document.createElement("p");
-        p.id = "book-cta-error";
-        p.className = "t-fb err centered";
-        p.setAttribute("role", "alert");
-        p.textContent = document.querySelector<HTMLElement>("[data-book-cta]")?.dataset.error ?? "";
-        cta.parentElement?.prepend(p);
-      },
-    );
-  });
+  // The bottom button and the per-service buttons of the master page (phase 088: data-book-service) behave the same; a failure always shows under the bottom one.
+  for (const button of [cta, ...document.querySelectorAll<HTMLElement>("[data-book-service]")]) {
+    button.hidden = false;
+    for (const ev of ["pointerenter", "touchstart", "focus"]) button.addEventListener(ev, () => void load().catch(() => {}), { once: true, passive: true });
+    button.addEventListener("click", () => {
+      void load().then(
+        (i) => {
+          document.getElementById("book-cta-error")?.remove();
+          // A photo tapped while this loaded (phase 091): a step pushed now would sit on top of the viewer's history entry.
+          if (!document.querySelector("dialog[data-pv][open]")) i.open(button.dataset.bookService);
+        },
+        () => {
+          if (document.getElementById("book-cta-error")) return;
+          const p = document.createElement("p");
+          p.id = "book-cta-error";
+          p.className = "t-fb err centered";
+          p.setAttribute("role", "alert");
+          p.textContent = document.querySelector<HTMLElement>("[data-book-cta]")?.dataset.error ?? "";
+          cta.parentElement?.prepend(p);
+        },
+      );
+    });
+  }
 }

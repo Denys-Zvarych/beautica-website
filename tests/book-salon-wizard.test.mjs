@@ -529,6 +529,52 @@ describe("audit cycle 1: a lost answer, a frozen identity, a lean page", () => {
       await env.context.close();
     }
   });
+  test("Back while the first master's request runs: same cards, still sending; after a 504 the message is on the visible card and the retry is identical", async () => {
+    const slug = "wiz-ambig-d143";
+    const env = await salonPage(browser, slug);
+    try {
+      const { page } = env;
+      let release, arrived;
+      const gate = new Promise((r) => (release = r));
+      const seen = new Promise((r) => (arrived = r));
+      let first = true;
+      await env.context.route(`${MOCK_API}/api/v1/book/s/${slug}/masters/${M1.id}/booking`, async (route) => {
+        if (!first) return route.fallback();
+        first = false;
+        arrived();
+        await gate;
+        await route.fetch(); // the backend books...
+        return route.fulfill({ status: 504, contentType: "text/plain", body: "gateway timeout" }); // ...behind a gateway timeout
+      });
+      await toConfirm(page, "501140003");
+      await page.click("#cta-confirm");
+      await seen;
+      const button = page.locator("#cta-confirm");
+      const sendingLabel = await button.innerText();
+      assert.notEqual(sendingLabel, "Спробувати знову");
+      await page.locator("#salon-cards [data-appt]").first().evaluate((e) => (e.dataset.before = "1"));
+      await page.goBack();
+      assert.equal(await page.locator("[data-screen]:not([hidden])").getAttribute("data-screen"), "confirm");
+      assert.equal(await page.locator("#salon-cards [data-appt][data-before]").count(), 1, "the cards were not redrawn");
+      assert.equal(await button.innerText(), sendingLabel);
+      assert.equal(await button.isDisabled(), true);
+      release();
+      const card = page.locator("#salon-cards [data-appt]").first();
+      await card.locator("[data-appt-error]:not([hidden])").waitFor();
+      assert.equal(await card.locator("[data-appt-error]").isVisible(), true);
+      assert.match(await text(card.locator("[data-appt-error]")), /Перевірте SMS або посилання для скасування/);
+      await button.click();
+      await page.waitForFunction(() => !document.querySelector("#cta-confirm").disabled);
+      const posts = callsTo(await mockLog(), "POST", `/book/s/${slug}/masters/${M1.id}/booking`);
+      assert.equal(posts.length, 2);
+      assert.ok(posts[0].body.masterServiceIds.length > 0);
+      assert.deepEqual(posts[1].body.masterServiceIds, posts[0].body.masterServiceIds);
+      assert.equal(posts[1].body.startsAt, posts[0].body.startsAt);
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  });
   test("one master booked, then 401: the code step has no way back, the phone cannot be edited, Back never reaches the contact step", async () => {
     const env = await salonPage(browser, "wiz-c401-0001");
     try {
@@ -827,6 +873,309 @@ describe("audit cycle 3: the uncertain booking survives a reload (sessionStorage
     } finally {
       await env.context.close();
     }
+  });
+});
+
+describe("phase 089: the notice is saved before the request; no later step without a time", () => {
+  const KEY = (slug) => `bk-unsure:salon:${slug}`;
+  const stored = (page, slug) => page.evaluate((k) => sessionStorage.getItem(k), KEY(slug));
+  const screen = (page) => page.locator("[data-screen]:not([hidden])").getAttribute("data-screen");
+  const onSalon = async (slug, fn, opts) => {
+    const env = await salonPage(browser, slug, opts);
+    try {
+      await fn(env);
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  };
+  async function traverse(page, delta) {
+    await page.evaluate((d) => history.go(d), delta);
+    await page.waitForTimeout(350);
+  }
+
+  test("a reload while either master's request runs shows the notice naming that master", async () => {
+    for (const [master, slug, phone] of [[M1, "wiz-held-0891", "501089001"], [M2, "wiz-held-0892", "501089002"]]) {
+      await onSalon(slug, async (env) => {
+        const { page } = env;
+        let arrived;
+        const seen = new Promise((r) => (arrived = r));
+        await env.context.route(`${MOCK_API}/api/v1/book/s/${slug}/masters/${master.id}/booking`, () => arrived()); // never answered
+        await toConfirm(page, phone);
+        await page.click("#cta-confirm");
+        await seen;
+        const m = JSON.parse(await stored(page, slug));
+        assert.equal(m.masterId, master.id);
+        await page.reload({ waitUntil: "load" });
+        await page.locator("#unsure-note").waitFor();
+        assert.ok((await text(page.locator("#unsure-note"))).includes(`${m.label}.`));
+        assert.ok(m.label.endsWith(`, ${master.name}`), m.label);
+      });
+    }
+  });
+
+  test("an older notice of another master is back after a booking", async () => {
+    const slug = "wiz-back-0893";
+    const seed = `try { if (!sessionStorage.getItem("seeded")) { sessionStorage.setItem("seeded", "1"); sessionStorage.setItem(${JSON.stringify(KEY(slug))}, JSON.stringify({ masterId: ${JSON.stringify(M3.id)}, slotStartIso: "2030-01-02T10:00:00+02:00", label: "вівторок, 2 січня, 10:00, Катерина Шевчук", at: Date.now() - 60000 })); } } catch {}`;
+    await onSalon(slug, async ({ page }) => {
+      const before = await stored(page, slug);
+      assert.ok(before);
+      await toConfirm(page, "501089003");
+      await page.click("#cta-confirm");
+      await page.waitForSelector("#done-list [data-done]", { state: "visible" });
+      assert.deepEqual(JSON.parse(await stored(page, slug)), JSON.parse(before), "the same marker, `at` unchanged");
+    }, { init: seed });
+  });
+
+  test("services or masters changed after the time step: Forward stops at the masters step", async () => {
+    for (const [slug, change] of [
+      ["wiz-plan-0894", "services"],
+      ["wiz-plan-0895", "masters"],
+    ]) {
+      await onSalon(slug, async ({ page }) => {
+        await pickServices(page, S3);
+        await page.click("#cta-services");
+        await toggleMaster(page, M2);
+        await clickAndLoadDays(page, "#cta-masters");
+        await scheduleMaster(page, 1);
+        if (change === "services") {
+          await traverse(page, -3);
+          assert.equal(await screen(page), "services");
+          await openAll(page, "#svc-list");
+          await page.click(`#svc-list [data-id="${S1.id}"]`);
+          await traverse(page, 1);
+        } else {
+          await traverse(page, -2);
+          assert.equal(await screen(page), "masters");
+          await toggleMaster(page, M2);
+          await toggleMaster(page, M3);
+        }
+        assert.equal(await screen(page), "masters");
+        await traverse(page, 1);
+        assert.equal(await screen(page), "masters", `${change}: the old date step is not opened`);
+      });
+    }
+  });
+
+  test("every service unticked: Forward does not open the masters step", async () => {
+    await onSalon("wiz-none-0903", async ({ page }) => {
+      await pickServices(page, S3);
+      await page.click("#cta-services");
+      await traverse(page, -1);
+      assert.equal(await screen(page), "services");
+      await openAll(page, "#svc-list");
+      await page.click(`#svc-list [data-id="${S3.id}"]`);
+      await traverse(page, 1);
+      assert.equal(await screen(page), "services");
+    });
+  });
+
+  test("one master booked, 409 on the second, «Змінити час», Back: the second master's time step, never outside the page", async () => {
+    const slug = "wiz-c409-0896";
+    await onSalon(slug, async ({ page }) => {
+      await pickServices(page, S2, S3);
+      await page.click("#cta-services");
+      await toggleMaster(page, M1);
+      await toggleMaster(page, M2);
+      await clickAndLoadDays(page, "#cta-masters");
+      await scheduleMaster(page, 1);
+      await nextMaster(page);
+      await scheduleMaster(page, 0); // 09:00: refused for master 2
+      await page.click("#cta-time");
+      await verifyOtp(page, "501089006");
+      await page.click("#cta-confirm");
+      await page.locator("#salon-cards [data-appt]").nth(1).locator("[data-appt-change]").click();
+      await page.waitForSelector("#slots .slot");
+      await traverse(page, -1);
+      assert.equal(new URL(page.url()).pathname, `/book/s/${slug}`);
+      assert.equal(await screen(page), "time", "not a confirm card without a time");
+      assert.match(await text(page.locator("[data-screen=time] .strip")), /Ірина Мельник/);
+      // Back through every older entry of the flow, down to the profile's: no skipping here, or the page would be left.
+      for (let i = 0; i < 12 && (await page.evaluate(() => history.state?.bk)); i++) {
+        await traverse(page, -1);
+        assert.equal(new URL(page.url()).pathname, `/book/s/${slug}`, `Back ${i + 2}`);
+      }
+      assert.equal(await screen(page), "time");
+      assert.match(await text(page.locator("[data-screen=time] .strip")), /Ірина Мельник/);
+      await pickSlot(page, 3);
+      await page.click("#cta-time");
+      await page.click("#cta-confirm");
+      await page.waitForSelector("#done-list [data-done]", { state: "visible" });
+      assert.equal(callsTo(await mockLog(), "POST", `/book/s/${slug}/masters/${M2.id}/booking`).length, 2);
+      assert.equal(new URL(page.url()).pathname, `/book/s/${slug}`);
+    });
+  });
+
+  test("the pager cannot skip a master's time: «Підтвердити» on the last one opens the untimed master's step", async () => {
+    await onSalon("wiz-skip-0897", async ({ page }) => {
+      await pickServices(page, S2, S3);
+      await page.click("#cta-services");
+      await toggleMaster(page, M1);
+      await toggleMaster(page, M2);
+      await clickAndLoadDays(page, "#cta-masters");
+      await page.locator("[data-screen=date] [data-mnext]").click();
+      await scheduleMaster(page, 1);
+      await page.click("#cta-time");
+      assert.notEqual(await screen(page), "contact");
+      assert.match(await text(page.locator("[data-screen]:not([hidden]) .strip")), /Олена Бондар/);
+    });
+  });
+});
+
+describe("phase 089 D8, D9: a booked master stays as booked; a changed phone needs a new code", () => {
+  const screen = (page) => page.locator("[data-screen]:not([hidden])").getAttribute("data-screen");
+  async function traverse(page, delta) {
+    await page.evaluate((d) => history.go(d), delta);
+    await page.waitForTimeout(350);
+  }
+  /** As the real backend: once posted, that master's time is gone from the free list. */
+  async function takeAway(env, slug, master, taken) {
+    await env.context.route(`${MOCK_API}/api/v1/book/s/${slug}/masters/${master.id}/availability*`, async (route) => {
+      const res = await route.fetch();
+      const slots = await res.json();
+      return route.fulfill({ response: res, json: slots.filter((s) => !taken.includes(s.startsAt)) });
+    });
+  }
+  const onSalon = async (slug, fn) => {
+    const env = await salonPage(browser, slug);
+    try {
+      await fn(env);
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  };
+
+  test("first master booked, 409 on the second: Back never opens the booked master's day or time; confirm and done keep his booking", async () => {
+    const slug = "wiz-c409-0898";
+    await onSalon(slug, async (env) => {
+      const { page } = env;
+      const taken = [];
+      await takeAway(env, slug, M1, taken);
+      await pickServices(page, S2, S3);
+      await page.click("#cta-services");
+      await toggleMaster(page, M1);
+      await toggleMaster(page, M2);
+      await clickAndLoadDays(page, "#cta-masters");
+      await scheduleMaster(page, 1);
+      await nextMaster(page);
+      await scheduleMaster(page, 0); // 09:00: refused for master 2
+      await page.click("#cta-time");
+      await verifyOtp(page, "501089008");
+      await page.click("#cta-confirm");
+      const change = page.locator("#salon-cards [data-appt]").nth(1).locator("[data-appt-change]");
+      await change.waitFor();
+      const startsAt = callsTo(await mockLog(), "POST", `/book/s/${slug}/masters/${M1.id}/booking`)[0].body.startsAt;
+      taken.push(startsAt);
+      await change.click();
+      await page.waitForSelector("#slots .slot");
+      for (let i = 0; i < 12 && (await page.evaluate(() => history.state?.bk)); i++) {
+        await traverse(page, -1);
+        const at = await screen(page);
+        if (at === "date" || at === "time") assert.doesNotMatch(await text(page.locator(`[data-screen=${at}] .strip`)), /Олена Бондар/, `Back ${i + 1}`);
+      }
+      assert.equal(await screen(page), "time");
+      await pickSlot(page, 3);
+      await page.click("#cta-time");
+      const hhmm = startsAt.slice(11, 16);
+      assert.ok((await text(page.locator("#salon-cards [data-appt]").first())).includes(`${hhmm}–`), "the booked time on the confirm card");
+      await page.click("#cta-confirm");
+      await page.waitForSelector("#done-list [data-done]", { state: "visible" });
+      const done = page.locator("#done-list [data-done]").filter({ hasText: M1.name });
+      assert.equal(await done.count(), 1, "the first booking is on the done screen");
+      assert.ok((await text(done)).includes(`${hhmm}–`));
+      assert.equal(await done.locator(".calbtn").count() > 0, true);
+    });
+  });
+
+  test("answer dropped, Back to the time step, Forward, retry: the done card has the booked time and its calendar button", async () => {
+    const slug = "wiz-drop-0899";
+    await onSalon(slug, async (env) => {
+      const { page } = env;
+      const taken = [];
+      await takeAway(env, slug, M2, taken);
+      let n = 0;
+      await env.context.route(`${MOCK_API}/api/v1/book/s/${slug}/masters/${M2.id}/booking`, (route) => {
+        if (++n > 1) return route.fallback();
+        taken.push(route.request().postDataJSON().startsAt);
+        return route.abort("failed");
+      });
+      await pickServices(page, S3);
+      await page.click("#cta-services");
+      await toggleMaster(page, M2);
+      await clickAndLoadDays(page, "#cta-masters");
+      await scheduleMaster(page, 1);
+      await page.click("#cta-time");
+      await verifyOtp(page, "501089009");
+      await page.click("#cta-confirm");
+      await page.locator("#salon-cards [data-appt-error]:not([hidden])").waitFor();
+      for (let i = 0; i < 3; i++) await traverse(page, -1);
+      await traverse(page, 1);
+      assert.equal(await screen(page), "confirm");
+      await page.click("#cta-confirm");
+      await page.waitForSelector("#done-list [data-done]", { state: "visible" });
+      const done = page.locator("#done-list [data-done]").filter({ hasText: M2.name });
+      assert.equal(await done.count(), 1, "the booking is on the done screen");
+      assert.ok((await text(done)).includes(`${taken[0].slice(11, 16)}–`));
+      assert.equal(await done.locator(".calbtn").count() > 0, true);
+    });
+  });
+
+  /** One master, up to the confirm step, then back to the contact step. */
+  async function verifiedThenContact(page, phone) {
+    await pickServices(page, S3);
+    await page.click("#cta-services");
+    await toggleMaster(page, M2);
+    await clickAndLoadDays(page, "#cta-masters");
+    await scheduleMaster(page, 1);
+    await page.click("#cta-time");
+    await verifyOtp(page, phone);
+    await traverse(page, -2);
+    assert.equal(await screen(page), "contact");
+  }
+  const onTime = async (page) => {
+    await traverse(page, -1);
+    assert.equal(await screen(page), "time");
+    await page.waitForSelector("#slots .slot[aria-pressed=true]");
+    await page.click("#cta-time");
+  };
+  const posts = async (slug) => callsTo(await mockLog(), "POST", `/book/s/${slug}/masters/`).length;
+
+  test("the phone changed after the code: «Далі» on the time step opens the contact step, no booking", async () => {
+    const slug = "wiz-tel-0900";
+    await onSalon(slug, async ({ page }) => {
+      await verifiedThenContact(page, "501089010");
+      await page.fill("#phone", "501089110");
+      await onTime(page);
+      assert.equal(await screen(page), "contact");
+      assert.equal(await posts(slug), 0);
+    });
+  });
+
+  test("a code sent to the new number but not entered: the old number's token books nothing", async () => {
+    const slug = "wiz-tel-0901";
+    await onSalon(slug, async ({ page }) => {
+      await verifiedThenContact(page, "501089011");
+      await page.fill("#phone", "501089111");
+      await page.click("#cta-contact");
+      await page.waitForSelector("#otp", { state: "visible" });
+      await traverse(page, -1);
+      assert.equal(await screen(page), "contact");
+      await onTime(page);
+      assert.equal(await screen(page), "contact");
+      assert.equal(await posts(slug), 0);
+    });
+  });
+
+  test("the same number typed again: «Далі» goes straight to the confirm step, no new code", async () => {
+    await onSalon("wiz-tel-0902", async ({ page }) => {
+      await verifiedThenContact(page, "501089012");
+      await page.fill("#phone", "");
+      await page.type("#phone", "501089012");
+      await onTime(page);
+      assert.equal(await screen(page), "confirm");
+      assert.equal((await mockLog((e) => e.path.includes("/otp/send") && e.body?.phone === "+380501089012")).length, 1);
+    });
   });
 });
 

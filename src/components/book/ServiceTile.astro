@@ -18,8 +18,10 @@ interface Props {
   note?: string;
   /** Phase 036: disambiguates same-name services (custom name or duration); rendered « · {hint}» after the name. */
   hint?: string;
+  /** Phase 088, read-only row only: accessible name of the row's book button. Set = the button is rendered (hidden until the script shows it); `id` names the service. */
+  bookLabel?: string;
 }
-const { name, price, duration, selectable = false, id, minutes, priceFrom, filterId, checkbox = false, time, note, hint } = Astro.props;
+const { name, price, duration, selectable = false, id, minutes, priceFrom, filterId, checkbox = false, time, note, hint, bookLabel } = Astro.props;
 const Tag = checkbox ? "label" : selectable ? "button" : "div";
 ---
 
@@ -44,5 +46,7 @@ const Tag = checkbox ? "label" : selectable ? "button" : "div";
       <span class="dur t-fb muted"><Icon name="schedule" />{duration}</span>
     </span>
     {checkbox && <span class="why t-fb" hidden>{note}</span>}
-  </span>
+  </span>{bookLabel && !selectable && !checkbox && (
+    <button type="button" class="sbook" hidden data-book-service={id} aria-label={bookLabel}><span class="face"><Icon name="event-available" /></span></button>
+  )}
 </Tag>

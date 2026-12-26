@@ -325,7 +325,8 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // Re-pinned on purpose (phase 069 D13): /dlia-maistriv gets its own block with LCP 2100 ms, TEMPORARY until phase 072 restores 2000; / keeps 2000, nothing else changed.
     // Re-pinned on purpose (phase 070 D1): /dlia-kliientiv audited with its own block, LCP 2200 ms, TEMPORARY until phase 073; the index block is now /index only, nothing else changed.
     // Re-pinned on purpose (phase 073): the three TEMPORARY LCP entries (/, /dlia-maistriv, /dlia-kliientiv) are one shared (index|dlia-kliientiv|dlia-maistriv) entry at LCP 2000, other budgets identical. The lighthouse job also prints per-URL medians and uploads the reports (step pin). Re-pinned again (073 audit fix): only the _comment wording changed, no TEMPORARY word, no budget touched.
-    assert.equal(sha(read("lighthouserc.json")), "98a640ff20dac858a821387d7a1d5ec1dd9619878dc609ba3a5142f575e4bf90");
+    // Re-pinned on purpose: only the image-LCP _comment wording changed (outdated LCP figure), no value, budget or assertion touched.
+    assert.equal(sha(read("lighthouserc.json")), "cf0409f4accf0576b47254e386e9390f0802fb5ea43c1ce979a1b3eb0c844ec5");
     assert.equal(sha(read("scripts/lighthouserc-admin.json")), "34c025bc1af58476a19f13988d308b87e8681a1b088850446584fd4034de7c62");
     for (const f of ["lighthouserc.json", "scripts/lighthouserc-admin.json"]) {
       const c = JSON.parse(read(f)).ci;
@@ -356,9 +357,11 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // Re-pinned on purpose (CI pass 2): the three heavy jobs became matrices (legs selected by `if: matrix.shard == ...`), selection `if:`s on every step, per-leg `npm ci` + `npm run build`
     // (the build-once artifact is gone), lhci runs a shard config. Every original step still exists by name and command (test below); no budget, run count or spec was dropped.
     // Re-pinned on purpose (audit cycle 3): TEST_EXCLUDE gained ios-links,gen-aasa; those two static specs now run once in test:static, not per e2e leg.
-    e2e: "89e9a3969c72781dcd4dd7336be2eb9a1065eb52fb48bf36d38e533af3153108",
+    // Re-pinned on purpose (W084): TEST_EXCLUDE gained claims-needle-guard, a new contract-only spec excluded from the e2e pool (it runs in test:contract).
+    e2e: "a726534c5b5c88ea5a40b0d64f6b9553b75640cf6adc2f08679e305519cb43cc",
     e2e_booking: "d0287ac9604aba22ec5616f44b7b511f8e4d36bad0241b9374e437b4c240a0f1",
-    lighthouse: "f3bd326979dc242bd790d9e9db92462f60eabd613be167742ca5036e03d83e6b",
+    // lighthouse re-pinned on purpose: the report upload gained include-hidden-files (.lighthouseci is hidden, so nothing was uploaded).
+    lighthouse: "9a1a103b6530dfe6020fddbe37aef0539dd1beef4175cb26ae6e650ea1df5092",
   };
   for (const id of Object.keys(PINNED))
     test(`${id}: step list pinned (change it on purpose: update the pin in the same PR and say why)`, () => assert.equal(sha(stepText(id)), PINNED[id], `current ${id} step hash: ${sha(stepText(id))}`));

@@ -1,0 +1,31 @@
+---
+// Phase 091: the master link page's photo row (the app's PortfolioRail: three squares per view) and its full-screen viewer
+// (PortfolioPhotoViewer). Each photo is a link to its own file, so it works without script; the salon page keeps its own `.rail`.
+import Icon from "../Icon.astro";
+import { t } from "../../i18n/t";
+import "../../styles/book-portfolio.css";
+
+interface Props {
+  photos: string[];
+}
+const { photos } = Astro.props;
+const label = t("book.master.portfolioRail");
+---
+
+<section class="prow" aria-label={label} data-prow>
+  {photos.map((src, i) => (
+    <a class="pshot" href={src} referrerpolicy="no-referrer"><img src={src} alt={t("book.master.photoAlt", { n: i + 1 })} width="120" height="120" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></a>
+  ))}
+</section>
+{/* The script moves it to <body>, so it still shows when its tab is not the open one. */}
+<dialog class="pv" aria-label={label} data-pv data-position={t("book.master.photoPosition", { n: "{n}", total: "{total}" })}>
+  <div class="pv-bar">
+    <p class="pv-count" aria-live="polite"><span aria-hidden="true" data-pv-count></span><span class="sr-only" data-pv-spoken></span></p>
+    <button type="button" class="pv-close" aria-label={t("book.master.photoClose")} data-pv-close><Icon name="close-rounded" /></button>
+  </div>
+  <div class="pv-strip" tabindex="0" data-pv-strip></div>
+</dialog>
+
+<script>
+  import "../../scripts/booking/portfolio";
+</script>

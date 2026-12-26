@@ -196,10 +196,9 @@ jobs:
           ref: ${{ steps.refs.outputs.mobile }}
           path: beautica-mobile
           sparse-checkout: |
-            lib/core/theme
-            lib/features/booking/presentation
-            lib/l10n
-            android/app/build.gradle.kts
+            lib
+            integration_test
+            android/app
 
       - name: Token parity (CSS vs Dart)
         if: steps.mobile.outcome == 'success'
@@ -208,10 +207,6 @@ jobs:
       - name: Token parity skipped
         if: steps.mobile.outcome != 'success'
         run: echo "::warning::beautica-mobile not checkable (private?). Token parity NOT verified in CI; run node scripts/check-tokens.mjs locally."
-
-      # Factual copy ledger (docs/claims.md): every claim row points at a source line and a built anchor.
-      - name: Claims ledger
-        run: npm run check:claims
 
       # Build-output checks that need no server: CSP-safe markup, size budgets, _headers == securityHeaders.ts, rewrites.
       - name: Static build checks (CSP-safe markup, budgets, header parity)
@@ -237,6 +232,16 @@ jobs:
           sparse-checkout: |
             src/main/java/com/beautica
             src/main/resources
+
+      # Factual copy ledger (docs/claims.md): every claim row points at a source line and a built anchor. Runs after both sibling
+      # checkouts: a sibling row's `#needle` must sit on the cited line. A failed checkout skips that repo's rows with a warning.
+      - name: Claims ledger
+        run: npm run check:claims
+        env:
+          BACKEND_DIR: beautica-backend
+          MOBILE_DIR: beautica-mobile
+          REQUIRE_BACKEND: ${{ steps.backend.outcome == 'success' && '1' || '0' }}
+          REQUIRE_MOBILE: ${{ steps.mobile.outcome == 'success' && '1' || '0' }}
 
       - name: Contract - site vs backend DTOs, claim numbers, policy version, CI wiring
         if: steps.backend.outcome == 'success'
@@ -337,7 +342,7 @@ jobs:
           TEST_CONCURRENCY: "2"
           TEST_SHARD: ${{ matrix.shard == 'pool-1' && '1/2' || '2/2' }}
           TEST_SKIP: ${{ needs.changes.outputs.e2e_exclude }}
-          TEST_EXCLUDE: booking-flow.test,booking-flow-b,book-compact,book-axe,booking-privacy,book-salon-wizard,review-page,book-blocked,book-reminders,service-copy-hint,static-build,ios-links,gen-aasa,guides-content,legal-bump,privacy-telegram,privacy-client-ratings,privacy-crash-reports,legal-owner-delete,delete-request-account-identifier,app-package,build-alerts,ci-changes,ci-gate,ci-workflows,ci-safeguards,node-parity,contract-booking-api,claims-pins,booking-config,ci-wiring,reminder-channel
+          TEST_EXCLUDE: booking-flow.test,booking-flow-b,book-compact,book-axe,booking-privacy,book-salon-wizard,review-page,book-blocked,book-reminders,service-copy-hint,static-build,ios-links,gen-aasa,guides-content,legal-bump,privacy-telegram,privacy-client-ratings,privacy-crash-reports,legal-owner-delete,delete-request-account-identifier,app-package,build-alerts,ci-changes,ci-gate,ci-workflows,ci-safeguards,node-parity,contract-booking-api,claims-pins,claims-needle-guard,booking-config,ci-wiring,reminder-channel
 
       # The flow spec is split in two (phase 025): the single file ran ~273 s with its failures and sat on the 5-minute cap. Each half is ~2 min.
       - name: Tests - guest booking flow, part 1 (browser, mock backend)
@@ -532,6 +537,7 @@ jobs:
         with:
           name: lighthouse-reports-${{ matrix.shard }}
           path: .lighthouseci
+          include-hidden-files: true
           if-no-files-found: warn
           retention-days: 14
 

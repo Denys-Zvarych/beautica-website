@@ -7,7 +7,7 @@ import { gzSize } from "../scripts/lib/gzSize.mjs";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { salonPage, pickServices, toggleMaster, clickAndLoadDays, scheduleMaster } from "./helpers/salon.mjs";
-import { driveTo } from "./helpers/book.mjs";
+import { driveTo, MASTER_TAB } from "./helpers/book.mjs";
 import { bookPage, mockLog, logMark, callsTo, PNG, FAKE_TURNSTILE } from "./helpers/book.mjs";
 import { rawRequest, requireBase, BASE, ROOT } from "./helpers/env.mjs";
 
@@ -72,7 +72,7 @@ describe("first load", () => {
       await page.waitForLoadState("networkidle");
       await page.getByRole("tab", { name: "Послуги" }).click();
       await page.waitForFunction(() => document.querySelector(".ai[data-src][data-ready]"));
-      const painted = await page.locator("[data-panel='1'] .ai").first().evaluate((e) => getComputedStyle(e).maskImage);
+      const painted = await page.locator(`[data-panel='${MASTER_TAB.services}'] .ai`).first().evaluate((e) => getComputedStyle(e).maskImage);
       assert.match(painted, /category_nail_service\.svg/);
       assert.ok(await page.locator(".rstar svg").count() >= 2, "inline star");
     } finally {
@@ -156,11 +156,11 @@ describe("no JavaScript", () => {
   test("category icons are in the page for visitors without script (<noscript>); with script they come from data-src after load", async () => {
     const env = await bookPage(browser, "oksana-ab12", { js: false });
     try {
-      const icon = await env.page.locator("[data-panel='1'] .cat .ico .ai:not([data-src])").first().evaluate((e) => ({ mask: getComputedStyle(e).maskImage, vis: getComputedStyle(e).visibility, w: e.getBoundingClientRect().width }));
+      const icon = await env.page.locator(`[data-panel='${MASTER_TAB.services}'] .cat .ico .ai:not([data-src])`).first().evaluate((e) => ({ mask: getComputedStyle(e).maskImage, vis: getComputedStyle(e).visibility, w: e.getBoundingClientRect().width }));
       assert.match(icon.mask, /category_nail_service\.svg/);
       assert.equal(icon.vis, "visible");
       assert.ok(icon.w > 0);
-      assert.equal(await env.page.locator("[data-panel='1'] .ai[data-src]").first().evaluate((e) => getComputedStyle(e).visibility), "hidden", "the deferred copy stays hidden without script");
+      assert.equal(await env.page.locator(`[data-panel='${MASTER_TAB.services}'] .ai[data-src]`).first().evaluate((e) => getComputedStyle(e).visibility), "hidden", "the deferred copy stays hidden without script");
     } finally {
       await env.context.close();
     }
@@ -248,6 +248,35 @@ describe("JS budget: before intent and after a full walk", () => {
 // gzSize (the phase notes record 3807 B from another measurement); the feature moved its code into the lazy icon-probe / icons-remote chunks, so main.js
 // may not exceed the dev figure. Lower it when main.js shrinks; do not raise it: put new code in a chunk.
 const MAIN_JS_DEV_GZ = 3822;
+// Phase 091 D8: the photo row's own script (loads with the master page) and the viewer (loads on intent).
+describe("photo viewer scripts", () => {
+  for (const [name, pattern, limit] of [["row script", /^PortfolioRow\.astro.*\.js$/, 0.9], ["viewer", /^photo-viewer\.[\w-]+\.js$/, 2.5]]) {
+    test(`${name} <= ${limit} KB gz`, () => {
+      const dir = join(ROOT, "dist/client/_astro");
+      const files = readdirSync(dir).filter((f) => pattern.test(f));
+      assert.equal(files.length, 1, `${name}: ${files.join(", ")}`);
+      const size = gzSize(readFileSync(join(dir, files[0])));
+      console.log(`${name}: ${size} B gz`);
+      assert.ok(size <= limit * 1024, `${files[0]} is ${size} B gz`);
+    });
+  }
+  test("the viewer is not fetched at load, only on intent", async () => {
+    const env = await bookPage(browser, "oksana-ab12");
+    try {
+      const got = [];
+      env.page.on("request", (r) => got.push(r.url()));
+      await env.page.reload({ waitUntil: "networkidle" });
+      assert.equal(got.some((u) => /\/_astro\/photo-viewer\./.test(u)), false);
+      await env.page.getByRole("tab", { name: "Портфоліо" }).click();
+      const file = env.page.waitForResponse((r) => /\/_astro\/photo-viewer\./.test(r.url()));
+      await env.page.locator("[data-prow] a").first().dispatchEvent("pointerover");
+      await file;
+    } finally {
+      await env.context.close();
+    }
+  });
+});
+
 describe("main.js gz size vs the dev baseline", () => {
   test(`dist main.js <= ${MAIN_JS_DEV_GZ} B gz`, () => {
     const dir = join(ROOT, "dist/client/_astro");

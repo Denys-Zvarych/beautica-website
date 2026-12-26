@@ -30,10 +30,17 @@ describe("axe: master and salon pages, every tab", () => {
       const env = await bookPage(browser, "oksana-ab12", { width });
       try {
         await env.page.waitForSelector("[role=tablist]");
-        for (const tab of ["Про майстра", "Послуги", "Відгуки"]) {
+        for (const tab of ["Про себе", "Портфоліо", "Послуги", "Відгуки"]) {
           await env.page.getByRole("tab", { name: tab }).click();
           await sweep(env.page, `master ${tab} @${width}`);
         }
+        await env.page.getByRole("tab", { name: "Портфоліо" }).click();
+        await env.page.locator("[data-prow] a").nth(1).click();
+        await env.page.waitForSelector("dialog[data-pv][open]");
+        await sweep(env.page, `master photo viewer @${width}`);
+        await env.page.keyboard.press("Escape");
+        await env.page.waitForFunction(() => !history.state?.pv);
+        await env.page.getByRole("tab", { name: "Відгуки" }).click();
         await env.page.locator("[data-sortmenu] summary").click();
         await sweep(env.page, `master sort menu open @${width}`);
       } finally {
@@ -57,6 +64,10 @@ describe("axe: master and salon pages, every tab", () => {
         const env = await bookPage(browser, null, { path, width, js });
         try {
           await sweep(env.page, `${path} @${width}`);
+          if (path === "/book/sparse-0001") {
+            await env.page.getByRole("tab", { name: "Портфоліо" }).click();
+            await sweep(env.page, `${path} Портфоліо @${width}`);
+          }
         } finally {
           await env.context.close();
         }
