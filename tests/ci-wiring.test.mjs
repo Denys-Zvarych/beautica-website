@@ -2,8 +2,10 @@
 // time limit are regressions of the safety net itself. Reads .github/workflows/ci.yml, package.json, lighthouserc.json, scripts/.
 import { test, describe } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { tmpdir } from "node:os";
+import { delimiter, join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { ROOT } from "./helpers/env.mjs";
 
@@ -331,4 +333,42 @@ describe("phase 073: one shared image-LCP assertion at 2000 ms, no TEMPORARY lef
     assert.ok(s, "no lhci-medians step in the lighthouse job");
     assert.match(s.text, /if: always\(\)/);
   });
+});
+
+// Phase 087: check-admin.mjs is run for real in a temp dir; the harness, check-responsive, check-axe and `npx` are stubs that log their calls.
+describe("check-admin Lighthouse warm-up", () => {
+  const gate = (group, { warm = 0, autorun = 0, args = [] } = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), "check-admin-"));
+    try {
+      mkdirSync(join(dir, "scripts"));
+      writeFileSync(join(dir, "scripts/render-admin.mjs"), `import { createServer } from "node:http";\ncreateServer((q, r) => r.end()).listen(Number(process.argv[3]), "127.0.0.1");\n`);
+      for (const f of ["check-responsive.mjs", "check-axe.mjs"]) writeFileSync(join(dir, "scripts", f), "");
+      writeFileSync(join(dir, "npx"), `#!${process.execPath}\nconst a = process.argv.slice(2);\nrequire("node:fs").appendFileSync(${JSON.stringify(join(dir, "calls"))}, JSON.stringify(a) + "\\n");\nprocess.exit(a.includes("collect") ? ${warm} : ${autorun});\n`, { mode: 0o755 });
+      const r = spawnSync(process.execPath, [join(ROOT, "scripts/check-admin.mjs"), "--group", group, ...args], { cwd: dir, encoding: "utf8", timeout: 30_000, env: { ...process.env, PATH: `${dir}${delimiter}${process.env.PATH}` } });
+      const calls = existsSync(join(dir, "calls")) ? readFileSync(join(dir, "calls"), "utf8").trim().split("\n").map((l) => JSON.parse(l)) : [];
+      return { status: r.status, stderr: r.stderr, calls };
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const pathOf = (arg) => arg.slice(arg.indexOf("=") + 1).replace(/^http:\/\/127\.0\.0\.1:\d+/, "");
+  for (const [group, pages] of [["sample", ["/admin", "/admin/requests", "/admin/catalog"]], ["large", ["/admin/requests", "/admin/catalog", "/admin/catalog?open=GEN_0001"]]])
+    test(`${group}: one 1-run collect on the first page, then autorun with all pages`, () => {
+      const { status, calls } = gate(group);
+      assert.equal(status, 0);
+      assert.deepEqual(calls.map((c) => c[2]), ["collect", "autorun"]);
+      const [warm, auto] = calls;
+      assert.ok(warm.includes("--numberOfRuns=1") && warm.includes("--config=scripts/lighthouserc-admin.json"));
+      assert.deepEqual(warm.filter((a) => a.startsWith("--url=")).map(pathOf), [pages[0]]);
+      assert.deepEqual(auto.filter((a) => a.startsWith("--collect.url=")).map(pathOf), pages);
+      assert.equal(warm.at(-1).slice("--url=".length), auto.find((a) => a.startsWith("--collect.url=")).slice("--collect.url=".length));
+    });
+  test("a failing warm-up warns and the gate still passes when autorun passes", () => {
+    const { status, stderr } = gate("large", { warm: 1 });
+    assert.equal(status, 0);
+    assert.match(stderr, /WARN warm-up/);
+  });
+  test("a failing autorun fails the gate, after a good or a failed warm-up", () => {
+    assert.equal(gate("large", { autorun: 1 }).status, 1);
+    assert.equal(gate("large", { warm: 1, autorun: 1 }).status, 1);
+  });
+  test("--no-lighthouse runs no warm-up", () => assert.deepEqual(gate("large", { args: ["--no-lighthouse"] }).calls, []));
 });
