@@ -7,10 +7,10 @@ import { formatDuration, formatRating, pluralRecords } from "../../lib/booking/f
 import { categoryIconFor, remoteIconFor, type CategoryIcons } from "../../lib/categoryIcon";
 import type { SalonInfo } from "../../lib/booking/types";
 import { hydrateIcons } from "./icons";
-import { cleanComment } from "../../lib/booking/text.ts";
+import { cleanComment, typingComment } from "../../lib/booking/text.ts";
 import { done as doneIcon, errorOutline, person } from "../../lib/icons/materialPaths";
 import { cancelPath, cancelToken, createBooking, type BookingCreated, type Fail, type Slot, type TelegramAvailability } from "./api";
-import { clearMarker, createLedger, mayExist, readMarker, saveMarker } from "./uncertain";
+import { createLedger, markPending, mayExist } from "./uncertain";
 import { track } from "../track";
 import { showBookingUrl } from "./booking-url";
 import { firstWithToken, mountReminders } from "./reminder-channel";
@@ -72,6 +72,8 @@ export interface Core {
   whenLabel: (day: string, slot: Slot) => string;
   /** Forget the cached free times (after any booking attempt). */
   invalidateSlots: () => void;
+  trackFail: (fail: Fail) => void;
+  failText: (fail: Fail) => string;
   name: () => string;
   surname: () => string;
   salonName: string;
@@ -303,14 +305,20 @@ export function createSalon(core: Core, info: SalonInfo) {
     lastFocus = "";
   }
 
-  /** «Далі» on the masters step: freezes the assignment into one group per master and starts at the first master's date. */
-  function commit(): boolean {
+  /** One group per chosen master for the current choice, or null while a service has no master. */
+  function build(): Group[] | null {
     const pickedNow = picked();
-    if (!pickedNow.length || pickedNow.some((s) => !effective(s.id))) return false;
-    plan = eligible()
+    if (!pickedNow.length || pickedNow.some((s) => !effective(s.id))) return null;
+    return eligible()
       .filter((m) => pm.has(m.id))
       .map((m) => ({ masterId: m.id, name: m.name, services: pickedNow.filter((s) => effective(s.id) === m.id) }))
       .filter((g) => g.services.length);
+  }
+  /** «Далі» on the masters step: freezes the assignment and starts at the first master's date. */
+  function commit(): boolean {
+    const next = build();
+    if (!next) return false;
+    plan = next;
     // A master whose service set did not change keeps the day and time already chosen; anything else starts clean.
     for (const [id, v] of [...sched]) if (!plan.some((g) => g.masterId === id && sigOf(g) === v.sig)) sched.delete(id);
     for (const id of [...comments.keys()]) if (!plan.some((g) => g.masterId === id)) comments.delete(id);
@@ -376,8 +384,28 @@ export function createSalon(core: Core, info: SalonInfo) {
   }
 
   // ------------------------------------------------------------------ confirm: one card per master
-  const slotOf = (g: Group): Slot | null => uncertain.get(g.masterId)?.slot ?? (g.masterId === plan[mi]?.masterId ? st.slot : sched.get(g.masterId)?.slot) ?? null;
-  const dayOf = (g: Group): string | null => uncertain.get(g.masterId)?.day ?? (g.masterId === plan[mi]?.masterId ? st.day : sched.get(g.masterId)?.day) ?? null;
+  /** The day and time of one master: the frozen ones, the open page's, or the saved ones. */
+  const chosenOf = (g: Group) => uncertain.get(g.masterId) ?? (g.masterId === plan[mi]?.masterId ? st : sched.get(g.masterId));
+  const slotOf = (g: Group): Slot | null => chosenOf(g)?.slot ?? null;
+  const dayOf = (g: Group): string | null => chosenOf(g)?.day ?? null;
+  /** May this step (past the services) open? Later steps need the plan to still match the picked services and masters; the last three a time for every master. */
+  function ready(step: string): boolean {
+    if (step === "masters") return !!picked().length;
+    // An assignment id belongs to one master, so the ids per group also say which masters, in which order.
+    const key = (p: Group[] | null) => p?.map(sigOf).join(";");
+    if (key(build()) !== key(plan)) return false;
+    return step === "date" || step === "time" || plan.every(slotOf);
+  }
+  /** Opens (as the current one) the first master still to be booked who has no time; false when there is none. */
+  function openUntimed(): boolean {
+    const i = plan.findIndex((g) => !results.get(g.masterId)?.ok && !slotOf(g));
+    if (i >= 0) setMaster(i);
+    return i >= 0;
+  }
+  const settled = (): boolean => {
+    const id = plan[mi]?.masterId ?? "";
+    return !!results.get(id)?.ok || uncertain.has(id);
+  };
   const card = (id: string): HTMLElement | null => core.root.querySelector<HTMLElement>(`[data-appt="${CSS.escape(id)}"]`);
   const cardError = (a: HTMLElement, msg: string | null): void => {
     a.querySelector<HTMLElement>("[data-appt-error]")!.hidden = !msg;
@@ -404,7 +432,7 @@ export function createSalon(core: Core, info: SalonInfo) {
       label.htmlFor = text.id;
       text.value = comments.get(g.masterId) ?? "";
       text.addEventListener("input", () => {
-        const clean = text.value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+        const clean = typingComment(text.value);
         if (clean !== text.value) text.value = clean;
         comments.set(g.masterId, text.value);
       });
@@ -429,8 +457,6 @@ export function createSalon(core: Core, info: SalonInfo) {
     $("#submit-error").hidden = true;
   }
 
-  const failText = (fail: Fail): string => (fail === "provider-unavailable" ? S.blockedSalon! : fail === "conflict" ? S.conflict! : fail === "validation" ? S.invalid! : fail === "rate-limited" ? S.limit! : fail === "unavailable" ? fmt(S.unavailable!, { email: S.supportEmail! }) : S.error!);
-
   /** One POST per master, in order, with the same guest token. Stops at the first failure; masters already booked stay booked. */
   async function submit(btn: HTMLButtonElement): Promise<void> {
     if (st.busy) return;
@@ -451,12 +477,13 @@ export function createSalon(core: Core, info: SalonInfo) {
         break;
       }
       const prior = uncertain.has(g.masterId);
+      // Saved before the request, so it survives a reload (no personal data): master id, slot start, a label of the time and the master.
+      const settle = markPending("salon", core.slug, { masterId: g.masterId, slotStartIso: slot.startsAt, label: `${core.whenLabel(dayOf(g) ?? "", slot)}, ${g.name}` });
       const r = await createBooking(core.api, core.slug, st.guestToken, { serviceIds: idsOf(g), startsAt: slot.startsAt, name: core.name(), surname: core.surname(), policyVersion: core.policy, clientComment: cleanComment(comments.get(g.masterId) ?? "") }, g.masterId);
+      settle(r, prior);
       core.invalidateSlots();
       if (r.ok) {
         uncertain.delete(g.masterId);
-        const mk = readMarker("salon", core.slug);
-        if (!mk || mk.masterId === g.masterId) clearMarker("salon", core.slug);
         results.set(g.masterId, r);
         st.partial = true;
         core.lockContact();
@@ -465,7 +492,7 @@ export function createSalon(core: Core, info: SalonInfo) {
         a.querySelector<HTMLElement>("[data-appt-ok]")!.hidden = false;
         continue;
       }
-      track("booking_error", { code: r.fail === "conflict" ? 409 : r.fail === "rate-limited" ? 429 : r.fail === "unavailable" ? 503 : r.fail === "provider-unavailable" ? "blocked" : "other" });
+      core.trackFail(r.fail);
       stopped = true;
       if (r.fail === "unauthorized") {
         st.guestToken = null;
@@ -475,16 +502,12 @@ export function createSalon(core: Core, info: SalonInfo) {
       // A dropped connection or an unreadable answer may still have created the booking; so may an earlier such attempt that this one
       // now meets with a 409 («probably booked by you»). Never offer another time for that master.
       if (mayExist(r, prior)) {
-        if (!prior) {
-          uncertain.set(g.masterId, { slot, day: dayOf(g) ?? "" });
-          // Survives a reload (no personal data): master id, slot start, a label of the time and the master.
-          saveMarker("salon", core.slug, { masterId: g.masterId, slotStartIso: slot.startsAt, label: `${core.whenLabel(dayOf(g) ?? "", slot)}, ${g.name}` });
-        }
+        if (!prior) uncertain.set(g.masterId, { slot, day: dayOf(g) ?? "" });
         st.partial = true; // freezes the way back (only confirm, time and date stay reachable) and the contact fields
         core.lockContact();
         cardError(a, fmt(S.uncertain!, { master: g.name }));
       } else {
-        cardError(a, r.fail === "provider-unavailable" ? failText(r.fail) : `${fmt(S.failedFor!, { master: g.name })} ${failText(r.fail)}`);
+        cardError(a, r.fail === "provider-unavailable" ? core.failText(r.fail) : `${fmt(S.failedFor!, { master: g.name })} ${core.failText(r.fail)}`);
         if (r.fail === "conflict") a.querySelector<HTMLElement>("[data-appt-change]")!.hidden = false;
         // A rejected request will not succeed by repeating it: drop the token, the next try verifies the phone again.
         if (r.fail === "validation" || r.fail === "not-found") st.guestToken = null;
@@ -544,6 +567,9 @@ export function createSalon(core: Core, info: SalonInfo) {
   return {
     renderMasters,
     commit,
+    ready,
+    openUntimed,
+    settled,
     services: (): Svc[] => plan[mi]?.services ?? [],
     masterId: (): string | undefined => plan[mi]?.masterId,
     apiIds: (): string[] => (plan[mi] ? idsOf(plan[mi]!) : []),

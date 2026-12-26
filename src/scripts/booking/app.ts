@@ -11,9 +11,9 @@ import { closeRounded, errorOutline, eventAvailable, expandMoreRounded, schedule
 import { track } from "../track";
 import { mountReminders } from "./reminder-channel";
 import { hydrateIcons } from "./icons";
-import { cleanComment, cleanName, typingName } from "../../lib/booking/text.ts";
+import { cleanComment, cleanName, typingComment, typingName } from "../../lib/booking/text.ts";
 import type { Core, RecapView, SalonFlow, Svc } from "./salon";
-import { clearMarker, createLedger, mayExist, saveMarker } from "./uncertain";
+import { createLedger, markPending, mayExist } from "./uncertain";
 import type { SalonInfo } from "../../lib/booking/types";
 import { el, lrow } from "./recap-row";
 import { showBookingUrl } from "./booking-url";
@@ -130,12 +130,18 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
   // The salon wizard repeats date / time once per master: the master index travels in the history state with the step.
   const mIndex = () => salon?.index() ?? 0;
   function go(step: Step, push = true): void {
+    // Salon: contact and confirm never open while a master still to be booked has no time (the pager can skip one): their time step opens instead.
+    if ((step === "contact" || step === "confirm") && salon?.openUntimed()) step = "time";
+    // A changed number needs its own code. Checked here, not on each keystroke: the same number typed again keeps the token.
+    else if (step === "confirm" && e164() !== st.phone) step = "contact";
     if (push && (history.state?.bk !== step || (history.state?.mi ?? 0) !== mIndex())) history.pushState({ bk: step, mi: mIndex() }, "", location.href);
     show(step);
     onEnter(step);
   }
   /** A booking request is running (master link or salon wizard): Back does nothing until it is answered (phase 088 D14). No redraw: submit() is writing to the cards. */
-  const sending = () => st.busy && st.step === "confirm";
+  const sending = () => $("#cta-confirm").hasAttribute("aria-busy"); // set for the booking request only, not for an SMS code request
+  /** May this step open with the current choice? Contact, code and confirm need a chosen time for the current services. */
+  const ready = (step: Step): boolean => step === "profile" || step === "services" || ((step !== "otp" && step !== "confirm") || e164() === st.phone) && (salon ? salon.ready(step) : !!st.picked.size && (step === "date" || step === "time" || !!st.slot));
   window.addEventListener("popstate", (e) => {
     if (st.done) return void go("done", false); // a finished booking never returns to a step that could submit again
     if (sending()) return;
@@ -143,9 +149,11 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     // Some masters are booked already: only their still-open time pages and the confirm step stay reachable (nothing is booked twice).
     if (st.partial && !["confirm", "date", "time"].includes(step)) step = "confirm";
     if (st.frozen) step = "confirm"; // a request of unknown outcome: no other time can be picked, nothing else to go back to
+    // A step that is no longer valid is skipped (the profile always is valid). Never once something is booked or may be: older entries all mean «confirm» there.
+    if (!st.partial && !st.frozen && !ready(step)) return history.back();
     if (salon && typeof e.state?.mi === "number") salon.setMaster(e.state.mi);
-    show(step);
-    onEnter(step);
+    if (salon?.settled()) step = "confirm";
+    go(step, false);
   });
   // A reload keeps history.state but not the in-memory choices: always restart on the profile.
   if (history.state?.bk) history.replaceState(null, "", location.href);
@@ -384,6 +392,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
   const view = (id: string, on: boolean) => ($(id).hidden = !on);
   const slotCache = new Map<string, { at: number; slots: Slot[] }>();
   const SLOT_TTL_MS = 60_000;
+  let slotsCall = 0;
   async function loadSlots(conflict = false): Promise<void> {
     if (conflict) invalidateAvailability(); // a 409 says the cached lists were wrong
     if (!st.day) return go("date", false);
@@ -395,11 +404,12 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     renderShelf("time");
     // The free times of a day are kept for a minute per (master, services, day): paging between masters or back to the date does not refetch.
     const cacheKey = `${daysKey()}|${st.day}`;
+    const call = ++slotsCall;
     const hit = slotCache.get(cacheKey);
     const fresh = !!hit && Date.now() - hit.at < SLOT_TTL_MS; // an expired entry is refetched and then replaced
     const r: Result<Slot[]> = fresh ? { ok: true, data: hit!.slots } : await getAvailability(api, slug, st.day, apiIds(), salon?.masterId());
     if (r.ok && !fresh) slotCache.set(cacheKey, { at: Date.now(), slots: r.data });
-    if (st.step !== "time") return;
+    if (st.step !== "time" || call !== slotsCall) return; // only the newest call may draw: another day, service set, master or an older try
     view("#time-loading", false);
     if (!r.ok) {
       view("#time-error", true);
@@ -460,7 +470,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
   // The master link has one note field; the salon wizard has one per master card (built by salon.ts), so there is none here.
   const comment = document.querySelector<HTMLTextAreaElement>("#comment");
   comment?.addEventListener("input", () => {
-    const clean = comment.value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, "");
+    const clean = typingComment(comment.value);
     if (clean !== comment.value) comment.value = clean;
   });
   let prevDigits = "";
@@ -472,6 +482,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     prevDigits = digits;
     phone.value = digits ? formatPhoneGrouped(digits) : "";
   });
+  const e164 = () => `+380${nationalDigits(phone.value)}`;
   const phoneOk = () => nationalDigits(phone.value).length === 9;
   function setError(id: string, message: string | null): void {
     const field = $(`#f-${id}`);
@@ -548,13 +559,13 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     view("#turn-err", false);
     hideBanners();
     busy(btn, true);
-    const phoneE164 = `+380${nationalDigits(phone.value)}`;
+    const phoneE164 = e164();
     const tk = await turnstileToken();
     if (!tk.ok) {
       busy(btn, false);
       dropKeyboard();
       $("#turn-err .t-fb").textContent = S.turnstileErr;
-      if (from === "otp") go("contact", false);
+      if (from === "otp" && ready("contact")) go("contact", false);
       view("#turn-err", true);
       return;
     }
@@ -577,11 +588,14 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
       failBanner("cb", r.fail);
       return;
     }
+    if (phoneE164 !== st.phone) st.guestToken = null; // the token always belongs to st.phone
     st.phone = phoneE164;
     track("otp_requested");
     startCooldown();
     if (from === "contact") {
-      go("otp"); // onEnter("otp") moves focus from the proxy to #otp-input (iOS keeps the keyboard when focus moves input to input)
+      // The choice may have changed while the request ran (browser Back): then the guest stays where they are.
+      if (ready("otp")) go("otp"); // onEnter("otp") moves focus from the proxy to #otp-input (iOS keeps the keyboard when focus moves input to input)
+      else dropKeyboard();
     }
     startWebOtp();
   }
@@ -760,12 +774,13 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     busy(btn, true);
     const slot = unsure.get("")?.slot ?? st.slot; // after a request of unknown outcome only the SAME slot is ever sent again
     void calendarReady();
+    const settle = markPending("master", slug, { slotStartIso: slot.startsAt, label: whenLabel(kyivDay(slot.startsAt), slot) }); // no personal data
     const r = await createBooking(api, slug, st.guestToken, { serviceIds: chosen().map((s) => s.id), startsAt: slot.startsAt, name: cleanName(name.value), surname: cleanName(surname.value), policyVersion: policy, clientComment: cleanComment(comment!.value) });
     busy(btn, false);
+    settle(r, unsure.has(""));
     invalidateAvailability();
     if (!r.ok) return void bookingFailed(r, slot);
     unsure.delete("");
-    clearMarker("master", slug);
     st.done = true;
     st.guestToken = null;
     await calendarReady();
@@ -787,15 +802,14 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     $("#submit-error-text").textContent = fmt(S.uncertain, { master: masterName });
     view("#submit-error", true);
   }
+  const trackFail = (fail: Fail): void => track("booking_error", { code: fail === "conflict" ? 409 : fail === "rate-limited" ? 429 : fail === "unavailable" ? 503 : fail === "provider-unavailable" ? "blocked" : "other" });
+  const failText = (fail: Fail): string => (fail === "provider-unavailable" ? (salon ? S.blockedSalon : S.blockedMaster) : fail === "conflict" ? S.conflict : fail === "validation" ? S.invalid : fail === "rate-limited" ? S.limit : fail === "unavailable" ? fmt(S.unavailable, { email: S.supportEmail }) : S.error);
   function bookingFailed(r: { fail: Fail; status?: number }, slot: Slot): void {
     const fail = r.fail;
-    track("booking_error", { code: fail === "conflict" ? 409 : fail === "rate-limited" ? 429 : fail === "unavailable" ? 503 : fail === "provider-unavailable" ? "blocked" : "other" });
+    trackFail(fail);
     // A dropped answer / 502 / 504 (or any failure of the resend after one, e.g. 409 «probably booked by you»): never offer another time.
     if (mayExist(r, unsure.has(""))) {
-      if (!unsure.has("")) {
-        unsure.set("", { slot, day: st.day ?? "" });
-        saveMarker("master", slug, { slotStartIso: slot.startsAt, label: whenLabel(st.day ?? kyivDay(slot.startsAt), slot) }); // survives a reload (no personal data)
-      }
+      if (!unsure.has("")) unsure.set("", { slot, day: st.day ?? "" });
       return showUncertain();
     }
     if (fail === "conflict") {
@@ -805,8 +819,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
       return;
     }
     if (fail === "unauthorized") return sessionExpired();
-    const msg = fail === "provider-unavailable" ? S.blockedMaster : fail === "validation" ? S.invalid : fail === "rate-limited" ? S.limit : fail === "unavailable" ? fmt(S.unavailable, { email: S.supportEmail }) : S.error;
-    $("#submit-error-text").textContent = msg;
+    $("#submit-error-text").textContent = failText(fail);
     view("#submit-error", true);
   }
   // The guest token is a bearer credential: it does not survive the page being hidden (tab closed, navigation, bfcache).
@@ -860,6 +873,8 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
       lockContact,
       whenLabel,
       invalidateSlots: invalidateAvailability,
+      trackFail,
+      failText,
     };
     salon = salonMod!.createSalon(core, salonInfo!);
   }
