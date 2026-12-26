@@ -14,6 +14,7 @@ import { t } from "../../i18n/t";
 import { formatDuration, formatPriceFrom, formatRating, groupByCategory, streetLine, type ReviewSort } from "../../lib/booking/format";
 import type { MasterInfo, ReviewItem } from "../../lib/booking/types";
 import { serviceNameHints } from "../../lib/booking/serviceHint.ts";
+import "../../styles/book-row-button.css"; // phase 088: the service-row button exists on this page only
 
 interface Props {
   info: MasterInfo;
@@ -135,9 +136,13 @@ const canBook = info.bookable && info.services.length > 0;
         <div class="tabpanel" id="panel-1" data-panel="1">
           <h2 class="sr-only">{t("book.master.servicesLabel")}</h2>
           {
-            groups.map((g) => (
-              <CategoryGroup name={g.name} categoryKey={g.key || null} icons={icons} count={g.items.length} open={false}>
-                {g.items.map((sv) => <ServiceTile name={sv.name} price={formatPriceFrom(sv.priceFrom)} duration={formatDuration(sv.durationMinutes)} hint={hints.get(sv.id)} />)}
+            groups.map((g, i) => (
+              <CategoryGroup name={g.name} categoryKey={g.key || null} icons={icons} count={g.items.length} open={i === 0} wrapName>
+                {g.items.map((sv) => {
+                  const hint = hints.get(sv.id);
+                  const service = hint ? `${sv.name} · ${hint}` : sv.name;
+                  return <ServiceTile id={sv.id} name={sv.name} price={formatPriceFrom(sv.priceFrom)} duration={formatDuration(sv.durationMinutes)} hint={hint} bookLabel={canBook ? t("book.master.bookService", { service }) : undefined} />;
+                })}
               </CategoryGroup>
             ))
           }
@@ -155,7 +160,7 @@ const canBook = info.bookable && info.services.length > 0;
       <div class="shelf">
         {/* <noscript>: with script the note is not rendered at all (its Latin word «JavaScript» made the browser download the whole Latin font just to be hidden a moment later). */}
         <noscript><p class="t-body centered nojs" data-nojs>{t("book.master.noJs")}</p></noscript>
-        <div class="js-only" hidden data-book-cta>
+        <div class="js-only" hidden data-book-cta data-error={t("book.notice.unavailable.text")}>
           <CtaButton type="button" id="book-cta" icon="add">{t("book.master.cta")}</CtaButton>
         </div>
       </div>

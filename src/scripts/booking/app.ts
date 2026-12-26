@@ -35,7 +35,7 @@ function icon(path: string, stroke = false): string {
  * Salon link: the page carries none of it; the steps are the static fragment /book-steps/salon and the catalogue / masters come from the
  * salon info, both fetched here (in parallel with the wizard module). Rejects when they cannot be loaded.
  */
-export async function initBooking(root: HTMLElement): Promise<{ open(): void }> {
+export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?: string): void }> {
   const api = root.dataset.api ?? "";
   const slug = root.dataset.slug ?? "";
   const salonMode = root.dataset.mode === "salon";
@@ -112,11 +112,17 @@ export async function initBooking(root: HTMLElement): Promise<{ open(): void }> 
 
   // ------------------------------------------------------------------ navigation
   const screens = $$("[data-screen]", root);
+  /** The service row button the flow was opened from: the profile returns to it (phase 088). */
+  let returnTo: HTMLElement | null = null;
   function show(step: Step): void {
     st.step = step;
     if (step !== "otp") stopWebOtp();
     for (const s of screens) s.hidden = s.dataset.screen !== step;
     window.scrollTo(0, 0);
+    if (step === "profile" && returnTo) {
+      returnTo.scrollIntoView({ block: "center" });
+      returnTo.focus({ preventScroll: true });
+    }
     const heading = $<HTMLElement>("[data-step-heading]", screens.find((s) => s.dataset.screen === step)!);
     // Moved to the step heading so a screen reader announces the new step (the heading has tabindex -1).
     if (step !== "profile" && heading) heading.focus({ preventScroll: true });
@@ -128,8 +134,11 @@ export async function initBooking(root: HTMLElement): Promise<{ open(): void }> 
     show(step);
     onEnter(step);
   }
+  /** A booking request is running (master link or salon wizard): Back does nothing until it is answered (phase 088 D14). No redraw: submit() is writing to the cards. */
+  const sending = () => st.busy && st.step === "confirm";
   window.addEventListener("popstate", (e) => {
     if (st.done) return void go("done", false); // a finished booking never returns to a step that could submit again
+    if (sending()) return;
     let step = (e.state?.bk as Step | undefined) ?? "profile";
     // Some masters are booked already: only their still-open time pages and the confirm step stay reachable (nothing is booked twice).
     if (st.partial && !["confirm", "date", "time"].includes(step)) step = "confirm";
@@ -140,7 +149,11 @@ export async function initBooking(root: HTMLElement): Promise<{ open(): void }> 
   });
   // A reload keeps history.state but not the in-memory choices: always restart on the profile.
   if (history.state?.bk) history.replaceState(null, "", location.href);
-  for (const b of $$("[data-back]", root)) b.addEventListener("click", () => (history.state?.bk ? history.back() : go("profile", false)));
+  for (const b of $$("[data-back]", root)) b.addEventListener("click", () => {
+    if (sending()) return;
+    if (history.state?.bk) history.back();
+    else go("profile", false);
+  });
 
   function onEnter(step: Step): void {
     if (step === "services") renderShelf("services");
@@ -850,5 +863,23 @@ export async function initBooking(root: HTMLElement): Promise<{ open(): void }> 
     };
     salon = salonMod!.createSalon(core, salonInfo!);
   }
-  return { open: () => go("services") };
+  /** Opens the flow. A service row (phase 088) is a fresh start with only that service, straight at the calendar. */
+  function open(serviceId?: string): void {
+    if (st.step !== "profile") return; // double tap, two rows, row + bottom button: the first wins
+    returnTo = serviceId ? $(`[data-book-service="${CSS.escape(serviceId)}"]`, root) : null;
+    if (!services.some((s) => s.id === serviceId)) return go("services");
+    if (st.busy) return; // an SMS code request is still running: its answer opens the code step for the current choice
+    st.picked = new Set([serviceId!]);
+    for (const tile of $$("#svc-list [data-id]")) tile.setAttribute("aria-pressed", String(tile.dataset.id === serviceId));
+    $("#cap-note").hidden = true;
+    syncBadges();
+    st.slot = null;
+    st.slots = [];
+    st.day = null;
+    st.month = 0;
+    track("service_selected", { count: 1 });
+    history.pushState({ bk: "services", mi: 0 }, "", location.href); // not shown: Back from the date step lands on the picker
+    go("date");
+  }
+  return { open };
 }

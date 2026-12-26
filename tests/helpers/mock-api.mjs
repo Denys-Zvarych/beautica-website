@@ -119,6 +119,13 @@ export const DUP_SVC = [
   { id: "a2222222-2222-4222-8222-222222222222", name: "Класичний масаж", durationMinutes: 90, priceFrom: 700, category: "NAIL_SERVICE" },
   { id: "a3333333-3333-4333-8333-333333333333", name: "Корекція брів", durationMinutes: 30, priceFrom: 250, category: "BROWS" },
 ];
+// Phase 088: one long category name, service names of growing length (some of them re-wrap if the row loses the button's width) and one unbroken word.
+export const LONG_CATS = CATS.map((c) => (c.key === "NAIL_SERVICE" ? { ...c, name: "Нігтьовий сервіс та комплексний відновлювальний догляд за руками і стопами" } : c));
+const LONG_WORDS = "Манікюр з укріпленням нігтьової пластини гелем та покриттям гель лак і дизайном на всі десять пальців".split(" ");
+export const LONG_SVC = [
+  ...Array.from({ length: LONG_WORDS.length - 1 }, (_, i) => LONG_WORDS.slice(0, i + 2).join(" ")),
+  "Суперультрамегадовготривалевідновлювальнезміцненнянігтів",
+].map((name, i) => ({ id: `b88${String(i).padStart(5, "0")}-1111-4111-8111-111111111111`, name, durationMinutes: 60, priceFrom: 500, category: "NAIL_SERVICE" }));
 const wizBooked = new Set();
 const reviewSpent = new Set();
 const MASTERS = {
@@ -142,6 +149,10 @@ const MASTERS = {
   "slotc-0001": () => masterInfo(),
   "daysr-0001": () => masterInfo(),
   "ambig-504a": () => masterInfo(),
+  "ambig-d141": () => masterInfo(), // phase 088 D14: Back while the request runs, then a dropped answer
+  "sending-d142": () => masterInfo(), // phase 088 D14: Back while the request runs, then success
+  "rowbook-0881": () => masterInfo(), // phase 088: book-service-button.test.mjs
+  "rowlong-0882": () => masterInfo({ services: LONG_SVC, categories: LONG_CATS }), // phase 088: long names (layout shift, wrap, tap areas)
   "nocancel-8888": () => masterInfo(),
   "tgdone-3131": () => masterInfo(), // booking response carries telegram {available:true, linked:false} (phase 022)
   "attached-7171": () => masterInfo(), // phase 046: the booking response carries attachedToAccount: true (B527)

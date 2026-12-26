@@ -529,6 +529,52 @@ describe("audit cycle 1: a lost answer, a frozen identity, a lean page", () => {
       await env.context.close();
     }
   });
+  test("Back while the first master's request runs: same cards, still sending; after a 504 the message is on the visible card and the retry is identical", async () => {
+    const slug = "wiz-ambig-d143";
+    const env = await salonPage(browser, slug);
+    try {
+      const { page } = env;
+      let release, arrived;
+      const gate = new Promise((r) => (release = r));
+      const seen = new Promise((r) => (arrived = r));
+      let first = true;
+      await env.context.route(`${MOCK_API}/api/v1/book/s/${slug}/masters/${M1.id}/booking`, async (route) => {
+        if (!first) return route.fallback();
+        first = false;
+        arrived();
+        await gate;
+        await route.fetch(); // the backend books...
+        return route.fulfill({ status: 504, contentType: "text/plain", body: "gateway timeout" }); // ...behind a gateway timeout
+      });
+      await toConfirm(page, "501140003");
+      await page.click("#cta-confirm");
+      await seen;
+      const button = page.locator("#cta-confirm");
+      const sendingLabel = await button.innerText();
+      assert.notEqual(sendingLabel, "Спробувати знову");
+      await page.locator("#salon-cards [data-appt]").first().evaluate((e) => (e.dataset.before = "1"));
+      await page.goBack();
+      assert.equal(await page.locator("[data-screen]:not([hidden])").getAttribute("data-screen"), "confirm");
+      assert.equal(await page.locator("#salon-cards [data-appt][data-before]").count(), 1, "the cards were not redrawn");
+      assert.equal(await button.innerText(), sendingLabel);
+      assert.equal(await button.isDisabled(), true);
+      release();
+      const card = page.locator("#salon-cards [data-appt]").first();
+      await card.locator("[data-appt-error]:not([hidden])").waitFor();
+      assert.equal(await card.locator("[data-appt-error]").isVisible(), true);
+      assert.match(await text(card.locator("[data-appt-error]")), /Перевірте SMS або посилання для скасування/);
+      await button.click();
+      await page.waitForFunction(() => !document.querySelector("#cta-confirm").disabled);
+      const posts = callsTo(await mockLog(), "POST", `/book/s/${slug}/masters/${M1.id}/booking`);
+      assert.equal(posts.length, 2);
+      assert.ok(posts[0].body.masterServiceIds.length > 0);
+      assert.deepEqual(posts[1].body.masterServiceIds, posts[0].body.masterServiceIds);
+      assert.equal(posts[1].body.startsAt, posts[0].body.startsAt);
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  });
   test("one master booked, then 401: the code step has no way back, the phone cannot be edited, Back never reaches the contact step", async () => {
     const env = await salonPage(browser, "wiz-c401-0001");
     try {
