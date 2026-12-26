@@ -9,6 +9,10 @@ const COMMENT_CTRL = /[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g;
 export function typingName(raw: string): string {
   return raw.replace(CTRL, " ").replace(/\s{2,}/g, " ").replace(/^\s+/, "");
 }
+/** The same for a comment: only the characters the backend refuses are removed. */
+export function typingComment(raw: string): string {
+  return raw.replace(COMMENT_CTRL, "");
+}
 /** What is sent / shown: also trimmed. */
 export function cleanName(raw: string): string {
   return raw.replace(CTRL, " ").replace(/\s+/g, " ").trim();

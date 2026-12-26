@@ -13,18 +13,7 @@ export function mayExist(r: { fail: Fail; status?: number }, prior: boolean): bo
   return r.fail !== "unauthorized" && (isAmbiguous(r) || prior);
 }
 /** The frozen slots, per key (a master id; the master link uses ""). */
-export function createLedger() {
-  const m = new Map<string, { slot: Slot; day: string }>();
-  return {
-    get: (k: string) => m.get(k),
-    has: (k: string) => m.has(k),
-    set: (k: string, v: { slot: Slot; day: string }) => void m.set(k, v),
-    delete: (k: string) => m.delete(k),
-    get size() {
-      return m.size;
-    },
-  };
-}
+export const createLedger = () => new Map<string, { slot: Slot; day: string }>();
 
 // ---- Survives a reload (sessionStorage, this tab only). A reload loses the frozen slot above; without a trace the guest could verify the phone
 // again and book ANOTHER time while the first request exists. The marker is minimal and carries no personal data: never a phone, name, note
@@ -43,14 +32,14 @@ const MAX_LABEL = 200;
 const MAX_ID = 64; // masterId, slotStartIso
 export const markerKey = (kind: LinkKind, slug: string): string => `bk-unsure:${kind}:${slug}`;
 
-export function saveMarker(kind: LinkKind, slug: string, m: Omit<Marker, "at">): void {
+function putMarker(kind: LinkKind, slug: string, m: Marker): void {
   try {
-    sessionStorage.setItem(markerKey(kind, slug), JSON.stringify({ ...m, at: Date.now() } satisfies Marker));
+    sessionStorage.setItem(markerKey(kind, slug), JSON.stringify(m));
   } catch {
     /* storage blocked or full: the in-memory freeze still applies */
   }
 }
-export function clearMarker(kind: LinkKind, slug: string): void {
+function clearMarker(kind: LinkKind, slug: string): void {
   try {
     sessionStorage.removeItem(markerKey(kind, slug));
   } catch {
@@ -78,6 +67,23 @@ export function readMarker(kind: LinkKind, slug: string): Marker | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Saves the notice BEFORE the booking request (a reload or leaving the page while it runs must leave it behind) and returns `settle`, to be
+ * called with the answer and `prior` (this page already has an unknown outcome for the same key). The booking may exist (`mayExist`, or ANY
+ * failure when `prior`, 401 included): kept. Any other failure: the earlier marker is put back (with its old `at`), else removed.
+ * Booked: removed, but an earlier marker of ANOTHER master is put back (salon links).
+ */
+export function markPending(kind: LinkKind, slug: string, m: Omit<Marker, "at">): (r: { ok: boolean; fail?: Fail; status?: number }, prior: boolean) => void {
+  const earlier = readMarker(kind, slug);
+  document.getElementById("unsure-note")?.remove();
+  putMarker(kind, slug, { ...m, at: Date.now() });
+  return (r, prior) => {
+    if (!r.ok && (prior || isAmbiguous(r as { fail: Fail; status?: number }))) return;
+    if (earlier && !(r.ok && earlier.masterId === m.masterId)) putMarker(kind, slug, earlier);
+    else clearMarker(kind, slug);
+  };
 }
 
 /** The page-load notice: «Можливо, ви вже записані на …» with «Зрозуміло» (clears the marker). The page's own .banner look, no new component.

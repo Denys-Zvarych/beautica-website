@@ -3,7 +3,7 @@
 // Behaviour is chosen by the slug or the phone number, never by shared mutable state, so test files can run in parallel:
 //   master slugs   oksana-ab12 (full)   sparse-0001 (no title/bio/photos/reviews)   closed-aaaa (bookable:false)   retired-bbbb (410)
 //                  down-cccc (503)   limited-dddd (429)   conflict-9999 (booking -> 409)   bookdown-7777 (booking -> 503)   nocancel-8888 (booking -> cancelUrl null)   foreigncancel-4242 (booking -> cancelUrl on a foreign host)   bookdays-5151 (unique to the bookable-days request test)
-//                  expired-6666 (booking -> 401)   cache-4444 / headers-3333 / rail-8888 (a slug of their own for the cache / forwarded-header / 12-photo rail tests)   salonmaster-5555 (belongs to salon lavanda-1111)   salonnotitle-5656 (salon master without a professionalTitle)   anything else = 404
+//                  conflict-0898 (booking -> 409)   mark-089x / steps-089x (phase 089, plain)   expired-6666 (booking -> 401)   cache-4444 / headers-3333 / rail-8888 (a slug of their own for the cache / forwarded-header / 12-photo rail tests)   salonmaster-5555 (belongs to salon lavanda-1111)   salonnotitle-5656 (salon master without a professionalTitle)   anything else = 404
 //   bookable-days  GET /book/{slug}/bookable-days?from&to&serviceId=...: Sundays are not working (and Saturdays when the pedicure service is among the ids); window outside today..today+730 -> 400; unknown service -> 404
 //   reviews        GET /book/{slug}/reviews and /book/s/{slug}/reviews: 12 fixed reviews, ?sort= (bad sort 400), page, size <= 20
 //   booking        clientComment > 1000 chars or with control characters -> 400
@@ -149,6 +149,22 @@ const MASTERS = {
   "slotc-0001": () => masterInfo(),
   "daysr-0001": () => masterInfo(),
   "ambig-504a": () => masterInfo(),
+  "mark-0891": () => masterInfo(), // phase 089: book-flow-b, the marker saved before the request
+  "mark-0892": () => masterInfo(), // phase 089: definite failures leave no marker
+  "ambig-0893": () => masterInfo(), // phase 089: unknown outcome, then 401
+  "steps-0894": () => masterInfo(), // phase 089: Forward after the services changed
+  "steps-0895": () => masterInfo(), // phase 089: history.go(3)
+  "steps-0896": () => masterInfo(), // phase 089: every service unticked
+  "steps-0897": () => masterInfo(), // phase 089: late SMS code answer
+  "conflict-0898": () => masterInfo(), // phase 089: Back after a 409
+  "steps-0899": () => masterInfo(), // phase 089: Back from confirm while a code is being sent
+  "steps-0916": () => masterInfo(), // phase 089 D5: late security-check failure of a resend
+  "times-0910": () => masterInfo(), // phase 089 D7: a late list of times for another day
+  "times-0915": () => masterInfo(), // phase 089 D7: an earlier request for the same day fails late
+  "phone-0911": () => masterInfo(), // phase 089 D9: phone changed after the code
+  "phone-0912": () => masterInfo(), // phase 089 D9: phone changed while the code is being sent
+  "phone-0913": () => masterInfo(), // phase 089 D9: the same phone typed again
+  "note-0914": () => masterInfo(), // phase 089 D1: an older notice on screen during the request
   "ambig-d141": () => masterInfo(), // phase 088 D14: Back while the request runs, then a dropped answer
   "sending-d142": () => masterInfo(), // phase 088 D14: Back while the request runs, then success
   "rowbook-0881": () => masterInfo(), // phase 088: book-service-button.test.mjs
@@ -452,7 +468,7 @@ export async function startMockApi() {
       const ids = b.masterServiceIds ?? (b.serviceId ? [b.serviceId] : []);
       if (b.privacyAccepted !== true || !b.privacyPolicyVersion || !b.name || !b.surname || !b.startsAt || ids.length === 0 || (b.serviceId && b.masterServiceIds)) return err(res, 400, "Validation failed");
       if (b.clientComment !== undefined && (typeof b.clientComment !== "string" || b.clientComment.length > 1000 || /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/.test(b.clientComment))) return err(res, 400, "Comment must be at most 1000 characters");
-      if (slug === "conflict-9999") return err(res, 409, "Slot not available");
+      if (slug === "conflict-9999" || slug === "conflict-0898") return err(res, 409, "Slot not available");
       if (slug.startsWith("generic-")) return err(res, 400, "Validation failed");
       if (slug.startsWith("blocked-")) return unavailable(res);
       if (slug.startsWith("conflictcode-")) return json(res, 409, { success: false, data: { code: "SLOT_TAKEN" }, message: "Slot not available" });
