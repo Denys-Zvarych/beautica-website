@@ -1,4 +1,4 @@
-// Progressive tabs of the master page. Without script the three tabs are anchor links to the three sections, all of which are in the
+// Progressive tabs of the master page. Without script the tabs are anchor links to their sections, all of which are in the
 // page. With script they become ARIA tabs and show one panel at a time. The tab bar itself is server-rendered, so nothing shifts.
 export function initTabs(): void {
   const bar = document.querySelector<HTMLElement>("[data-tabs]");
