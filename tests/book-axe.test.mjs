@@ -34,6 +34,13 @@ describe("axe: master and salon pages, every tab", () => {
           await env.page.getByRole("tab", { name: tab }).click();
           await sweep(env.page, `master ${tab} @${width}`);
         }
+        await env.page.getByRole("tab", { name: "Портфоліо" }).click();
+        await env.page.locator("[data-prow] a").nth(1).click();
+        await env.page.waitForSelector("dialog[data-pv][open]");
+        await sweep(env.page, `master photo viewer @${width}`);
+        await env.page.keyboard.press("Escape");
+        await env.page.waitForFunction(() => !history.state?.pv);
+        await env.page.getByRole("tab", { name: "Відгуки" }).click();
         await env.page.locator("[data-sortmenu] summary").click();
         await sweep(env.page, `master sort menu open @${width}`);
       } finally {

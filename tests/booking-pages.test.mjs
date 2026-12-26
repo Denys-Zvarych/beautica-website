@@ -110,7 +110,7 @@ describe("master page without optional data", async () => {
     assert.ok(text.includes("Опис майстра поки не додано"));
     assert.ok(text.includes("Ще немає відгуків"));
     assert.ok(text.includes("Портфоліо") && text.includes("Фото робіт поки не додано"), "the portfolio tab is there, with its empty text");
-    assert.ok(!h.includes('class="rail"'), "no photo row without photos");
+    assert.ok(!h.includes("data-prow") && !h.includes("data-pv"), "no photo row without photos");
     assert.ok(text.includes("—"), "rating shows a dash, never a fabricated 0");
   });
   test("JSON-LD has no rating or review without reviews, and no address without a city", () => {
@@ -506,7 +506,7 @@ describe("rendering at 360 / 768 / 1280", () => {
       const { page } = env;
       await page.waitForSelector("[data-tabs][role=tablist]");
       await page.getByRole("tab", { name: "Портфоліо" }).click();
-      const rail = await page.locator(".rail").evaluate((r) => ({ sw: r.scrollWidth, cw: r.clientWidth, ox: getComputedStyle(r).overflowX, tops: [...r.children].map((c) => Math.round(c.getBoundingClientRect().top)) }));
+      const rail = await page.locator("[data-prow]").evaluate((r) => ({ sw: r.scrollWidth, cw: r.clientWidth, ox: getComputedStyle(r).overflowX, tops: [...r.children].map((c) => Math.round(c.getBoundingClientRect().top)) }));
       assert.ok(rail.sw > rail.cw && rail.ox === "auto", `rail scrolls sideways (${rail.sw} > ${rail.cw})`);
       assert.equal(new Set(rail.tops).size, 1, "tiles stay on one row");
       await page.getByRole("tab", { name: "Послуги" }).click();
@@ -715,20 +715,20 @@ describe("parity with the app (backend 383-385)", () => {
 });
 
 describe("audit cycle 3", () => {
-  test("portfolio rails are keyboard-reachable regions (master and salon)", async () => {
-    for (const [path, tab, label] of [["/book/oksana-ab12", null, "Фото робіт"], ["/book/s/lavanda-1111", null, "Портфоліо"]]) {
+  test("portfolio rows are keyboard-reachable labelled regions (master: by its photo links; salon: the rail)", async () => {
+    for (const [path, row, label] of [["/book/oksana-ab12", "[data-prow]", "Фото робіт"], ["/book/s/lavanda-1111", ".rail", "Портфоліо"]]) {
       const env = await bookPage(browser, null, { path });
       try {
-        const rail = env.page.locator(".rail");
+        const rail = env.page.locator(row);
         if (path === "/book/oksana-ab12") {
-          // phase 090: the master's row is in its own tab; one Tab from the selected tab must land on it.
+          // phase 090: the master's row is in its own tab; one Tab from the selected tab must land in it (phase 091: on the first photo).
           const portfolio = env.page.getByRole("tab", { name: "Портфоліо" });
           await portfolio.click();
           await portfolio.focus();
           await env.page.keyboard.press("Tab");
-          assert.equal(await rail.evaluate((e) => e === document.activeElement), true, "Tab from «Портфоліо» focuses the photo row");
-        }
-        assert.equal(await rail.getAttribute("tabindex"), "0", path);
+          assert.equal(await rail.locator("a").first().evaluate((e) => e === document.activeElement), true, "Tab from «Портфоліо» focuses the first photo");
+          assert.equal(await rail.getAttribute("tabindex"), null, "the links make it reachable");
+        } else assert.equal(await rail.getAttribute("tabindex"), "0", path);
         assert.equal(await rail.evaluate((e) => e.tagName), "SECTION", "a labelled <section> is the region landmark");
         assert.equal(await rail.getAttribute("aria-label"), label);
       } finally {
@@ -846,10 +846,10 @@ describe("audit cycle 3", () => {
 
 describe("html validity and robots consistency", () => {
   test("rails are <section> (focusable, labelled); notice pages stay noindex, nofollow even with ?sort=", async () => {
-    for (const [path, label] of [["/book/oksana-ab12", "Фото робіт"], ["/book/s/lavanda-1111", "Портфоліо"]]) {
+    for (const [path, open, tag] of [["/book/oksana-ab12", /<section class="prow" aria-label="Фото робіт"/, /<div class="prow"/], ["/book/s/lavanda-1111", /<section class="rail" tabindex="0" aria-label="Портфоліо"/, /<div class="rail"/]]) {
       const h = (await get(path)).body;
-      assert.match(h, new RegExp(`<section class="rail" tabindex="0" aria-label="${label}"`));
-      assert.equal(/<div class="rail"/.test(h), false);
+      assert.match(h, open);
+      assert.equal(tag.test(h), false);
     }
     for (const path of ["/book/nobody-0000?sort=OLDEST", "/book/closed-aaaa?sort=LOWEST", "/book/s/nosalon-3333?sort=OLDEST"]) {
       const r = await get(path);

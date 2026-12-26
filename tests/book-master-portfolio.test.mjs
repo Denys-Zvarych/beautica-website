@@ -86,21 +86,21 @@ describe("master page: the portfolio tab", () => {
       assert.deepEqual((await page.getByRole("tab").allInnerTexts()).map((s) => s.trim()), NAMES);
       assert.equal(await tab(page, "about").getAttribute("aria-selected"), "true");
 
-      assert.equal(await page.locator(".rail").count(), 1);
-      assert.equal(await panelOf(page, "portfolio").locator(".rail").count(), 1, "the row is in the portfolio panel");
+      assert.equal(await page.locator("[data-prow]").count(), 1);
+      assert.equal(await panelOf(page, "portfolio").locator("[data-prow]").count(), 1, "the row is in the portfolio panel");
       const photos = PHOTO_ALTS.map((alt) => page.locator(`img[alt="${alt}"]`));
       for (const p of photos) assert.equal(await p.count(), 1);
-      assert.equal(await panelOf(page, "portfolio").locator(".rail img").count(), 3);
+      assert.equal(await panelOf(page, "portfolio").locator("[data-prow] a > img").count(), 3);
       for (const p of photos) assert.equal(await p.isVisible(), false, "hidden on load");
 
       await tab(page, "portfolio").click();
       assert.equal(await tab(page, "portfolio").getAttribute("aria-selected"), "true");
-      await page.waitForFunction(() => [...document.querySelectorAll(".rail img")].every((i) => i.complete && i.naturalWidth > 0));
+      await page.waitForFunction(() => [...document.querySelectorAll("[data-prow] img")].every((i) => i.complete && i.naturalWidth > 0));
       for (const p of photos) assert.equal(await p.isVisible(), true);
 
       for (const other of ORDER.filter((k) => k !== "portfolio")) {
         await tab(page, other).click();
-        assert.equal(await page.locator(".rail").isVisible(), false, `the row is not shown under «${copy.tabs[other]}»`);
+        assert.equal(await page.locator("[data-prow]").isVisible(), false, `the row is not shown under «${copy.tabs[other]}»`);
       }
     });
   });
@@ -113,7 +113,7 @@ describe("master page: the portfolio tab", () => {
       await tab(page, "portfolio").click();
       assert.equal(await note.isVisible(), true);
       assert.equal(await panelOf(page, "portfolio").getByText(copy.noPortfolio, { exact: true }).count(), 1);
-      assert.equal(await page.locator(".rail, .ptile").count(), 0);
+      assert.equal(await page.locator("[data-prow], .pshot, dialog").count(), 0);
     });
   });
 

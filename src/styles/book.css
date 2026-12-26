@@ -318,14 +318,16 @@
 }
 
 /* ---------- ProfileTabBar (progressive: without script every panel is shown, one after another) ---------- */
+/* A label is never cut: a tab is at least as wide as its word, and at very large text the last tabs move to a second row. */
 .tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: var(--vt-space-sm);
   border-bottom: var(--vt-app-hair) solid var(--vt-color-faint);
 }
 .tab {
   flex: 1;
-  min-width: 0;
+  min-width: max-content;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -698,8 +700,10 @@ a.tab {
   gap: var(--vt-space-md);
   overflow-x: auto;
   scrollbar-width: none;
-  padding: var(--vt-space-md) 0 var(--vt-space-lg);
-  margin: calc(var(--vt-space-md) * -1) 0 calc(var(--vt-space-lg) * -1);
+  /* Phase 091: room for the tiles' shadow on the sides too (to the column's edges), or the scroll container cuts it in a straight
+     line and a corner of another colour stays on the first and last photo. */
+  padding: var(--vt-space-md) var(--vt-space-lg) var(--vt-space-lg);
+  margin: calc(var(--vt-space-md) * -1) calc(var(--vt-space-lg) * -1) calc(var(--vt-space-lg) * -1);
 }
 .rail::-webkit-scrollbar {
   display: none;

@@ -46,7 +46,8 @@ if (root?.hasAttribute("data-booking") && cta) {
       void load().then(
         (i) => {
           document.getElementById("book-cta-error")?.remove();
-          i.open(button.dataset.bookService);
+          // A photo tapped while this loaded (phase 091): a step pushed now would sit on top of the viewer's history entry.
+          if (!document.querySelector("dialog[data-pv][open]")) i.open(button.dataset.bookService);
         },
         () => {
           if (document.getElementById("book-cta-error")) return;

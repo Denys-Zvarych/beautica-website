@@ -1,11 +1,5 @@
 /* ---------- Four tabs of the master link page (phase 090, D3). Imported by MasterProfile.astro only: book.css is also in the salon page. ----------
-   A label is never cut: a tab is at least as wide as its word, and at very large text the last tabs move to a second row. */
-.tabs.fit {
-  flex-wrap: wrap;
-}
-.tabs.fit .tab {
-  min-width: max-content;
-}
+   Its labels have no ellipsis, so they must not wrap either (the wrapping of the tabs themselves is in book.css). */
 .tabs.fit .t-sub11 {
   white-space: nowrap;
 }

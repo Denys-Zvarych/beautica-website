@@ -10,6 +10,7 @@ import ServiceTile from "./ServiceTile.astro";
 import CategoryGroup from "./CategoryGroup.astro";
 import type { CategoryIcons } from "../../lib/categoryIcon";
 import ReviewsSection from "./ReviewsSection.astro";
+import PortfolioRow from "./PortfolioRow.astro";
 import { t } from "../../i18n/t";
 import { formatDuration, formatPriceFrom, formatRating, groupByCategory, streetLine, type ReviewSort } from "../../lib/booking/format";
 import type { MasterInfo, ReviewItem } from "../../lib/booking/types";
@@ -121,17 +122,13 @@ const canBook = info.bookable && info.services.length > 0;
           </div>
         </div>
 
-        <div class="tabpanel" {...panel("portfolio")}>
+        <div class="tabpanel photos" {...panel("portfolio")}>
           {/* The heading stays inside .sect, as in «Про себе»: a .sect that is not the first child gets a top margin. */}
           <div class="sect">
             <h2 class="sr-only">{t("book.master.tabs.portfolio")}</h2>
             {
               info.portfolio.length > 0 ? (
-                <section class="rail" tabindex="0" aria-label={t("book.master.portfolioRail")}>
-                  {info.portfolio.map((src, i) => (
-                    <span class="ptile"><img src={src} alt={t("book.master.photoAlt", { n: i + 1 })} width="72" height="72" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></span>
-                  ))}
-                </section>
+                <PortfolioRow photos={info.portfolio} />
               ) : (
                 <p class="t-fb muted muted-note">{t("book.master.noPortfolio")}</p>
               )
