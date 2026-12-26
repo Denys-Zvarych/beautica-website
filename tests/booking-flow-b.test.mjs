@@ -128,9 +128,11 @@ describe("navigation, focus, privacy", () => {
 describe("no JavaScript", () => {
   test("the profile and services stay readable; the page says booking needs JavaScript or the app", async () => {
     await withPage("oksana-ab12", { js: false }, async ({ page }) => {
-      await page.locator("[data-panel='1'] summary").first().click(); // the category accordions are native <details>: they open without script
       const body = (await text(page.locator("body"))).replace(/\s+/g, " ");
-      assert.ok(await page.locator("[data-panel='1'] .stile").first().isVisible(), "a service is readable after opening its category");
+      assert.ok(await page.locator("[data-panel='1'] .stile").first().isVisible(), "the first category is open: its services are readable without a tap");
+      assert.equal(await page.locator("[data-book-service]:visible").count(), 0, "no row button without script");
+      const pads = await page.locator("[data-panel='1'] .stile").first().evaluate((e) => [getComputedStyle(e).paddingLeft, getComputedStyle(e).paddingRight]);
+      assert.equal(pads[1], pads[0], "no gap reserved for a button that never appears");
       for (const s of ["Оксана Коваленко", "Манікюр класичний", "від 450 ₴", "Марина К."]) assert.ok(body.includes(s.replace(/ /g, " ")) || body.includes(s), s);
       assert.ok(body.includes("увімкніть JavaScript"));
       assert.equal(await page.locator("#book-cta").isVisible(), false);
@@ -425,6 +427,82 @@ describe("audit cycle 2: a booking of unknown outcome, and the caches (master li
       await page.click("#cta-services");
       await page.waitForFunction(() => [...document.querySelectorAll(".dbtn")].some((b) => b.disabled && new Date(`${b.dataset.day}T12:00:00Z`).getUTCDay() === 0 && b.dataset.day >= document.querySelector(".dbtn.today").dataset.day));
       assert.equal(n, 2, "asked again after the failure");
+      okProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  });
+
+  /** Holds the first booking request until `release()`; `how` = "drop" loses the answer after the backend booked. */
+  async function heldRequest(env, slug, how) {
+    let release, arrived;
+    const gate = new Promise((r) => (release = r));
+    const seen = new Promise((r) => (arrived = r));
+    let first = true;
+    await env.context.route(`${MOCK_API}/api/v1/book/${slug}/booking`, async (route) => {
+      if (!first) return route.fallback();
+      first = false;
+      arrived();
+      await gate;
+      if (how !== "drop") return route.fallback();
+      await route.fetch();
+      return route.abort("failed");
+    });
+    return { seen, release };
+  }
+
+  test("Back does nothing while the request runs (arrow, six browser Backs, arrow); after a dropped answer the retry sends the same services and time", async () => {
+    const slug = "ambig-d141";
+    const env = await bookPage(browser, slug);
+    try {
+      const { page } = env;
+      const held = await heldRequest(env, slug, "drop");
+      await driveTo(page, "confirm");
+      await page.click("#cta-confirm");
+      await held.seen;
+      const arrow = page.locator("[data-screen=confirm] [data-back]");
+      await arrow.click();
+      assert.equal(await visibleScreen(page), "confirm", "the on-page arrow");
+      await page.waitForTimeout(300); // history.back() is asynchronous: give a wrongly started one time to land
+      assert.equal(await page.evaluate(() => history.state?.bk), "confirm", "the arrow used up no history entry");
+      for (let i = 1; i <= 6; i++) {
+        await page.goBack();
+        assert.equal(await visibleScreen(page), "confirm", `browser Back ${i}`);
+      }
+      assert.equal(await page.evaluate(() => history.state?.bk ?? null), null, "the six Backs used up the flow's history entries");
+      await arrow.click();
+      assert.equal(await visibleScreen(page), "confirm", "the arrow with no history entry left");
+      held.release();
+      await page.locator("#submit-error:not([hidden])").waitFor();
+      assert.match(await text(page.locator("#submit-error")), MSG);
+      await page.click("#cta-confirm");
+      await page.waitForFunction(() => !document.querySelector("#cta-confirm").disabled);
+      const posts = callsTo(await mockLog(), "POST", `/book/${slug}/booking`);
+      assert.equal(posts.length, 2);
+      assert.deepEqual(posts[1].body.masterServiceIds ?? posts[1].body.serviceId, posts[0].body.masterServiceIds ?? posts[0].body.serviceId);
+      assert.ok(posts[0].body.masterServiceIds ?? posts[0].body.serviceId, "the service ids were sent");
+      assert.equal(posts[1].body.startsAt, posts[0].body.startsAt);
+      okProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  });
+
+  test("Back while the request runs, then success: the done step with the booked service, one POST", async () => {
+    const slug = "sending-d142";
+    const env = await bookPage(browser, slug);
+    try {
+      const { page } = env;
+      const held = await heldRequest(env, slug);
+      await driveTo(page, "confirm");
+      await page.click("#cta-confirm");
+      await held.seen;
+      await page.goBack();
+      assert.equal(await visibleScreen(page), "confirm");
+      held.release();
+      await page.waitForSelector("#done-card", { state: "visible" });
+      assert.match(await text(page.locator("#done-card")), /Манікюр класичний/);
+      assert.equal(callsTo(await mockLog(), "POST", `/book/${slug}/booking`).length, 1);
       okProblems(env);
     } finally {
       await env.context.close();

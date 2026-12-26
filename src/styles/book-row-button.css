@@ -1,0 +1,60 @@
+/* ---------- Book button on a service row (phase 088, master link profile). Imported by MasterProfile.astro only:
+   no other page renders the button (not in tile.css: the cancel page loads that one; not in book.css: the salon page would carry it). ----------
+   The 48 px tap box is wider and taller than the visible face; the negative margins give that extra back to the tile's own padding, so the row
+   keeps its height and the face sits 12 px from the edge. */
+.stile:has(> .sbook) {
+  --p-face: var(--vt-app-icon-28);
+  --p-tap-margin: calc((var(--vt-touch-min) - var(--p-face)) / 2);
+}
+/* Until the script shows the button the row keeps its width free, so nothing re-wraps when it appears. */
+.stile:has(> .sbook[hidden]) {
+  padding-inline-end: calc(var(--vt-space-sm) + var(--vt-space-xs) + var(--vt-touch-min) - var(--p-tap-margin));
+}
+@media (scripting: none) {
+  .stile:has(> .sbook[hidden]) {
+    padding-inline-end: calc(var(--vt-space-sm) + var(--vt-space-xs));
+  }
+}
+.sbook {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: var(--vt-touch-min);
+  height: var(--vt-touch-min);
+  margin: calc(var(--p-tap-margin) * -1);
+  margin-inline-start: calc(var(--vt-space-md) * -1); /* cancels the tile gap: 10 px of air is already inside the tap box */
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--vt-color-accent-deep);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.sbook .face {
+  display: grid;
+  place-items: center;
+  width: var(--p-face);
+  height: var(--p-face);
+  border-radius: var(--vt-radius-pill);
+  border: var(--vt-app-hair) solid color-mix(in srgb, var(--vt-color-accent-deep) 45%, transparent);
+  background: color-mix(in srgb, var(--vt-color-cream) 40%, transparent);
+  --icon-size: var(--vt-space-md);
+  --icon-gap: 0;
+  transition: transform var(--vt-dur-fast) var(--vt-ease);
+}
+.sbook:focus-visible {
+  outline: none;
+}
+.sbook:focus-visible .face {
+  outline: medium solid var(--vt-color-accent-deep);
+  outline-offset: var(--vt-app-line-2);
+}
+@media (hover: hover) {
+  .sbook:hover .face {
+    background: var(--vt-color-cream);
+    transform: translateY(calc(var(--vt-lift) * -1));
+  }
+}
+.sbook:active .face {
+  transform: scale(0.97);
+}

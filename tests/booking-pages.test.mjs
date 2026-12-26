@@ -583,12 +583,12 @@ describe("parity with the app (backend 383-385)", () => {
       await page.getByRole("tab", { name: "Послуги" }).click();
       const groups = await page.locator("[data-panel='1'] [data-cat-group]").evaluateAll((gs) => gs.map((g) => ({ name: g.querySelector(".lbl").textContent.trim(), badge: g.querySelector(".badge:not(.sel)").textContent.trim(), tiles: g.querySelectorAll(".stile").length, open: g.open })));
       assert.deepEqual(groups, [
-        { name: "Нігтьовий сервіс", badge: "2", tiles: 2, open: false },
+        { name: "Нігтьовий сервіс", badge: "2", tiles: 2, open: true },
         { name: "Подологія", badge: "1", tiles: 1, open: false },
         { name: "Оформлення брів", badge: "1", tiles: 1, open: false },
       ]);
-      await page.locator("[data-panel='1'] summary").first().click();
-      assert.equal(await page.locator("[data-panel='1'] [data-cat-group]").first().evaluate((g) => g.open), true, "collapsed by default (as the design), opens on tap");
+      await page.locator("[data-panel='1'] summary").nth(1).click();
+      assert.equal(await page.locator("[data-panel='1'] [data-cat-group]").nth(1).evaluate((g) => g.open), true, "only the first category is open; the others open on tap");
       assert.ok(await page.locator("[data-panel='1'] [data-cat-group] .ai").first().evaluate((e) => getComputedStyle(e).maskImage.includes("category_nail_service.svg")), "icon follows the category key");
     } finally {
       await env.context.close();
