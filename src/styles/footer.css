@@ -1,4 +1,4 @@
-/* Footer B rules (W076, Footer.astro; preview mobile-nav mobile.css § 4), mobile-first, inlined into <head> by Layout only when the footer renders. */
+/* Footer B rules (W076, Footer.astro; preview mobile-nav mobile.css § 4), mobile-first, inlined by Layout after the content, only when the footer renders. */
 .ft{margin-top:0;padding-bottom:calc(var(--vt-space-md) + env(safe-area-inset-bottom, 0px));overflow-wrap:normal}
 .ft p{margin:0}
 .ft ul{display:grid;align-content:start;justify-items:start;gap:0;margin:0;padding:0;list-style:none}
@@ -22,6 +22,14 @@
 .ft-nav ul{grid-template-columns:1fr 1fr;column-gap:0}
 }
 @media (min-width: 1024px){
-.ft .neu-card.ft-face{grid-template-columns:auto minmax(0,1fr);grid-template-areas:"brand cols" "legal cols";column-gap:var(--vt-space-xxl);align-items:center;padding:var(--vt-space-lg) var(--vt-space-xl)}
-.ft-legal{justify-content:flex-start;margin-inline:calc(var(--vt-space-xs) * -1) 0}
+.ft{border-radius:calc(var(--vt-radius-card) * 1.5) calc(var(--vt-radius-card) * 1.5) 0 0;background:var(--vt-color-text);box-shadow:var(--vt-app-shadow-shelf)}
+.ft .neu-card.ft-face{grid-template-columns:1fr auto;grid-template-areas:"cols cols" "brand legal";gap:var(--vt-space-md);padding:var(--vt-space-lg) 0 var(--vt-space-sm);background:none;box-shadow:none}
+.ft-nav{grid-template-columns:auto auto;justify-content:space-between;column-gap:0}
+.ft-nav ul{display:flex;gap:var(--vt-space-lg)}
+.ft .ft-l,.ft .vt-wordmark.word{color:var(--vt-color-cream)}
+.ft .vt-u::after{background:var(--vt-color-accent-logo)}
+.ft :focus-visible{outline-color:var(--vt-color-cream)}
+.ft .tile{box-shadow:none}
+.ft .ft-legal{margin-inline-end:calc(var(--vt-space-xs) * -1)}
+.ft-rights{color:var(--vt-color-faint)}
 }
