@@ -62,12 +62,14 @@ run_checks() {
   [ "$loc" = "301 https://$APEX_HOST/privacy" ] || fail "www redirect: expected '301 https://$APEX_HOST/privacy', got '$loc'"
   # Security headers on / (public/_headers == src/lib securityHeaders; the exact values are pinned by tests/static-build.test.mjs).
   local hdrs; hdrs="$(curl -sS -D - -o /dev/null --max-time 20 -A "$UA" ${AUTH[@]+"${AUTH[@]}"} "$ORIGIN/" 2>/dev/null | tr -d '\r')"
-  printf '%s\n' "$hdrs" | grep -qiE '^HTTP/[0-9.]+ (403|503)' && printf '%s\n' "$hdrs" | grep -qiE '^cf-mitigated:[[:space:]]*challenge' && : > "$CHALLENGE"
+  # Here-strings, never `printf | grep -q`: grep -q exits at the first match, printf can then get SIGPIPE and pipefail turns a match into a failure.
+  grep -qiE '^HTTP/[0-9.]+ (403|503)' <<<"$hdrs" && grep -qiE '^cf-mitigated:[[:space:]]*challenge' <<<"$hdrs" && : > "$CHALLENGE"
   local h
   for h in "content-security-policy: default-src 'self'" "strict-transport-security: max-age=" "x-content-type-options: nosniff" "referrer-policy:" "permissions-policy:"; do
-    printf '%s\n' "$hdrs" | grep -qiF "$h" || fail "header missing on /: $h"
+    grep -qiF "$h" <<<"$hdrs" || fail "header missing on /: $h"
   done
-  printf '%s\n' "$hdrs" | grep -i '^content-security-policy:' | grep -qF "frame-ancestors 'none'" || fail "CSP on / lacks frame-ancestors 'none'"
+  local csp; csp="$(grep -i '^content-security-policy:' <<<"$hdrs")"
+  grep -qF "frame-ancestors 'none'" <<<"$csp" || fail "CSP on / lacks frame-ancestors 'none'"
   [ "${#fails[@]}" -eq 0 ]
 }
 
