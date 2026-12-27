@@ -83,7 +83,7 @@ describe("WEB-85 header tabs: same tab list on every page with a header", () => 
   });
 });
 
-describe("WEB-86 footer B (W076): one card, two labelled lists, mailto, no headings, no tagline, no store link", () => {
+describe("WEB-86 footer B (W076): one footer face, two labelled lists, mailto, no headings, no tagline, no store link", () => {
   const FOOTER_ROUTES = ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady", ...LEGAL];
   const PAGES = [["/", uk.footer.home], ["/dlia-kliientiv", uk.footer.forClients], ["/dlia-maistriv", uk.footer.forMasters], ["/porady", uk.footer.guides]];
   const HELP = [["/support", uk.footer.supportShort], ["/delete-account", uk.footer.deleteAccount], ["/privacy", uk.footer.privacyShort], ["/terms", uk.footer.termsShort]];
