@@ -299,7 +299,7 @@ scan() {
   # Raw-text backstop (the YAML pass below is the real check).
   for f in "${files[@]}"; do
     base="$(basename "$f")"
-    # Captured, then a here-string: `code_lines | grep -q` can SIGPIPE the writer and pipefail would hide a real hit (fail open).
+    # Here-string, never a pipe into `grep -q` (SIGPIPE + pipefail; code_lines absorbs it with `|| true`, kept uniform on purpose).
     body="$(code_lines "$f")"
     if [ "$base" != "$ALLOWED" ] && grep -a -q -E '(^|[^A-Za-z0-9_])pull_request_target([^A-Za-z0-9_]|$)' <<<"$body"; then
       out+="$base: uses pull_request_target (only $ALLOWED may)"$'\n'
