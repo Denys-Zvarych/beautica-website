@@ -159,6 +159,79 @@ describe("legal contents list (<details>)", () => {
   });
 });
 
+// Legal blocks below the fold are `content-visibility: auto`: a jump to a section must not shift the page when the placeholders take their real height.
+describe("legal section jump @360: no layout shift, heading lands below the pinned header", () => {
+  const observeShifts = (page) =>
+    page.addInitScript(() => {
+      window.__cls = 0;
+      window.__lastShift = performance.now();
+      new PerformanceObserver((list) => {
+        for (const e of list.getEntries()) {
+          window.__lastShift = performance.now();
+          if (!e.hadRecentInput) window.__cls += e.value;
+        }
+      }).observe({ type: "layout-shift", buffered: true });
+    });
+  /** Waits until fonts are in, the heading and the scroll position stop moving and no shift arrives, then measures. */
+  const settled = (page, hash) =>
+    page.evaluate(async (hash) => {
+      await document.fonts.ready;
+      const heading = document.querySelector(hash);
+      let last = "";
+      let since = performance.now();
+      while (performance.now() - since < 500 || performance.now() - window.__lastShift < 500) {
+        const now = `${scrollY}|${heading.getBoundingClientRect().top}`;
+        if (now !== last) [last, since] = [now, performance.now()];
+        await new Promise((r) => requestAnimationFrame(r));
+      }
+      const header = document.querySelector(".site-header").getBoundingClientRect();
+      return { cls: window.__cls, gap: heading.getBoundingClientRect().top - header.bottom, headerBottom: header.bottom };
+    }, hash);
+  const check = (t, { cls, gap, headerBottom }) => {
+    t.diagnostic(`CLS ${cls.toFixed(4)}, heading ${gap.toFixed(1)} px below the header`);
+    assert.ok(cls <= 0.02, `CLS ${cls}`);
+    assert.ok(headerBottom > 0, "no pinned header on screen");
+    assert.ok(gap >= 0 && gap <= 48, `heading is ${gap} px below the pinned header`);
+  };
+
+  test("cold load of /terms#bookings", async (t) => {
+    // Without the fix the shift depends on paint timing and shows in about two loads of three: one clean load proves nothing, so up to 12 fresh ones must all pass.
+    let result;
+    for (let i = 0; i < 12 && !(result?.cls > 0.02); i++) {
+      const { context, page } = await open(browser, { width: 360, reducedMotion: "reduce" });
+      try {
+        await observeShifts(page);
+        // Late web fonts, as on a real cold link: on an instant localhost the shift is rare.
+        await context.route("**/*.woff2", async (route) => {
+          await new Promise((r) => setTimeout(r, 600));
+          await route.fallback();
+        });
+        await page.goto(BASE + "/terms#bookings", { waitUntil: "load" });
+        result = await settled(page, "#bookings");
+        assert.ok(result.gap >= 0 && result.gap <= 48, `load ${i + 1}: heading is ${result.gap} px below the pinned header`);
+      } finally {
+        await context.close();
+      }
+    }
+    check(t, result);
+  });
+
+  test("contents click on /privacy", async (t) => {
+    const { context, page } = await open(browser, { width: 360 });
+    try {
+      await observeShifts(page);
+      await page.goto(BASE + "/privacy", { waitUntil: "load" });
+      const details = page.locator("details.toc-details");
+      await details.locator("summary").click();
+      await details.locator('nav a[href="#retention"]').click();
+      await page.waitForFunction(() => location.hash === "#retention" && scrollY > 0);
+      check(t, await settled(page, "#retention"));
+    } finally {
+      await context.close();
+    }
+  });
+});
+
 describe("Google Play chip", () => {
   // /dlia-maistriv renders two intended Google Play links (hero + closing band); test the hero one.
   const HERO_PLACEMENT = { "/dlia-maistriv": "b2b_hero" };
