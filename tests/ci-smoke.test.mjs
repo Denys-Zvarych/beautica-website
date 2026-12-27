@@ -2,7 +2,8 @@
 // answers every request, so nothing touches the network and no server or build is needed.
 //   - smoke.sh: every documented check fails the run on its own, a passing site exits 0, retries re-run the whole list, every failure is annotated
 //   - dependabot.yml: weekly, into `dev` (never main), 7/14-day cooldown, minor+patch grouped, both ecosystems
-// Falsification hooks (so a mutated COPY can be tested without touching the product files): CI_SMOKE_SCRIPT, CI_DEPENDABOT_FILE.
+//   - source guard: smoke.sh and the pull_request_target guard never pipe into a quiet grep
+// Falsification hooks (so a mutated COPY can be tested without touching the product files): CI_SMOKE_SCRIPT, CI_DEPENDABOT_FILE, CI_PRT_GUARD_SCRIPT.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
@@ -184,6 +185,26 @@ describe("smoke.sh: Cloudflare bot protection and the bypass header", () => {
   });
   test("SMOKE_BYPASS_TOKEN unset or empty: no X-Beautica-Smoke header on any request", () => {
     for (const env of [{}, { SMOKE_BYPASS_TOKEN: "" }]) assert.deepEqual(smoke(env).headers, []);
+  });
+});
+
+const PRT_GUARD = process.env.CI_PRT_GUARD_SCRIPT ?? join(ROOT, "scripts/forbid_pull_request_target_outside_promotion.sh");
+
+describe("shell scripts: source guard", () => {
+  // `grep -q` exits at the first match; the writer can then get SIGPIPE and `pipefail` turns a match into a failure (a rare, false "header missing").
+  // Timing cannot pin that deterministically, so the source is pinned instead: nothing pipes into a quiet grep (use a here-string).
+  for (const [name, path] of [["smoke.sh", SMOKE], ["forbid_pull_request_target_outside_promotion.sh", PRT_GUARD]]) test(`${name}: no pipe into a quiet grep`, () => {
+    const code = readFileSync(path, "utf8")
+      .replace(/^\s*#.*$/gm, "")
+      .replace(/\\\n/g, " ")
+      .replace(/(?<!\|)(\|&?)[ \t]*\n/g, "$1 ");
+    const piped = code.split("\n").filter((line) =>
+      line.split(/(?<!\|)\|(?!\|)&?/).slice(1).some((seg) => {
+        const cmd = seg.split(/&&|\|\||;|\)/)[0].trim().split(/\s+/);
+        return /^[ef]?grep$/.test(cmd[0]) && cmd.some((a) => /^(-[a-zA-Z]*q[a-zA-Z]*|--quiet|--silent)$/.test(a));
+      }),
+    );
+    assert.deepEqual(piped, []);
   });
 });
 
