@@ -17,13 +17,14 @@ interface Props {
   h1?: string;
   text?: string;
   openInApp?: boolean;
+  /** No logo header and no site footer (the guest cancel page, phase 100). */
+  bare?: boolean;
 }
-const { title, description, h1, text, openInApp = true } = Astro.props;
+const { title, description, h1, text, openInApp = true, bare = false } = Astro.props;
 const appStore = appStoreUrl();
 ---
 
-<Layout title={title} description={description} noindex noReferrer analytics={false}>
-  <Fragment slot="head"><slot name="head" /></Fragment>
+<Layout title={title} description={description} noindex noReferrer analytics={false} hideHeader={bare} hideFooter={bare}>
   <main id="main" class="wrap">
     {/* Blocking on purpose (see public/applink-ua.js): the Android button is part of the first paint, never a shift after it. */}
     {openInApp && <script is:inline src="/applink-ua.js"></script>}

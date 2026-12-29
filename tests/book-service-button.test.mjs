@@ -81,8 +81,8 @@ describe("a tap on a service row", () => {
       await answered;
       assert.deepEqual(asked, [[SVC_ID.gel]]);
       const shelf = page.locator("[data-sb=date]");
-      assert.match(await shelf.locator(".labelrow").innerText(), new RegExp(pluralServices(1)));
-      await shelf.locator(".labelrow").click();
+      assert.match(await shelf.locator(".sum").innerText(), new RegExp(pluralServices(1)));
+      await shelf.locator(".sum").click();
       assert.deepEqual(await shelf.locator(".sel-entry .t-strong").allInnerTexts(), [GEL]);
     });
   });
@@ -355,6 +355,35 @@ describe("the button on the page", () => {
     ]) {
       assert.equal(/sbook|data-book-service/.test(html), false, `${name}: row button`);
       assert.deepEqual(wrapped(html).map((m) => m[1]), [], `${name}: wrapping category name`);
+    }
+  });
+});
+
+// Phase 100 regression: an icon whose export was removed still renders, as <path d="">, and the button is blank.
+describe("book button icons are drawn", () => {
+  const drawn = async (icons, what) => {
+    const found = await icons.evaluateAll((els) => els.map((svg) => ({ d: [...svg.querySelectorAll("path")].map((p) => p.getAttribute("d") ?? ""), w: svg.getBoundingClientRect().width, h: svg.getBoundingClientRect().height })));
+    assert.ok(found.length > 0, `${what}: no icon`);
+    for (const i of found) assert.ok(i.d.length && i.d.every(Boolean) && i.w > 0 && i.h > 0, `${what}: blank icon ${JSON.stringify(i)}`);
+  };
+  const noEmptyPath = async (page) => assert.equal(await page.locator('svg path[d=""], svg path:not([d])').count(), 0, "a served icon has an empty path");
+
+  test("master page: every service row's book button, and no empty path anywhere", async () => {
+    await withServices(SLUG, {}, async ({ page }) => {
+      await rowButton(page, CLASSIC).waitFor(); // the buttons are hidden until the script shows them
+      await drawn(page.locator(".sbook:visible svg"), "row book button");
+      await noEmptyPath(page);
+    });
+  });
+
+  test("salon page: the main book button, and no empty path anywhere", async () => {
+    const env = await bookPage(browser, "lavanda-1111", { path: "/book/s/lavanda-1111" });
+    try {
+      await drawn(env.page.locator("#book-cta svg:visible"), "salon book button");
+      await noEmptyPath(env.page);
+      noProblems(env);
+    } finally {
+      await env.context.close();
     }
   });
 });

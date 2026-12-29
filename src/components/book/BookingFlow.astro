@@ -82,7 +82,7 @@ const hints = serviceNameHints(info?.services ?? []);
       <div class="g-xxl"></div>
     </div>
   </div>
-  <div class="shelf" data-sb="services">
+  <div class="shelf slim" data-sb="services">
     <p class="t-fb err capnote" id="cap-note" role="status" hidden></p>
     <div data-sb-summary></div>
     <CtaButton type="button" id="cta-services" icon="arrow-forward">{t("book.next")}</CtaButton>
@@ -157,7 +157,7 @@ const hints = serviceNameHints(info?.services ?? []);
       <div class="cal-grid" id="grid" role="group" aria-label={t("book.date.calendar")}></div>
     </div>
   </div>
-  <div class="shelf" data-sb="date">
+  <div class="shelf slim" data-sb="date">
     <div data-sb-summary></div>
     <CtaButton type="button" id="cta-date" icon="arrow-forward">{t("book.next")}</CtaButton>
   </div>
@@ -194,7 +194,7 @@ const hints = serviceNameHints(info?.services ?? []);
       <div class="g-md"></div>
     </div>
   </div>
-  <div class="shelf" data-sb="time">
+  <div class="shelf slim" data-sb="time">
     <div data-sb-summary></div>
     <CtaButton type="button" id="cta-time" icon="check-circle" spinner={!!salon}>{t("book.time.cta")}</CtaButton>
   </div>

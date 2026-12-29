@@ -13,8 +13,8 @@ let browser;
 before(async () => (browser = await launch()));
 after(async () => browser?.close());
 
-// /404 and /l/cancel are the short pages: the footer must end at the bottom of the window there too
-const ROUTES = ["/", "/porady/yak-zapysatysia-do-maistra-onlain", "/privacy", "/404", "/l/cancel"];
+// /404 and /l/booking are the short pages: the footer must end at the bottom of the window there too
+const ROUTES = ["/", "/porady/yak-zapysatysia-do-maistra-onlain", "/privacy", "/404", "/l/booking"];
 const HREFS = ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady", "/support", "/delete-account", "/privacy", "/terms"];
 const WIDE = [1024, 1280, 1440];
 const CLEAR = "rgba(0, 0, 0, 0)";
@@ -24,7 +24,6 @@ async function withPage(opts, path, fn) {
   try {
     await page.goto(BASE + path, { waitUntil: "load" });
     await page.evaluate(() => document.fonts.ready);
-    // /l/cancel keeps the footer hidden while it loads
     await page.locator("footer.site-footer").waitFor();
     await fn(page);
     // /404 answers with status 404, which Chromium logs as a console error of the document itself

@@ -39,7 +39,14 @@ describe("render probe", () => {
           if (!r.cancel) assert.equal((await h1.innerText()).replace(/\s+/g, " ").trim().startsWith(r.h1), true);
           assert.ok(await visibleBox(h1), "H1 has no box");
           assert.ok(await visibleBox(page.getByRole("main")), "<main> has no box");
-          assert.ok(await visibleBox(page.getByRole("contentinfo")), "footer has no box");
+          if (r.cancel) {
+            // Phase 100: the guest cancel page is its own card only.
+            assert.equal(await page.getByRole("banner").count(), 0, "the cancel page has no header");
+            assert.equal(await page.getByRole("contentinfo").count(), 0, "the cancel page has no footer");
+          } else {
+            assert.ok(await visibleBox(page.getByRole("contentinfo")), "footer has no box");
+            if (r.openInApp) assert.ok(await visibleBox(page.getByRole("banner")), "header has no box");
+          }
           if (r.cancel) await page.locator("#st-notfound").waitFor({ state: "visible" }); // wait for the fetch to settle, not a sleep
           if (r.cancel) {
             assert.equal(await h1.count(), 1);

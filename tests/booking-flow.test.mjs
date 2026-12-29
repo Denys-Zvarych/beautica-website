@@ -40,7 +40,8 @@ describe("happy path: one service", () => {
       assert.ok((await text(page.locator("[data-sb='services']"))).includes("Оберіть хоча б одну послугу"));
       await page.click(`#svc-list [data-id="${SVC_ID.gel}"]`);
       assert.equal(await page.locator(`#svc-list [data-id="${SVC_ID.gel}"]`).getAttribute("aria-pressed"), "true");
-      assert.match(await text(page.locator("[data-sb='services']")), /1 послуга.*Разом.*1 год 30 хв.*від 650 ₴/);
+      assert.match(await text(page.locator("[data-sb='services']")), /від 650 ₴.*1 послуга, 1 год 30 хв/);
+      assert.doesNotMatch(await text(page.locator("[data-sb='services']")), /Разом/, "the total row lives in the closed list");
       await page.click("#cta-services");
       assert.equal(await visibleScreen(page), "date");
       assert.equal(await page.locator("#cta-date").isDisabled(), true);
@@ -56,7 +57,7 @@ describe("happy path: one service", () => {
       assert.match(startsAt, /^\d{4}-\d{2}-\d{2}T12:00:00\+0[23]:00$/, "the slot's ISO offset string is kept as the API sent it");
       await slot.click();
       assert.equal(await slot.getAttribute("aria-pressed"), "true");
-      assert.match(await text(page.locator("[data-sb='time'] .chosen")), /12:00–13:30/);
+      assert.match(await text(page.locator("[data-sb='time'] .sum")), /12:00–13:30/);
       await page.click("#cta-time");
       assert.equal(await visibleScreen(page), "contact");
       await page.fill("#name", name);
@@ -332,10 +333,11 @@ describe("multi-service visit", () => {
       const name = "ТриПослуги";
       await page.click("#book-cta");
       for (const id of [SVC_ID.classic, SVC_ID.gel, SVC_ID.pedi]) await page.click(`#svc-list [data-id="${id}"]`);
-      assert.match(await text(page.locator("[data-sb='services']")), /3 послуги.*Разом.*4 год.*від 1 900 ₴/);
-      await page.click("[data-sb='services'] .labelrow");
+      assert.match(await text(page.locator("[data-sb='services']")), /від 1 900 ₴.*3 послуги, 4 год/);
+      await page.click("[data-sb='services'] .sum");
       assert.equal(await page.locator("[data-sb='services'] .sel-entry").count(), 3);
       await page.click(`[data-sb='services'] [aria-label="Прибрати: Манікюр класичний"]`);
+      await page.click("[data-sb='services'] .sum"); // close the list: it lies over the services
       await page.click(`#svc-list [data-id="${SVC_ID.classic}"]`);
       await page.click("#cta-services");
       await page.click(`[data-day="${await pickableDay(page)}"]`);
