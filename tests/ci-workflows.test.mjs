@@ -326,7 +326,8 @@ describe("TC-9 the quality budget of the full suite is unchanged (Q2/Q7)", () =>
     // Re-pinned on purpose (phase 070 D1): /dlia-kliientiv audited with its own block, LCP 2200 ms, TEMPORARY until phase 073; the index block is now /index only, nothing else changed.
     // Re-pinned on purpose (phase 073): the three TEMPORARY LCP entries (/, /dlia-maistriv, /dlia-kliientiv) are one shared (index|dlia-kliientiv|dlia-maistriv) entry at LCP 2000, other budgets identical. The lighthouse job also prints per-URL medians and uploads the reports (step pin). Re-pinned again (073 audit fix): only the _comment wording changed, no TEMPORARY word, no budget touched.
     // Re-pinned on purpose: only the image-LCP _comment wording changed (outdated LCP figure), no value, budget or assertion touched.
-    assert.equal(sha(read("lighthouserc.json")), "cf0409f4accf0576b47254e386e9390f0802fb5ea43c1ce979a1b3eb0c844ec5");
+    // Re-pinned on purpose (phase 100): SEO minScore 0.63 on /l/cancel and /l/cancel-confirmed only (no image left, so image-alt drops out of the weights); nothing else changed.
+    assert.equal(sha(read("lighthouserc.json")), "5439bb9d4a533a200de8861fbeb9f6f6757933c47c08a6e063079b2d869f1a49");
     assert.equal(sha(read("scripts/lighthouserc-admin.json")), "34c025bc1af58476a19f13988d308b87e8681a1b088850446584fd4034de7c62");
     for (const f of ["lighthouserc.json", "scripts/lighthouserc-admin.json"]) {
       const c = JSON.parse(read(f)).ci;
