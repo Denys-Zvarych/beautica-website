@@ -54,13 +54,14 @@ for (const width of [360, 1280]) {
         assert.equal(await a.getAttribute("aria-pressed"), "true");
         assert.equal(await b.getAttribute("aria-pressed"), "true");
         const sum = squash(await page.locator("[data-sb='services']").innerText());
-        assert.match(sum, /2 послуги.*Разом.*2 год 30 хв.*від 1 200 ₴/, sum);
-        await page.locator("[data-sb='services'] .labelrow").click();
+        assert.match(sum, /від 1 200 ₴.*2 послуги, 2 год 30 хв/, sum);
+        await page.locator("[data-sb='services'] .sum").click();
         const sel = await names(page.locator("[data-sb='services'] .sel-entry .t-strong"));
         assert.deepEqual(sel.sort(), [HINT_60, HINT_90], `summary shows both distinct hinted names: ${sel}`);
+        await page.locator("[data-sb='services'] .sum").click(); // close the list: it lies over the services
         await b.click();
         assert.equal(await a.getAttribute("aria-pressed"), "true", "deselecting one copy leaves the other");
-        assert.match(squash(await page.locator("[data-sb='services']").innerText()), /1 послуга.*Разом.*1 год.*від 500 ₴/);
+        assert.match(squash(await page.locator("[data-sb='services']").innerText()), /від 500 ₴.*1 послуга, 1 год/);
       });
     });
   });

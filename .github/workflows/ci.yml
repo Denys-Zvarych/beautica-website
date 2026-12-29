@@ -474,7 +474,7 @@ jobs:
           export CHROME_PATH
           LH_PAGES='["/book/rail-8888","/book/oksana-ab12?sort=OLDEST"]' node scripts/lighthouse-ssr.mjs --runs 3
 
-  # Lighthouse over every page (3 runs, median): perf >= 95, a11y 100, SEO 100 (0.66 on the noindex pages, where only is-crawlable fails by design), CLS/LCP/TBT, and
+  # Lighthouse over every page (3 runs, median): perf >= 95, a11y 100, SEO 100 (0.66 on the noindex pages, where only is-crawlable fails by design; 0.63 on the two cancel pages, which also have no image, so image-alt does not count), CLS/LCP/TBT, and
   # resource budgets. Five legs (fail-fast off, each builds the site itself): lh-1..lh-3 split the 16 lighthouserc URLs round-robin by position (scripts/ci/lhci-subset.mjs:
   # a URL always lands on the same shard; only the URLs the diff can affect are measured, lh_urls), admin-sample / admin-large are the two /admin gates. A leg with nothing
   # to do (empty shard, lh_admin=false) ends after the first step, green in seconds. assertMatrix is never touched: an entry that matches no URL of a shard is not an error.

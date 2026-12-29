@@ -203,7 +203,7 @@ describe("every step renders on phone, tablet and desktop", () => {
         await check("services", [".strip", ".stile", ".shelf .cta"]);
         await page.click(`#svc-list [data-id="${SVC_ID.classic}"]`);
         await page.click(`#svc-list [data-id="${SVC_ID.gel}"]`);
-        await page.click("[data-sb='services'] .labelrow");
+        await page.click("[data-sb='services'] .sum");
         await check("services-picked", [".chk", ".sel-entry"]);
         await page.click("#cta-services");
         await check("date", [".cal-grid", ".dbtn", ".chevbtn"]);

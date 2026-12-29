@@ -48,7 +48,7 @@ export interface Core {
   policy: string;
   services: Svc[];
   /** Mutable island state (shared object): the live day/slot belong to the master whose page is open. */
-  st: { step: string; picked: Set<string>; day: string | null; slot: Slot | null; month: number; expanded: boolean; guestToken: string | null; busy: boolean; done: boolean; partial: boolean };
+  st: { step: string; picked: Set<string>; day: string | null; slot: Slot | null; month: number; guestToken: string | null; busy: boolean; done: boolean; partial: boolean };
   $: <T extends HTMLElement = HTMLElement>(sel: string, root?: ParentNode) => T;
   $$: <T extends HTMLElement = HTMLElement>(sel: string, root?: ParentNode) => T[];
   el: <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => HTMLElementTagNameMap[K];
@@ -338,7 +338,6 @@ export function createSalon(core: Core, info: SalonInfo) {
     st.day = v?.day ?? null;
     st.slot = v?.slot ?? null;
     st.month = v?.month ?? 0;
-    st.expanded = false;
   }
   function setMaster(i: number): void {
     if (i === mi || !plan[i]) return;
