@@ -287,7 +287,7 @@ code_lines() { grep -a -v -E '^[[:space:]]*#' "$1" || true; }
 
 # scan <workflows-dir>: print violations; return 1 if any.
 scan() {
-  local dir="$1" f base out="" py rc
+  local dir="$1" f base body out="" py rc
   local -a files=()
   while IFS= read -r f; do files+=("$f"); done < <(find "$dir" -maxdepth 1 -type f \( -iname '*.yml' -o -iname '*.yaml' \) | sort)
 
@@ -299,7 +299,9 @@ scan() {
   # Raw-text backstop (the YAML pass below is the real check).
   for f in "${files[@]}"; do
     base="$(basename "$f")"
-    if [ "$base" != "$ALLOWED" ] && code_lines "$f" | grep -a -q -E '(^|[^A-Za-z0-9_])pull_request_target([^A-Za-z0-9_]|$)'; then
+    # Here-string, never a pipe into `grep -q` (SIGPIPE + pipefail; code_lines absorbs it with `|| true`, kept uniform on purpose).
+    body="$(code_lines "$f")"
+    if [ "$base" != "$ALLOWED" ] && grep -a -q -E '(^|[^A-Za-z0-9_])pull_request_target([^A-Za-z0-9_]|$)' <<<"$body"; then
       out+="$base: uses pull_request_target (only $ALLOWED may)"$'\n'
     fi
   done
@@ -339,7 +341,7 @@ self_test() {
   _run() { # bypass name want needle
     local st o; PIN_BYPASS="$1"; set +e; o="$(scan "$tmp/$2" 2>&1)"; st=$?; set -e; PIN_BYPASS=0
     if [ "$st" -ne "$3" ]; then printf '  FAIL  %s (want rc=%s got rc=%s)\n' "$2" "$3" "$st"; rc=1
-    elif [ -n "${4:-}" ] && ! printf '%s' "$o" | grep -a -q -F -- "$4"; then printf '  FAIL  %s (rc ok, reason %q missing; got: %s)\n' "$2" "$4" "$(printf '%s' "$o" | head -c 200)"; rc=1
+    elif [ -n "${4:-}" ] && ! grep -a -q -F -- "$4" <<<"$o"; then printf '  FAIL  %s (rc ok, reason %q missing; got: %s)\n' "$2" "$4" "$(printf '%s' "$o" | head -c 200)"; rc=1
     else printf '  PASS  %s\n' "$2"; fi
   }
   run_case() { _run 1 "$1" "$2" "${3:-}"; }

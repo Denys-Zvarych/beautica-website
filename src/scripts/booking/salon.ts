@@ -3,10 +3,9 @@
 // -> confirm (one card per master, own comment, no grand total) -> one booking per master, sequentially, with the same guest token.
 // The island (app.ts) keeps the generic steps; this module owns the assignment, the per-master schedule and the per-master submit.
 import { serviceNameHints } from "../../lib/booking/serviceHint";
-import { formatDuration, formatRating, pluralRecords } from "../../lib/booking/format";
+import { addressLine, formatDuration, formatRating, pluralRecords } from "../../lib/booking/format";
 import { categoryIconFor, remoteIconFor, type CategoryIcons } from "../../lib/categoryIcon";
 import type { SalonInfo } from "../../lib/booking/types";
-import { hydrateIcons } from "./icons";
 import { cleanComment, typingComment } from "../../lib/booking/text.ts";
 import { done as doneIcon, errorOutline, person } from "../../lib/icons/materialPaths";
 import { cancelPath, cancelToken, createBooking, type BookingCreated, type Fail, type Slot, type TelegramAvailability } from "./api";
@@ -48,7 +47,7 @@ export interface Core {
   policy: string;
   services: Svc[];
   /** Mutable island state (shared object): the live day/slot belong to the master whose page is open. */
-  st: { step: string; picked: Set<string>; day: string | null; slot: Slot | null; month: number; expanded: boolean; guestToken: string | null; busy: boolean; done: boolean; partial: boolean };
+  st: { step: string; picked: Set<string>; day: string | null; slot: Slot | null; month: number; guestToken: string | null; busy: boolean; done: boolean; partial: boolean };
   $: <T extends HTMLElement = HTMLElement>(sel: string, root?: ParentNode) => T;
   $$: <T extends HTMLElement = HTMLElement>(sel: string, root?: ParentNode) => T[];
   el: <K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string, text?: string) => HTMLElementTagNameMap[K];
@@ -113,7 +112,8 @@ export function buildCatalogue(root: HTMLElement, info: SalonInfo): void {
     const ai = group.querySelector<HTMLElement>(".ai")!;
     const remote = remoteIconFor(g.displayName, g.category, icons);
     const bundled = categoryIconFor(g.displayName, g.category);
-    if (remote) Object.assign(ai.dataset, { remote, fallback: bundled }); // no data-src: hydrateIcons skips it, the lazy probe owns it
+    delete ai.dataset.src; // the template box carries the generic icon
+    if (remote) Object.assign(ai.dataset, { remote, fallback: bundled }); // no data-src: hydrateIcons skips it, the probe (app.ts) owns it
     else ai.dataset.src = bundled;
     const body = group.querySelector<HTMLElement>(".acc-body")!;
     for (const sv of g.services) {
@@ -131,8 +131,6 @@ export function buildCatalogue(root: HTMLElement, info: SalonInfo): void {
     }
     list.append(group);
   });
-  hydrateIcons(list);
-  if (list.querySelector(".ai[data-remote]")) void import("./icon-probe").then((m) => m.probeRemote(list));
 }
 interface Sched {
   sig: string;
@@ -200,6 +198,18 @@ export function createSalon(core: Core, info: SalonInfo) {
   const idsOf = (g: Group): string[] => g.services.map((s) => data.coverage[s.id]![g.masterId]!);
   const sigOf = (g: Group): string => idsOf(g).join(",");
   const avatarClass = (i: number): string => `av-${(i % 6) + 1}`;
+
+  /** A fresh start from a service row: the earlier masters, per-service choices, days, times and notes are dropped. Bookings already
+   *  made (`results`) and requests of unknown outcome (`uncertain`) are never forgotten. */
+  function reset(): void {
+    pm.clear();
+    choice.clear();
+    sched.clear();
+    comments.clear();
+    plan = [];
+    mi = 0;
+    lastFocus = "";
+  }
 
   // ------------------------------------------------------------------ masters step
   function renderMasters(): void {
@@ -338,7 +348,6 @@ export function createSalon(core: Core, info: SalonInfo) {
     st.day = v?.day ?? null;
     st.slot = v?.slot ?? null;
     st.month = v?.month ?? 0;
-    st.expanded = false;
   }
   function setMaster(i: number): void {
     if (i === mi || !plan[i]) return;
@@ -414,7 +423,7 @@ export function createSalon(core: Core, info: SalonInfo) {
 
   function renderConfirm(): void {
     save();
-    $("#salon-addr").innerHTML = core.lrow(S.salonLabel!, core.salonName) + `<div class="rule"></div>` + core.lrow(S.addressLabel!, [core.city, core.address].filter(Boolean).join(", "), core.note);
+    $("#salon-addr").innerHTML = core.lrow(S.salonLabel!, core.salonName) + `<div class="rule"></div>` + core.lrow(S.addressLabel!, addressLine(core.city, core.address) ?? "", core.note);
     const host = $("#salon-cards");
     host.replaceChildren();
     const tpl = $<HTMLTemplateElement>("#tpl-appt").content.firstElementChild as HTMLElement;
@@ -537,7 +546,7 @@ export function createSalon(core: Core, info: SalonInfo) {
     const tpl = $<HTMLTemplateElement>("#tpl-done").content.firstElementChild as HTMLElement;
     const first = tpl.cloneNode(true) as HTMLElement;
     first.querySelector("[data-done-title]")!.remove();
-    first.querySelector<HTMLElement>("[data-done-body]")!.innerHTML = core.lrow(S.salonLabel!, core.salonName) + core.lrow(S.addressLabel!, [core.city, core.address].filter(Boolean).join(", "), core.note);
+    first.querySelector<HTMLElement>("[data-done-body]")!.innerHTML = core.lrow(S.salonLabel!, core.salonName) + core.lrow(S.addressLabel!, addressLine(core.city, core.address) ?? "", core.note);
     host.append(first);
     $("#done-attached").hidden = !plan.some((g) => {
       const r = results.get(g.masterId);
@@ -565,6 +574,7 @@ export function createSalon(core: Core, info: SalonInfo) {
   }
 
   return {
+    reset,
     renderMasters,
     commit,
     ready,

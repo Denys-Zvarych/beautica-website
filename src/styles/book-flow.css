@@ -746,3 +746,149 @@
   margin-top: calc(var(--vt-space-xs) / 2);
   font-size: var(--vt-fs-body);
 }
+
+/* ---------- the one-line bottom card of the services / date / time steps (phase 100; approved preview booking-bottom-card, version B) ----------
+   Left: the total (opens the list) and under it the services or the chosen time. Right: the main button; it drops below when the two do not fit.
+   The list opens upwards, out of the flow: the card keeps its closed height, so the page behind never moves. */
+.shelf.slim {
+  --in: var(--vt-space-md);
+  --up: calc(var(--vt-space-xl) * -1);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 var(--vt-space-sm);
+  padding-inline: var(--in);
+  padding-block: calc(var(--vt-space-xs) + var(--vt-space-xs) / 2);
+  padding-bottom: max(calc(var(--vt-space-xs) + var(--vt-space-xs) / 2), env(safe-area-inset-bottom));
+}
+.shelf.slim.open {
+  box-shadow: none;
+  border-radius: 0;
+}
+.shelf.slim .capnote {
+  flex: 0 0 100%;
+  margin: 0;
+  padding-block: var(--vt-space-xs);
+}
+.shelf.slim [data-sb-summary] {
+  flex: 999 1 0;
+  min-width: min-content;
+}
+.shelf.slim .cta {
+  flex: 1 0 auto;
+  width: auto;
+  padding-inline: var(--vt-space-md);
+}
+/* The label stands further left than on a full-width button, on the light end of the gradient: it is drawn wider and shown from its dark end (AA). */
+.shelf.slim .cta:not(:disabled) {
+  background-size: 180% 100%;
+  background-position: 100% 0;
+  background-repeat: no-repeat;
+}
+/* The card ends a few px below the button: the full button shadow would be cut by the window's bottom edge, this one fits. */
+.shelf.slim .cta::before {
+  box-shadow: var(--vt-app-shadow-check);
+}
+.shelf.slim .sum {
+  position: relative;
+  z-index: 1; /* above the button's light shadow when the button wraps below */
+  display: block;
+  width: 100%;
+  min-height: var(--vt-touch-min);
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+  color: var(--vt-color-accent-deep);
+  --icon-size: var(--vt-app-icon-22);
+}
+.shelf.slim .sum .l1 {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-xs);
+}
+.shelf.slim .sum .l2 {
+  display: block;
+}
+.shelf.slim .sum :is(.t-price-md, .t) {
+  white-space: nowrap; /* .t = the time range */
+}
+.shelf.slim .sum .mi {
+  transition: transform var(--vt-dur-fast) var(--vt-ease);
+  transform: rotate(180deg);
+}
+.shelf.slim .sum[aria-expanded="true"] .mi {
+  transform: none;
+}
+.shelf.slim .prompt {
+  margin: 0;
+  text-align: start;
+}
+.shelf.slim button:focus-visible,
+.shelf.slim .sel-list:focus-visible {
+  outline: medium solid var(--vt-color-accent-deep);
+  outline-offset: calc(var(--vt-app-line-2) * -1);
+  border-radius: var(--vt-radius-field);
+}
+.shelf.slim .panel {
+  position: absolute;
+  inset: auto 0 100%;
+  max-height: calc(100dvh - 100%);
+  overflow-y: auto;
+  padding: var(--vt-space-md) var(--in) var(--vt-space-sm);
+  background: var(--vt-color-base-emphasis);
+  border-radius: var(--vt-radius-card) var(--vt-radius-card) 0 0;
+  box-shadow: var(--vt-app-shadow-shelf);
+  clip-path: inset(var(--up) var(--up) 0);
+}
+.shelf.slim .panel .t-section {
+  margin: 0 0 var(--vt-space-sm);
+}
+.shelf.slim .rule {
+  margin: var(--vt-space-sm) 0;
+}
+.shelf.slim .total {
+  display: flex;
+  align-items: baseline;
+  gap: var(--vt-space-sm);
+}
+.shelf.slim .sel-list {
+  max-height: min(var(--vt-app-shelf-list-h), 40dvh);
+  overflow: auto;
+  overscroll-behavior: contain;
+  display: grid;
+  gap: calc(var(--vt-space-md) - var(--vt-space-xs));
+  margin-bottom: calc(var(--vt-space-xs) / 2);
+}
+/* Services step: the 48 px remove buttons stand 8 px apart. */
+.shelf.slim .sel-list.rm {
+  gap: calc(var(--vt-space-md) + var(--vt-space-xs));
+  padding-block: var(--vt-space-sm);
+}
+.shelf.slim .sel-entry .top {
+  display: flex;
+  align-items: center;
+  gap: var(--vt-space-md);
+}
+.shelf.slim .sel-entry .top .t-strong {
+  flex: 1;
+  min-width: 0;
+}
+.shelf.slim .xbtn {
+  position: relative;
+  width: var(--vt-touch-min);
+  height: var(--vt-touch-min);
+  margin: calc(var(--vt-space-sm) * -1) 0 calc(var(--vt-space-sm) * -1) calc(var(--vt-space-md) * -1);
+  display: grid;
+  place-items: center;
+  border: 0;
+  background: none;
+  cursor: pointer;
+  color: var(--bk-text-muted);
+  --icon-size: var(--vt-app-icon-18);
+}
+.shelf.slim .dur {
+  margin-top: calc(var(--vt-space-xs) / 2);
+}

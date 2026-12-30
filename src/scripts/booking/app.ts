@@ -1,13 +1,13 @@
 // The guest booking island (phase 009). Vanilla TS, no router: one screen visible at a time, the step kept in history.state so
 // the back button works, the URL never changes. Secrets live in memory only: the guest token, the name and the phone are never
 // written to storage, URLs, logs or analytics.
-import { formatDuration, formatPriceFrom, pluralServices } from "../../lib/booking/format";
+import { addressLine, formatDuration, formatPriceFrom, pluralServices } from "../../lib/booking/format";
 import { formatPhoneGrouped, nationalDigits } from "../../lib/phone";
 import { WINDOW_DAYS, addDays, dayLong, dayShort, daysBetween, inWindow, kyivDay, kyivTime, kyivToday, maxMonthOffset, monthLabel, monthView, partOfDay, weekdayMon0, weekdayShort, type Part } from "./calendar";
 import { currentEnv, detectOtpSmsFormat } from "./otp-format";
 import { cancelPath, cancelToken, createBooking, getAvailability, getBookableDays, sendOtp, verifyOtp, type Fail, type Result, type Slot, type TelegramAvailability } from "./api";
 import { mountTurnstile, type Widget } from "./turnstile";
-import { closeRounded, errorOutline, eventAvailable, expandMoreRounded, schedule } from "../../lib/icons/materialPaths";
+import { closeRounded, errorOutline, expandMoreRounded, schedule } from "../../lib/icons/materialPaths";
 import { track } from "../track";
 import { mountReminders } from "./reminder-channel";
 import { hydrateIcons } from "./icons";
@@ -60,6 +60,15 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
       hydrateIcons(root);
     }
   }
+  // Server category icons of the services step, the only step that has them (both link pages): same probe and bundled fallback as the
+  // profile's list. Scoped to the step, so early booking intent does not fetch the profile's icons ahead of their own deferral.
+  const list = root.querySelector<HTMLElement>("#svc-list");
+  const remote = list?.querySelectorAll<HTMLElement>(".ai[data-remote]:not([data-ready])");
+  if (remote?.length)
+    void import("./icon-probe").then((m) => m.probeRemote(list!), () => {
+      remote.forEach((e) => (e.dataset.src = e.dataset.fallback)); // the probe script did not load: bundled icons
+      hydrateIcons(list!);
+    });
   const siteKey = root.dataset.siteKey ?? "";
   const policy = root.dataset.policy ?? "";
   const salonName = root.dataset.salon ?? "";
@@ -108,7 +117,6 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
   const totals = (list: Svc[] = chosen()) => ({ n: list.length, minutes: list.reduce((a, s) => a + s.minutes, 0), price: list.reduce((a, s) => a + s.price, 0) });
   const priceText = (s: Svc) => s.label || formatPriceFrom(s.price);
   const endIso = () => st.slot?.endsAt ?? "";
-  const shortWindow = () => (st.day && st.slot ? `${dayShort(st.day)} · ${kyivTime(st.slot.startsAt)}–${kyivTime(endIso())}` : "");
 
   // ------------------------------------------------------------------ navigation
   const screens = $$("[data-screen]", root);
@@ -116,6 +124,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
   let returnTo: HTMLElement | null = null;
   function show(step: Step): void {
     st.step = step;
+    st.expanded = false; // every step starts with the service list closed
     if (step !== "otp") stopWebOtp();
     for (const s of screens) s.hidden = s.dataset.screen !== step;
     window.scrollTo(0, 0);
@@ -194,65 +203,88 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
   }
 
 
-  // ------------------------------------------------------------------ shelf (BookingSummaryBar + SelectedServicesShelf)
+  // ------------------------------------------------------------------ shelf (the one-line bottom card, phase 100)
+  const card = () => root.querySelector<HTMLElement>(`[data-screen="${st.step}"] .slim`);
+  /** Opens / closes the service list in place (the card is not rebuilt: keyboard and screen reader keep their place). */
+  function setOpen(on: boolean): void {
+    st.expanded = on;
+    const bar = card();
+    const panel = bar?.querySelector<HTMLElement>(".panel");
+    bar?.classList.toggle("open", !!panel && on);
+    if (!panel) return;
+    panel.hidden = !on;
+    $(".sum", bar!).setAttribute("aria-expanded", String(on));
+    const list = $(".sel-list", panel);
+    // A list that scrolls must be reachable by keyboard: the date and time lists have nothing else to focus.
+    if (on && list.scrollHeight > list.clientHeight) {
+      list.tabIndex = 0;
+      list.setAttribute("role", "group");
+      list.setAttribute("aria-label", S.shelfTitle!);
+    }
+  }
+  // Not a dialog: a tap or focus outside the card closes the list and still does its own job (iOS sends no click for a tap on empty space).
+  const closeOutside = (e: Event) => {
+    if (st.expanded && !card()?.contains(e.target as Node)) setOpen(false);
+  };
+  document.addEventListener("pointerdown", closeOutside);
+  document.addEventListener("focusin", closeOutside);
+
   function renderShelf(step: "services" | "date" | "time"): void {
     const bar = $(`[data-sb="${step}"]`, root);
     const box = $("[data-sb-summary]", bar);
     const cta = $<HTMLButtonElement>(`#cta-${step}`);
     const list = step === "services" ? picked() : chosen();
     const t = totals(list);
+    const refocus = box.contains(document.activeElement);
     box.replaceChildren();
     if (!t.n) {
+      st.expanded = false;
       box.append(el("p", "t-fb muted centered prompt", S.chooseAtLeast));
     } else {
-      const row = el("button", "labelrow");
-      row.type = "button";
-      row.setAttribute("aria-expanded", String(st.expanded));
-      row.innerHTML = `<span class="t-section">${S.shelfTitle}</span><span class="sp"></span><span class="t-fb muted">${pluralServices(t.n)}</span>${icon(expandMoreRounded)}`;
-      row.addEventListener("click", () => {
-        st.expanded = !st.expanded;
-        renderShelf(step);
-      });
-      box.append(row);
-      if (st.expanded) {
-        const selList = el("div", "sel-list");
-        for (const s of list) {
-          const entry = el("div", "sel-entry");
-          const top = el("div", "top");
-          top.append(el("span", "t-strong ellipsis", s.display ?? s.name), el("span", "t-accent-12", priceText(s)));
-          if (step === "services") {
-            const x = el("button", "xbtn");
-            x.type = "button";
-            x.setAttribute("aria-label", fmt(S.remove, { name: s.display ?? s.name }));
-            x.innerHTML = icon(closeRounded);
-            x.addEventListener("click", () => toggle(s.id, false));
-            top.append(x);
-          }
-          const dur = el("span", "dur t-fb muted");
-          dur.innerHTML = `${icon(schedule)}${formatDuration(s.minutes)}`;
-          entry.append(top, dur);
-          selList.append(entry);
-        }
-        box.append(selList);
-      }
-      const rule = el("div", "rule");
-      const total = el("div", "total");
       // Salon, services step: the prices are salon-wide ranges, so there is no sum; the master pages show their own subtotal.
       const noSum = salon && step === "services";
-      total.append(el("span", "t-strong", S.total), el("span", "t-fb muted", formatDuration(t.minutes)), el("span", "sp"), ...(noSum ? [] : [el("span", "t-price-md", formatPriceFrom(t.price))]));
-      box.append(rule, total);
-      if (step === "time") {
-        // Always present on the time step: before a slot is picked it is an invisible placeholder of the same height, so picking one never pushes the CTA down.
-        const picked = !!(st.slot && st.day);
-        const w = el("div", picked ? "chosen" : "chosen ph");
-        w.innerHTML = icon(eventAvailable);
-        w.append(el("span", "t-fb sec", S.booking), el("span", "t-accent-11 ellipsis grow", picked ? shortWindow() : "\u00a0"));
-        if (!picked) w.setAttribute("aria-hidden", "true");
-        box.append(w);
+      const count = pluralServices(t.n);
+      const length = formatDuration(t.minutes);
+      const price = formatPriceFrom(t.price);
+      const sum = el("button", "sum");
+      sum.type = "button";
+      sum.addEventListener("click", () => setOpen(!st.expanded));
+      const l1 = el("span", "l1");
+      l1.innerHTML = icon(expandMoreRounded);
+      l1.prepend(el("span", "sr-only", `${S.shelfTitle}: `), el("span", "t-price-md", noSum ? count : price));
+      const timed = step === "time" && st.day && st.slot;
+      const l2 = el("span", timed ? "l2 t-accent-11" : "l2 t-fb muted", timed ? "" : noSum ? length : `${count}, ${length}`);
+      if (timed) l2.append(el("span", "sr-only", `${S.booking} `), `${dayShort(st.day!)} · `, el("span", "t", `${kyivTime(st.slot!.startsAt)}–${kyivTime(endIso())}`));
+      sum.append(l1, l2);
+
+      const selList = el("div", step === "services" ? "sel-list rm" : "sel-list");
+      for (const s of list) {
+        const entry = el("div", "sel-entry");
+        const top = el("div", "top");
+        top.append(el("span", "t-strong ellipsis", s.display ?? s.name), el("span", "t-accent-12", priceText(s)));
+        if (step === "services") {
+          const x = el("button", "xbtn");
+          x.type = "button";
+          x.setAttribute("aria-label", fmt(S.remove, { name: s.display ?? s.name }));
+          x.innerHTML = icon(closeRounded);
+          x.addEventListener("click", () => toggle(s.id, false));
+          top.append(x);
+        }
+        const dur = el("span", "dur t-fb muted");
+        dur.innerHTML = `${icon(schedule)}${formatDuration(s.minutes)}`;
+        entry.append(top, dur);
+        selList.append(entry);
       }
+      const total = el("div", "total");
+      total.append(el("span", "t-strong", S.total), el("span", "t-fb muted", length), el("span", "sp"), ...(noSum ? [] : [el("span", "t-price-md", price)]));
+      const panel = el("div", "panel");
+      panel.append(el("p", "t-section", S.shelfTitle), selList, el("div", "rule"), total);
+      box.append(sum, panel);
     }
+    setOpen(st.expanded);
     cta.disabled = step === "services" ? !t.n : step === "date" ? !st.day : !st.slot;
     if (step === "time") salon?.ctaLabel();
+    if (refocus) (box.querySelector<HTMLElement>(".sum") ?? $("[data-step-heading]", bar.parentElement!)).focus({ preventScroll: true });
   }
 
   // ------------------------------------------------------------------ services
@@ -740,7 +772,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     if (v.head) {
       if (salonName) h += lrow(S.salonLabel, salonName);
       // Independent masters have a street address (and a note): the app's «Адреса» row; otherwise just the city.
-      if (address) h += lrow(S.addressLabel, [city, address].filter(Boolean).join(", "), note);
+      if (address) h += lrow(S.addressLabel, addressLine(city, address) ?? "", note);
       else if (city) h += lrow(S.cityLabel, city);
     }
     h += sep;
@@ -845,7 +877,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     calMod
       ? calMod.buildCalendarButton(
           { calendar: S.calendar!, calendarGoogle: S.calendarGoogle!, calendarApple: S.calendarApple!, calendarIabHint: S.calendarIabHint!, calendarMetaHint: S.calendarMetaHint!, icsSummary: S.icsSummary!, icsSummaryMore: S.icsSummaryMore!, icsDescription: S.icsDescription!, icsLine: S.icsLine!, icsCancel: S.icsCancel! },
-          { ...b, location: [salonName, city, address].filter(Boolean).join(", ") },
+          { ...b, location: addressLine(salonName, city, address) ?? "" },
         )
       : el("div"); // the module failed to load (offline): the done card shows without the chooser
   function renderDone(b: { startsAt: string; durationMinutes: number; cancelUrl: string | null; telegram: TelegramAvailability | null; attachedToAccount: boolean }): void {
@@ -878,12 +910,18 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     };
     salon = salonMod!.createSalon(core, salonInfo!);
   }
-  /** Opens the flow. A service row (phase 088) is a fresh start with only that service, straight at the calendar. */
+  /** Opens the flow. A service row button is a fresh start with only that service: the master link opens the calendar (phase 088), the
+   *  salon link the «Майстри» step (SAL-77), from which Back returns to the profile. */
   function open(serviceId?: string): void {
     if (st.step !== "profile") return; // double tap, two rows, row + bottom button: the first wins
     returnTo = serviceId ? $(`[data-book-service="${CSS.escape(serviceId)}"]`, root) : null;
+    // Row buttons only (the bottom button has no service): checked before the unknown-service fallback, so a row whose service is gone obeys them too.
+    if (serviceId) {
+      if (st.busy) return; // an SMS code request is still running: its answer opens the code step for the current choice
+      if (st.partial) return go("confirm"); // something is booked already: only the remaining confirm is open (GST-117)
+    }
     if (!services.some((s) => s.id === serviceId)) return go("services");
-    if (st.busy) return; // an SMS code request is still running: its answer opens the code step for the current choice
+    salon?.reset();
     st.picked = new Set([serviceId!]);
     for (const tile of $$("#svc-list [data-id]")) tile.setAttribute("aria-pressed", String(tile.dataset.id === serviceId));
     $("#cap-note").hidden = true;
@@ -893,6 +931,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     st.day = null;
     st.month = 0;
     track("service_selected", { count: 1 });
+    if (salon) return go("masters");
     history.pushState({ bk: "services", mi: 0 }, "", location.href); // not shown: Back from the date step lands on the picker
     go("date");
   }

@@ -1,0 +1,25 @@
+---
+// One master of the salon page's «Майстри» grid. A link to the master's own page when there is one, else a plain card.
+import Icon from "../Icon.astro";
+import { t } from "../../i18n/t";
+import { formatRating } from "../../lib/booking/format";
+import { isValidSlug } from "../../lib/booking/slug";
+import type { SalonInfo } from "../../lib/booking/types";
+
+interface Props {
+  master: SalonInfo["masters"][number];
+}
+const { master: m } = Astro.props;
+const linked = isValidSlug(m.masterSlug); // only a well-formed slug becomes a link
+const Tag = linked ? "a" : "div";
+const avatarClass = `av-${(Array.from(m.name).reduce((a, c) => a + c.codePointAt(0)!, 0) % 6) + 1}`;
+const firstName = m.name.trim().split(/\s+/)[0] ?? m.name;
+const label = [m.name, m.professionalTitle, m.avgRating !== null ? t("book.salon.ratingOf", { rating: formatRating(m.avgRating) }) : null].filter(Boolean).join(", ");
+---
+
+<Tag class={linked ? "mcard" : "mcard plain"} href={linked ? `/book/${m.masterSlug}` : undefined} role={linked ? undefined : "group"} aria-label={label}>
+  <span class={`mav ${avatarClass}`}>{m.avatarUrl ? <img src={m.avatarUrl} alt="" width="73" height="73" loading="lazy" decoding="async" referrerpolicy="no-referrer" /> : <Icon name="person" />}</span>
+  <span class="t-sub11 ellipsis">{firstName}</span>
+  {m.professionalTitle && <span class="role t-fb muted">{m.professionalTitle}</span>}
+  {m.avgRating !== null && <span class="mrate"><Icon name="star" /><span class="t-strong11">{formatRating(m.avgRating)}</span></span>}
+</Tag>

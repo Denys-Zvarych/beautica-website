@@ -1,5 +1,5 @@
 ---
-// Mirrors VelvetTopBar / BookingTopBar: round back button | centred title | 48 px spacer (`noBack`: the title alone, centred). `href` = a plain link (profile screens);
+// Mirrors VelvetTopBar / BookingTopBar: round back button | centred title | 48 px spacer (`noBack`: the title alone, centred). `href` = a plain link (a salon master's page);
 // without it the button is wired by the booking island to history.back(). The title is a heading only where `heading` is set
 // (booking steps use h2; the page's single H1 is the master / salon name).
 import Icon from "../Icon.astro";
@@ -8,12 +8,14 @@ interface Props {
   title: string;
   href?: string;
   heading?: boolean;
-  /** No back button (link-landing profile pages: the visitor came from a link, there is nothing to go back to). */
+  /** No back button (a link-landing page with nowhere to go up to: an independent master, a salon without its own link, the booking-link notices). */
   noBack?: boolean;
   /** With `heading`: a real <h1> instead of the h2 aria-level=1 (the one screen that is the page's first view, e.g. /r/{token}). Default off. */
   h1?: boolean;
+  /** Accessible name of the back control when it goes somewhere specific. Default «Назад». */
+  backLabel?: string;
 }
-const { title, href, heading = false, noBack = false, h1 = false } = Astro.props;
+const { title, href, heading = false, noBack = false, h1 = false, backLabel = t("book.back") } = Astro.props;
 const Title = heading ? (h1 ? "h1" : "h2") : "p";
 ---
 
@@ -21,9 +23,9 @@ const Title = heading ? (h1 ? "h1" : "h2") : "p";
   <div class="in">
     {
       noBack ? null : href ? (
-        <a class="nib" href={href} aria-label={t("book.back")}><Icon name="arrow-back-ios" /></a>
+        <a class="nib" href={href} aria-label={backLabel}><Icon name="arrow-back-ios" /></a>
       ) : (
-        <button class="nib" type="button" data-back aria-label={t("book.back")}><Icon name="arrow-back-ios" /></button>
+        <button class="nib" type="button" data-back aria-label={backLabel}><Icon name="arrow-back-ios" /></button>
       )
     }
     <Title class="title t-title ellipsis" data-step-heading={heading ? "" : undefined} tabindex={heading ? -1 : undefined} aria-level={heading && !h1 ? 1 : undefined}>{title}</Title>

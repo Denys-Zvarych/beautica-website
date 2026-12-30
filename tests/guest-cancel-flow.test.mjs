@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { createRequire } from "node:module";
 import { readFileSync } from "node:fs";
 import { launch, open, mockCancelApi } from "./helpers/browser.mjs";
-import { BASE, API_ORIGIN, TOKEN, uk, requireBase } from "./helpers/env.mjs";
+import { BASE, API_ORIGIN, SHORT_TOKEN, TOKEN, rawRequest, uk, requireBase } from "./helpers/env.mjs";
 
 requireBase();
 const c = uk.cancel;
@@ -366,10 +366,10 @@ describe("reminder channel on the cancel page (phase 024)", () => {
         assert.ok((await page.evaluate(() => window.__cls)) <= 0.005, "no block: CLS");
         assert.equal(await block(page).isVisible(), false);
         assert.equal(await block(page).count(), 1);
-        // The reserved space is released (no blank gap) and the footer is back, with no layout shift.
+        // The reserved space is released (no blank gap) with no layout shift; the page has no footer.
         const gap = await page.locator(".rc").evaluate((e) => ({ h: e.getBoundingClientRect().height, reserved: e.hasAttribute("data-reserve") }));
         assert.deepEqual(gap, { h: 0, reserved: false }, "no gap left when there is no block");
-        assert.equal(await page.locator(".site-footer").isVisible(), true);
+        assert.equal(await page.locator(".site-footer").count(), 0);
         assert.ok((await page.evaluate(() => window.__cls)) <= 0.005, "no block, after the release: CLS");
       }, { init: CLS, height: 640 });
     });
@@ -631,6 +631,24 @@ describe("pick the services to cancel (phase 026)", () => {
       assert.equal(await page.locator("#c-facts [data-fact=service]").count(), 0, "the service row of the single view is replaced by the list");
       assert.equal(await page.locator("#c-status").isVisible(), false, "no result line before any cancel");
       assert.equal(posts(calls).length, 0);
+      assert.deepEqual(problems, []);
+    });
+  });
+
+  test("every row's clock is drawn: a sized box masked by a glyph file that loads, with no console or CSP error", async () => {
+    await run({ get: () => ok(MULTI) }, async ({ page, state, problems }) => {
+      await state("confirm").waitFor({ state: "visible" });
+      const clocks = await page.locator("#c-rows label .dur .icon").evaluateAll((els) =>
+        Promise.all(
+          els.map(async (e) => {
+            const { width, height } = e.getBoundingClientRect();
+            const url = /url\("(.*)"\)/.exec(getComputedStyle(e).maskImage)?.[1] ?? "";
+            const file = url ? await fetch(url).then((r) => (r.ok ? r.text() : "")) : "";
+            return { sized: width > 0 && height > 0, path: / d='[^']+'/.test(file), painted: getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)" };
+          }),
+        ),
+      );
+      assert.deepEqual(clocks, Array(3).fill({ sized: true, path: true, painted: true }));
       assert.deepEqual(problems, []);
     });
   });
@@ -899,4 +917,43 @@ describe("pick the services to cancel (phase 026)", () => {
       await env.context.close();
     }
   });
+});
+
+describe("the cancel page is bare (phase 100)", () => {
+  for (const path of [`/book/cancel/${TOKEN}`, `/c/${SHORT_TOKEN}`]) {
+    for (const query of ["", "?n=1"]) {
+      test(`no header and no footer in the HTML: ${path.startsWith("/c/") ? "/c/:token" : "/book/cancel/:token"}${query}`, async () => {
+        const res = await rawRequest(path + query);
+        assert.equal(res.status, 200);
+        assert.match(res.body, /id="cancel-root"/);
+        assert.doesNotMatch(res.body, /class="[^"]*\bsite-(header|footer)\b/);
+      });
+    }
+  }
+
+  // Phase 100 (security): what the header specs cannot see. The document headers of these four URLs are pinned in headers-seo.test.mjs.
+  for (const path of [`/book/cancel/${TOKEN}`, `/c/${SHORT_TOKEN}`]) {
+    for (const query of ["", "?n=1"]) {
+      test(`only same-origin and API requests, no token in any Referer: ${path.startsWith("/c/") ? "/c/:token" : "/book/cancel/:token"}${query}`, async () => {
+        const env = await open(browser, { width: 360 });
+        const requests = [];
+        env.page.on("request", (r) => requests.push({ url: new URL(r.url()), referer: r.headers()["referer"] }));
+        await mockCancelApi(env.context, { get: () => ok(INFO) });
+        try {
+          await env.page.goto(BASE + path + query, { waitUntil: "networkidle" });
+          await env.page.locator("#st-confirm").waitFor({ state: "visible" });
+          const isApi = (u) => u.origin === new URL(API_ORIGIN).origin && u.pathname.startsWith("/api/v1/book/");
+          const http = requests.filter((r) => r.url.protocol.startsWith("http"));
+          assert.ok(http.some((r) => isApi(r.url)), "the API was contacted");
+          assert.deepEqual(http.filter((r) => r.url.origin !== BASE && !isApi(r.url)).map((r) => r.url.href), [], "foreign requests");
+          assert.deepEqual(http.filter((r) => isApi(r.url) && r.referer).map((r) => r.url.href), [], "API requests carry no Referer");
+          // A module chunk's Referer may only be its importing /_astro/*.js script, never the page.
+          assert.deepEqual(http.filter((r) => r.referer && !/\/_astro\/[^/]+\.js$/.test(r.referer)).map((r) => r.url.href), [], "no Referer names the page");
+          assert.deepEqual([env.analytics, env.external], [[], []]);
+        } finally {
+          await env.context.close();
+        }
+      });
+    }
+  }
 });

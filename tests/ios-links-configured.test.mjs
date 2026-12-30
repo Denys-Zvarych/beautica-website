@@ -28,6 +28,14 @@ describe("configured iOS (fixture build)", () => {
       assert.ok(!html.includes("Скоро в App Store"));
     });
 
+  test("the burger menu on / has both store buttons (placement menu) and the 8 px gap rule between them (W102 D2)", () => {
+    const html = readFileSync(join(FIX, "index.html"), "utf8");
+    const menu = /<details\b[^>]*\bclass="menu"[\s\S]*?<\/details>/.exec(html)?.[0] ?? "";
+    const stores = [...menu.matchAll(/<a\b[^>]*data-placement="menu"[^>]*>/g)].map((m) => /data-store="(\w+)"/.exec(m[0])?.[1]).sort();
+    assert.deepEqual(stores, ["app_store", "google_play"]);
+    assert.ok(html.includes(".menu-dl .dl .cta + .cta{margin-top:var(--vt-space-xs)}"), "D2 rule missing from the page");
+  });
+
   test("AASA file is built, is JSON and lists the prod app id", () => {
     const f = join(FIX, AASA);
     assert.ok(existsSync(f), "AASA present");

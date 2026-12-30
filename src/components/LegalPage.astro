@@ -67,7 +67,7 @@ const jsonLd = [
 ---
 
 <Layout title={metaTitle} description={description} canonicalPath={path} jsonLd={jsonLd} ogType={ogType} basicLatin headerSticky={headerNav} edgeToEdge={headerNav} footerCurrent={footerCurrent}>
-  {headerNav && <HeaderActions slot="header-actions" store links={siteTabs(path.startsWith("/porady") ? "guides" : undefined)} />}
+  {headerNav && <HeaderActions slot="header-actions" store menu links={siteTabs(path.startsWith("/porady") ? "guides" : undefined)} />}
   <main id="main" class="legal">
     <div class="vt-container column">
       {
@@ -294,8 +294,9 @@ const jsonLd = [
     color: var(--vt-color-text);
   }
   /* Long policy text: blocks below the fold skip style/layout/paint until they near the viewport (cuts main-thread work
-     at load, incl. the font-swap relayout of a 30 000 px page). `auto` remembers the real height once rendered. */
-  .prose > :global(*) {
+     at load, incl. the font-swap relayout of a 30 000 px page). `auto` remembers the real height once rendered.
+     Off when the URL targets a section: placeholder heights above it would shift the page on a cold link (CLS). */
+  .prose:where(:not(:has(:target))) > :global(*) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto 3lh;
   }

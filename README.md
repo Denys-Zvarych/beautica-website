@@ -131,7 +131,7 @@ The check is IdP-independent (Google, one-time PIN...): only the signed claims (
 
 | | Prod (`https://beautica.app`) | Staging (`https://dev-beautica-site.beautica-ua.workers.dev`) |
 |---|---|---|
-| Access app (Zero Trust > Access > Applications > Self-hosted) | domain `beautica.app`, path `admin` (also `admin/*`), policy Allow: email = owner, session 24 h | domain `dev-beautica-site.beautica-ua.workers.dev`, path `admin`, same policy; own AUD |
+| Access app (Zero Trust > Access > Applications > Self-hosted) | domain `beautica.app`, path `admin` (also `admin/*`), policy Allow: email = owner, session 24 h | domain `dev-beautica-site.beautica-ua.workers.dev`, path `admin`, same policy; own AUD. Access also covers at least one path outside `/admin`, see below |
 | `CF_ACCESS_TEAM_DOMAIN` (var) | `beautica.cloudflareaccess.com` (in `wrangler.jsonc` `vars`) | same (in `previews.vars`) |
 | `CF_ACCESS_AUD` (var) | prod app's Application Audience (AUD) tag | staging app's AUD tag (differs) |
 | `ADMIN_EMAILS` (var) | owner email(s), comma-separated | same |
@@ -139,7 +139,11 @@ The check is IdP-independent (Google, one-time PIN...): only the signed claims (
 | `API_ORIGIN` (var, exists) | `https://api.beautica.app` | staging Railway API (already in `previews.vars`) |
 
 Vars/secrets go in the dashboard (Workers > beautica-site > Settings > Variables and Secrets; staging = the preview environment) or
-`wrangler secret put INTERNAL_CATALOG_KEY`; `keep_vars` keeps them across deploys. Other preview URLs have no Access app: `/admin` returns 404 there.
+`wrangler secret put INTERNAL_CATALOG_KEY`; `keep_vars` keeps them across deploys. This setup adds no Access app for other preview URLs; without a valid Access token `/admin` returns 404 there.
+
+Staging, seen 2026-12-30: a request without cookies to `/book-steps/salon` was redirected to the `beautica.cloudflareaccess.com` login, so
+Access covers at least that path outside `/admin`. Whether it covers the whole host was not checked in the dashboard. Production
+`/book-steps/salon` answers 200 without a login. A browser `fetch` to this site's own origin must therefore not use `credentials: "omit"`.
 
 Render the authenticated shell (test-only harness, no bypass in `src/`; it serves a throwaway JWKS to a temp copy of `dist/`):
 

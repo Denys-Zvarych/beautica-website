@@ -203,7 +203,7 @@ describe("every step renders on phone, tablet and desktop", () => {
         await check("services", [".strip", ".stile", ".shelf .cta"]);
         await page.click(`#svc-list [data-id="${SVC_ID.classic}"]`);
         await page.click(`#svc-list [data-id="${SVC_ID.gel}"]`);
-        await page.click("[data-sb='services'] .labelrow");
+        await page.click("[data-sb='services'] .sum");
         await check("services-picked", [".chk", ".sel-entry"]);
         await page.click("#cta-services");
         await check("date", [".cal-grid", ".dbtn", ".chevbtn"]);
@@ -321,6 +321,13 @@ describe("parity with the app: category accordions, comment, address (backend 38
       await driveTo(page, "confirm", { contact: { name: "СалонАдреса" } });
       const recap = await text(page.locator("#confirm-card"));
       assert.ok(recap.includes("Салон «Лаванда»") && recap.includes("Місто Київ") && !recap.includes("Адреса"), recap);
+    });
+    // No city: the street alone, never the oblast, and no «Місто» row (GST-130).
+    await withPage("streetonly-5959", {}, async ({ page }) => {
+      await driveTo(page, "confirm", { contact: { name: "БезМіста" } });
+      const recap = await text(page.locator("#confirm-card"));
+      assert.ok(recap.includes("Адреса вул. Хрещатик, 22"), recap);
+      assert.ok(!recap.includes("область") && !recap.includes("Місто"), recap);
     });
   });
 });

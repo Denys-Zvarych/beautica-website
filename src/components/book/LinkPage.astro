@@ -1,0 +1,57 @@
+---
+// The document of a link page: head, the <main data-*> the booking island reads (common attributes here, the page's own ones in
+// `data`), or the notice. The profile and the steps template come through the slot.
+// The page files import the styles and scripts themselves (the order decides which font face wins; main.*.js keeps its name).
+import Layout from "../Layout.astro";
+import BookNotice from "./BookNotice.astro";
+import { t } from "../../i18n/t";
+import { addressLine } from "../../lib/booking/format";
+import { imageOrigin } from "../../lib/booking/types";
+import type { loadLinkPage } from "../../lib/booking/linkPage";
+
+type Page = Awaited<ReturnType<typeof loadLinkPage>>;
+interface Props {
+  page: Page;
+  title: string;
+  description: string;
+  image?: string | null;
+  imageAlt?: string;
+  ogType: "profile" | "website";
+  jsonLd?: ReturnType<typeof import("../../lib/booking/linkPage").linkPageJsonLd>;
+  preconnectImages: (string | null | undefined)[];
+  noticeTopbar: string;
+  canBook: boolean;
+  /** The page's own data-* attributes of <main>. */
+  data: Record<`data-${string}`, string | undefined>;
+}
+const { page, title, description, image, imageAlt, ogType, jsonLd, preconnectImages, noticeTopbar, canBook, data } = Astro.props;
+const { info, notice, sort, cfg, slug } = page;
+---
+
+{/* preloadLatin stays false: better FCP, no LCP gain from preloading the Latin fonts, and the salon page gets worse. */}
+<Layout title={title} description={description} noindex={!info} image={image ?? undefined} imageAlt={imageAlt} robots={info && sort !== "NEWEST" ? "noindex, follow" : undefined} twitterCard="summary" ogType={ogType} jsonLd={jsonLd} hideHeader hideFooter preloadLatin={false} preconnect={info ? cfg.apiOrigin : undefined} preconnectImage={imageOrigin(...preconnectImages)}>
+  {
+    info ? (
+      <main
+        class="phone"
+        id="main"
+        data-book-root
+        data-booking={canBook ? "" : undefined}
+        data-unsure={t("book.unsure.notice", { label: "{label}" })}
+        data-unsure-ok={t("book.unsure.dismiss")}
+        data-api={cfg.apiOrigin}
+        data-site-key={cfg.turnstileSiteKey}
+        data-policy={cfg.policyVersion}
+        data-slug={slug}
+        data-city={info.city ?? ""}
+        data-address={addressLine(info.street, info.buildingNo) ?? ""}
+        data-note={info.locationNote ?? ""}
+        {...data}
+      >
+        <slot />
+      </main>
+    ) : (
+      <BookNotice topbar={noticeTopbar} title={notice!.title} text={notice!.text} cta={notice!.cta} />
+    )
+  }
+</Layout>

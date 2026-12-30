@@ -1,11 +1,14 @@
-// Phase 088: the Book button on each service row of the master link page (/book/{slug}, tab «Послуги»). GST-112.
-// Browser + mock backend. Numbers in the test names are the phase doc's checks. Slugs of its own: rowbook-0881, rowlong-0882.
+// The Book button on each service row of the link pages (tab «Послуги»): the master page (phase 088, GST-112) and the salon page (SAL-77).
+// Browser + mock backend. Numbers in the test names are the phase doc's checks. Slugs of its own: rowbook-0881, rowlong-0882, wiz-row*.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { launch, open } from "./helpers/browser.mjs";
 import { BASE, MOCK_API, TOKEN, rawRequest, requireBase, uk } from "./helpers/env.mjs";
 import { bookPage, callsTo, mockLog, logMark, pickableDay, fillContact, SVC_ID, PNG, MASTER_TAB } from "./helpers/book.mjs";
 import { SVC, DUP_SVC, LONG_SVC, LONG_CATS } from "./helpers/mock-api.mjs";
+import { wizAssign } from "./helpers/mock-api.mjs";
+import { M2, M3, S1, S3, S4, salonPage, pickServices, toggleMaster, clickAndLoadDays, scheduleMaster, verifyOtp } from "./helpers/salon.mjs";
 import { pluralServices } from "../src/lib/booking/format.ts";
 
 requireBase();
@@ -81,8 +84,8 @@ describe("a tap on a service row", () => {
       await answered;
       assert.deepEqual(asked, [[SVC_ID.gel]]);
       const shelf = page.locator("[data-sb=date]");
-      assert.match(await shelf.locator(".labelrow").innerText(), new RegExp(pluralServices(1)));
-      await shelf.locator(".labelrow").click();
+      assert.match(await shelf.locator(".sum").innerText(), new RegExp(pluralServices(1)));
+      await shelf.locator(".sum").click();
       assert.deepEqual(await shelf.locator(".sel-entry .t-strong").allInnerTexts(), [GEL]);
     });
   });
@@ -281,10 +284,11 @@ describe("the button on the page", () => {
     });
   }
 
-  for (const width of [320, 360, 768, 1280]) {
-    test(`10: @${width} 48 px tap areas that do not overlap, no horizontal scroll, long names whole`, async () => {
-      await withServices("rowlong-0882", { width }, async ({ page }) => {
+  for (const [slug, kind] of [["rowlong-0882", "master"], ["s/salonlongcat-7103", "salon"]]) for (const width of [320, 360, 768, 1280]) {
+    test(`10: ${kind} @${width} 48 px tap areas that do not overlap, no horizontal scroll, long names whole`, async () => {
+      await withServices(slug, { width }, async ({ page }) => {
         const buttons = page.locator("[data-book-service]:visible");
+        await buttons.first().waitFor();
         assert.equal(await buttons.count(), LONG_SVC.length);
         const boxes = await buttons.evaluateAll((els) => els.map((e) => e.getBoundingClientRect().toJSON()));
         for (const b of boxes) assert.deepEqual([Math.round(b.width), Math.round(b.height)], [48, 48]);
@@ -332,7 +336,7 @@ describe("the button on the page", () => {
     }
   });
 
-  test("13: the salon page, its wizard, the service picker and the cancel page have no row button and no wrapping category", async () => {
+  test("13: the salon wizard, the service picker and the cancel page have no row button; no wrapping category there; the salon page wraps like the master page", async () => {
     /** The document plus the stylesheets it links. */
     const withCss = async (path) => {
       const res = await rawRequest(path);
@@ -347,14 +351,244 @@ describe("the button on the page", () => {
     assert.ok(wrapped(master).length > 0, "positive control: wrapping category names");
     const picker = /<template id="book-steps">([\s\S]*)<\/template>/.exec(master)?.[1];
     assert.ok(picker?.includes('id="svc-list"'), "the picker template");
+    const salon = await withCss("/book/s/lavanda-1111");
+    assert.equal(wrapped(salon).length, [...salon.matchAll(/class="lbl t-sub13/g)].length, "salon page: every category name wraps (GST-131)");
+    assert.ok(wrapped(salon).length > 0, "salon page: has categories");
     for (const [name, html] of [
-      ["salon page", await withCss("/book/s/lavanda-1111")],
       ["salon wizard fragment", await withCss("/book-steps/salon")],
       ["service picker template", picker],
       ["cancel page", await withCss(`/book/cancel/${TOKEN}`)],
     ]) {
       assert.equal(/sbook|data-book-service/.test(html), false, `${name}: row button`);
       assert.deepEqual(wrapped(html).map((m) => m[1]), [], `${name}: wrapping category name`);
+    }
+  });
+});
+
+describe("salon page: the row button (SAL-77)", () => {
+  const onServices = async (slug, opts, fn) => {
+    const env = await salonPage(browser, slug, opts);
+    try {
+      await env.page.click('[data-tab="2"]');
+      await env.page.locator("#panel-2 summary").nth(1).click(); // «Оформлення брів»
+      await fn(env);
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  };
+  const button = (page, s) => page.locator(`#panel-2 [data-book-service="${s.id}"]`);
+  const listed = (page) => page.locator("#master-list input").evaluateAll((e) => e.map((x) => [x.dataset.master, x.checked]));
+  const focused = (page) => page.evaluate(() => document.activeElement?.dataset.bookService);
+
+  test("opens «Майстри» with only that service; in-page and browser Back return to «Послуги» with the category open and focus on the button; Forward and reload stay consistent", async () => {
+    await onServices("wiz-row-0001", {}, async ({ page }) => {
+      assert.equal(await page.getByRole("button", { name: bookName(S3.name), exact: true }).count(), 1);
+      const box = await button(page, S3).boundingBox();
+      assert.ok(box.width >= 48 && box.height >= 48);
+      const length = await page.evaluate(() => history.length);
+      await button(page, S3).click();
+      await onScreen(page, "masters");
+      assert.equal(await page.evaluate(() => history.length), length + 1, "no hidden services entry");
+      assert.deepEqual(await listed(page), [[M2.id, false], [M3.id, false]]);
+      assert.match(await page.locator("#masters-progress").innerText(), /0 з 1/);
+      for (const goBack of [() => page.click("[data-screen=masters] [data-back]"), () => page.goBack()]) {
+        if ((await screen(page)) === "profile") await button(page, S3).click();
+        await onScreen(page, "masters");
+        await goBack();
+        await onScreen(page, "profile");
+        assert.equal(await page.locator('[data-tab="2"]').getAttribute("aria-selected"), "true");
+        assert.equal(await page.locator("#panel-2 details").nth(1).evaluate((d) => d.open), true);
+        assert.equal(await focused(page), S3.id);
+      }
+      await page.goForward();
+      await onScreen(page, "masters");
+      assert.deepEqual(await listed(page), [[M2.id, false], [M3.id, false]]);
+      await page.reload({ waitUntil: "load" });
+      await onScreen(page, "profile");
+    });
+  });
+  test("the bottom button then a row button drops the earlier services, masters, day and time", async () => {
+    await onServices("wiz-row-0002", {}, async ({ page }) => {
+      await pickServices(page, S1, S3);
+      await page.click("#cta-services");
+      await toggleMaster(page, M2);
+      await clickAndLoadDays(page, "#cta-masters");
+      await scheduleMaster(page, 1);
+      await backToProfile(page, ["date", "masters", "services"]);
+      await button(page, S3).click();
+      await onScreen(page, "masters");
+      assert.deepEqual(await listed(page), [[M2.id, false], [M3.id, false]]);
+      assert.match(await page.locator("#masters-progress").innerText(), /0 з 1/);
+      await toggleMaster(page, M2);
+      await clickAndLoadDays(page, "#cta-masters");
+      assert.equal(await page.locator("#cta-date").isDisabled(), true, "no day carried over");
+    });
+  });
+  test("two rows while the script loads open one flow, for the first row", async () => {
+    await onServices("wiz-row-0003", {}, async ({ page }) => {
+      await page.locator("#panel-2 summary").nth(1).click(); // closed again: clicks are dispatched, not pointer taps
+      await page.evaluate((ids) => ids.forEach((id) => document.querySelector(`#panel-2 [data-book-service="${id}"]`).click()), [S3.id, S1.id]);
+      await onScreen(page, "masters");
+      assert.deepEqual((await listed(page)).map((x) => x[0]), [M2.id, M3.id]);
+      await page.goBack();
+      await onScreen(page, "profile");
+    });
+  });
+  test("a booking from the row button posts that service only", async () => {
+    const slug = "wiz-row-0004";
+    await onServices(slug, {}, async ({ page }) => {
+      await button(page, S3).click();
+      await onScreen(page, "masters");
+      await toggleMaster(page, M3);
+      await clickAndLoadDays(page, "#cta-masters");
+      await scheduleMaster(page, 1);
+      await page.click("#cta-time");
+      await verifyOtp(page, "501112288");
+      await page.click("#cta-confirm");
+      await onScreen(page, "done");
+      const posts = await mockLog((e) => e.method === "POST" && e.path.includes(`/${slug}/masters/`) && e.path.endsWith("/booking"));
+      assert.equal(posts.length, 1);
+      assert.ok(posts[0].path.includes(M3.id));
+      assert.deepEqual(posts[0].body.masterServiceIds, [wizAssign(3, 3)]);
+    });
+  });
+  test("no button for a service nobody performs, none shown without script, and a row tap does nothing", async () => {
+    await onServices("wiz-row-0005", {}, async ({ page }) => {
+      assert.equal(await page.locator("#panel-2 .stile").count(), 4);
+      assert.equal(await page.locator("#panel-2 .sbook").count(), 3);
+      assert.equal(await button(page, S4).count(), 0);
+      await page.locator("#panel-2 .stile .info").nth(2).click();
+      assert.equal(await screen(page), "profile");
+      assert.equal(await page.locator('[data-tab="2"]').getAttribute("aria-selected"), "true");
+    });
+    const env = await salonPage(browser, "wiz-row-0006", { js: false });
+    try {
+      assert.equal(await env.page.locator(".sbook:visible").count(), 0);
+    } finally {
+      await env.context.close();
+    }
+  });
+  test("long names and price ranges: no sideways scroll and 48 px targets at 320 and 360 px", async () => {
+    for (const width of [320, 360]) {
+      await onServices("wiz-massage-row" + width, { width }, async ({ page }) => {
+        await page.evaluate(() => document.querySelectorAll("#panel-2 details").forEach((d) => (d.open = true)));
+        await page.locator("#panel-2 .stile .name").first().evaluate((e) => (e.textContent = "Дуже довга назва послуги з доглядом та покриттям гель-лаком і дизайном нігтів"));
+        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `${width}px`);
+        for (const b of await page.locator("#panel-2 .sbook").all()) {
+          const r = await b.boundingBox();
+          assert.ok(r.width >= 48 && r.height >= 48 && r.x + r.width <= width, JSON.stringify(r));
+        }
+      });
+    }
+  });
+});
+
+// Phase 100 regression: an icon whose export was removed still renders, as <path d="">, and the button is blank.
+describe("book button icons are drawn", () => {
+  const drawn = async (icons, what) => {
+    // An inline <svg>, or a row icon: an empty box whose glyph is a CSS mask (`path` in its data: URI).
+    const found = await icons.evaluateAll((els) =>
+      Promise.all(
+        els.map(async (el) => {
+          const { width: w, height: h } = el.getBoundingClientRect();
+          if (el.matches("svg")) return { d: [...el.querySelectorAll("path")].map((p) => p.getAttribute("d") ?? ""), w, h };
+          const url = /url\("(.*)"\)/.exec(getComputedStyle(el).maskImage)?.[1] ?? "";
+          const svg = url.startsWith("data:") ? decodeURIComponent(url) : url && (await (await fetch(url)).text());
+          return { d: [/ d='([^']+)'/.exec(svg)?.[1] ?? ""], w, h };
+        }),
+      ),
+    );
+    assert.ok(found.length > 0, `${what}: no icon`);
+    for (const i of found) assert.ok(i.d.length && i.d.every(Boolean) && i.w > 0 && i.h > 0, `${what}: blank icon ${JSON.stringify(i)}`);
+  };
+  const noEmptyPath = async (page) => assert.equal(await page.locator('svg path[d=""], svg path:not([d])').count(), 0, "a served icon has an empty path");
+
+  test("master page: every service row's book button, and no empty path anywhere", async () => {
+    await withServices(SLUG, {}, async ({ page }) => {
+      await rowButton(page, CLASSIC).waitFor(); // the buttons are hidden until the script shows them
+      await drawn(page.locator(".sbook:visible .icon"), "row book button");
+      await drawn(page.locator(".stile:visible .dur .icon"), "row clock");
+      await noEmptyPath(page);
+    });
+  });
+
+  test("salon page: the main book button, and no empty path anywhere", async () => {
+    const env = await bookPage(browser, "lavanda-1111", { path: "/book/s/lavanda-1111" });
+    try {
+      await drawn(env.page.locator("#book-cta svg:visible"), "salon book button");
+      await noEmptyPath(env.page);
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  });
+});
+
+// A long list costs nothing per row at start-up: one delegated listener set on the page root, one shared glyph per icon.
+describe("row buttons: one delegated listener set", () => {
+  const counted = () => {
+    window.__listeners = 0;
+    const add = EventTarget.prototype.addEventListener;
+    EventTarget.prototype.addEventListener = function (...args) {
+      window.__listeners++;
+      return add.apply(this, args);
+    };
+  };
+  const salon = async (slug, opts, fn) => {
+    const env = await bookPage(browser, slug, { path: `/book/s/${slug}`, ...opts });
+    try {
+      await env.page.waitForLoadState("networkidle");
+      await fn(env);
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  };
+
+  test("120 services add no listener over 3 services", async () => {
+    const count = async (slug) => {
+      let n;
+      await salon(slug, { init: counted }, async ({ page }) => {
+        await page.waitForSelector("[data-book-root][data-rows]");
+        n = await page.evaluate(() => window.__listeners);
+      });
+      return n;
+    };
+    const [few, many] = [await count("lavanda-1111"), await count("salonmany-7106")];
+    assert.ok(many - few <= 3, `${few} listeners on the small salon, ${many} with 120 services`);
+  });
+
+  for (const [how, intent] of [
+    ["hover", (b) => b.hover()],
+    ["keyboard focus", (b) => b.focus()],
+    ["touch", (b) => b.dispatchEvent("touchstart")],
+  ])
+    test(`${how} on a row button loads the booking script; Enter or a click then opens that service`, async () => {
+      await salon("salonmany-7106", {}, async ({ page }) => {
+        const scripts = [];
+        page.on("request", (r) => /\/_astro\/app\./.test(r.url()) && scripts.push(r.url()));
+        await page.click('[data-tab="2"]');
+        const button = page.getByRole("button", { name: bookName("Послуга 3"), exact: true });
+        assert.equal(scripts.length, 0, "nothing before intent");
+        const id = await button.getAttribute("data-book-service"); // read now: the profile is hidden once the flow is open
+        const loaded = page.waitForResponse((r) => /\/_astro\/app\./.test(r.url()));
+        await intent(button);
+        await loaded;
+        if (how === "keyboard focus") await page.keyboard.press("Enter");
+        else await button.click();
+        await onScreen(page, "masters"); // the profile is a data-screen too: only the step the button opens proves the flow is open
+        const chosen = await pressed(page);
+        assert.ok(chosen.length === 1 && chosen[0] === id, `chosen ${chosen} for ${id}`);
+      });
+    });
+
+  test("the row glyphs in CSS are the app's own paths (lib/icons/materialPaths.ts)", () => {
+    const read = (file) => readFileSync(new URL(`../src/${file}`, import.meta.url), "utf8");
+    for (const [file, name] of [["schedule", "schedule"], ["event-available", "eventAvailable"]]) {
+      const d = new RegExp(`export const ${name} = "([^"]+)"`).exec(read("lib/icons/materialPaths.ts"))[1];
+      const uses = [...read(`assets/icons/${file}.svg`).matchAll(/ d='([^']+)'/g)].map((m) => m[1]);
+      assert.deepEqual(uses, [d], `${file}: ${name}`);
     }
   });
 });

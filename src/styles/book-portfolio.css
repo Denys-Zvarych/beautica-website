@@ -1,4 +1,4 @@
-/* Phase 091: the master page's photo row and its full-screen viewer (PortfolioRow.astro only; the salon row stays `.rail`). */
+/* Phase 091: the photo row of both link-page profiles (PortfolioRow.astro only). */
 
 /* ---------- row (PortfolioRail): three squares fill the content width, the row runs to both edges of the column ---------- */
 .prow {
@@ -42,7 +42,8 @@
     inset 0 0 0 calc(var(--vt-app-hair) * 5) var(--vt-color-cream);
 }
 
-/* Before the tabs script runs every section is visible: the big photos would flash and could become the LCP element.
+/* Master page only (`.photos` = a panel that holds nothing but photos; the salon's row sits in «Про салон», the panel open from the start,
+   which must stay visible). Before the tabs script runs every section is visible: the big photos would flash and could become the LCP element.
    If the script fails, the tab stays a plain link and `:target` shows them; without script they are always visible. */
 @media (scripting: enabled) {
   .tabpanel.photos:not([role="tabpanel"]):not(:target) {
@@ -50,122 +51,8 @@
   }
 }
 
-/* ---------- viewer (PortfolioPhotoViewer) ---------- */
-.pv {
-  position: fixed;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  max-height: none;
-  margin: 0;
-  padding: 0;
-  border: 0;
-  overflow: hidden;
-  overscroll-behavior: contain;
-  touch-action: pan-x;
-  background: var(--vt-app-viewer-black);
-  color: var(--vt-color-cream);
-}
+/* The rest of the viewer's styles is book-viewer.css. */
 /* A browser without <dialog> has no UA rule hiding it: the closed viewer would cover the page. */
 .pv:not([open]) {
   display: none;
-}
-.pv::backdrop {
-  background: var(--vt-app-viewer-black);
-}
-.pv[open] {
-  animation: pv-in var(--vt-dur-fast) var(--vt-ease);
-}
-@keyframes pv-in {
-  from {
-    opacity: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .pv[open] {
-    animation: none;
-  }
-}
-html:has(.pv[open]) {
-  overflow: hidden;
-}
-.pv :focus-visible {
-  outline-color: var(--vt-color-cream);
-}
-.pv-bar {
-  position: absolute;
-  z-index: 1;
-  inset: 0 0 auto;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: max(var(--vt-space-sm), env(safe-area-inset-top)) max(var(--vt-space-sm), env(safe-area-inset-right)) var(--vt-space-sm) max(var(--vt-space-sm), env(safe-area-inset-left));
-  pointer-events: none;
-}
-.pv-count {
-  margin: 0;
-  padding: var(--vt-space-sm) var(--vt-space-md);
-  border-radius: var(--vt-radius-pill);
-  background: var(--vt-app-viewer-chrome);
-  font-family: var(--vt-font-display);
-  font-size: var(--vt-fs-cta);
-  font-weight: var(--vt-fw-cta);
-  letter-spacing: var(--vt-ls-cta);
-  font-variant-numeric: tabular-nums;
-}
-.pv-close {
-  display: grid;
-  place-items: center;
-  width: var(--vt-touch-min);
-  height: var(--vt-touch-min);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--vt-app-viewer-chrome);
-  color: inherit;
-  cursor: pointer;
-  pointer-events: auto;
-  --icon-size: var(--vt-space-lg);
-  --icon-gap: 0;
-}
-.pv-strip {
-  display: flex;
-  width: 100%;
-  height: 100%;
-  overflow: auto hidden;
-  overscroll-behavior: contain;
-  scroll-snap-type: x mandatory;
-  scrollbar-width: none;
-  touch-action: pan-x;
-}
-.pv-strip:focus-visible {
-  outline-offset: calc(var(--vt-space-xs) * -1);
-}
-.pv-slide {
-  flex: 0 0 100%;
-  height: 100%;
-  overflow: hidden;
-  scroll-snap-align: start;
-  scroll-snap-stop: always; /* one swipe, one photo */
-  scrollbar-width: none;
-  touch-action: pan-x;
-}
-.pv-slide.zoomed {
-  overflow: auto;
-  overscroll-behavior: contain; /* a drag moves the photo and never pages */
-  touch-action: pan-x pan-y;
-}
-.pv-slide img {
-  width: 100%;
-  height: 100%;
-  max-width: none;
-  object-fit: contain;
-  user-select: none;
-}
-/* A photo that did not load: its alt text, below the bar. */
-.pv-slide img.failed {
-  padding: calc(var(--vt-touch-min) * 2) var(--vt-space-lg);
-  text-align: center;
-  font-size: var(--vt-fs-prose);
 }

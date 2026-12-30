@@ -17,11 +17,11 @@ Columns:
 | claim | page anchor | source | status |
 |---|---|---|---|
 | Client, independent master, salon master and salon admin can delete their account in the app; a salon owner can once no active salon remains (first «Видалити салон» per salon) | delete-account#app | `../beautica-mobile/lib/features/auth/presentation/auth_selectors.dart:152#_ownerHasNoActiveSalons(ref)` | live |
-| «Акаунт» → «Видалити акаунт» is the last row of the account page | delete-account#app | `../beautica-mobile/lib/features/settings/presentation/settings_screen.dart:484#if (_showDeleteAccountRow)` | live |
+| «Акаунт» → «Видалити акаунт» is the last row of the account page | delete-account#app | `../beautica-mobile/lib/features/settings/presentation/settings_screen.dart:491#if (_showDeleteAccountRow)` | live |
 | Row label is «Видалити акаунт» | delete-account#app | `../beautica-mobile/lib/l10n/app_uk.arb:3194#"settingsHubDeleteAccount":` | live |
-| Salon owner sees «Видалити салон» per salon; «Видалити акаунт» appears only after every salon is deleted (backend 409 OWNER_HAS_ACTIVE_SALONS / OWNER_SALON_HAS_STAFF otherwise) | delete-account#app | `../beautica-mobile/lib/features/settings/presentation/settings_screen.dart:454#label: l10n.deleteSalonAction` | live |
+| Salon owner sees «Видалити салон» per salon; «Видалити акаунт» appears only after every salon is deleted (backend 409 OWNER_HAS_ACTIVE_SALONS / OWNER_SALON_HAS_STAFF otherwise) | delete-account#app | `../beautica-mobile/lib/features/settings/presentation/settings_screen.dart:461#label: l10n.deleteSalonAction` | live |
 | Client path starts at the hub row «Акаунт» | delete-account#app | `../beautica-mobile/lib/features/home/presentation/client_settings_hub_screen.dart:175#pushOnce(RouteNames.settings)` | live |
-| Salon admin opens settings from the profile tune button | delete-account#app | `../beautica-mobile/lib/features/salon/presentation/admin_own_profile_screen.dart:357#btn-admin-own-profile-settings` | live |
+| Salon admin opens settings from the profile tune button | delete-account#app | `../beautica-mobile/lib/features/salon/presentation/admin_own_profile_screen.dart:359#btn-admin-own-profile-settings` | live |
 | Client with more than 50 future bookings must cancel some first | delete-account#app | `../beautica-backend/src/main/java/com/beautica/user/ClientAccountDeletionService.java:79#MAX_FUTURE_BOOKINGS_PER_SELF_DELETE =` | live |
 | Master with more than 500 future bookings must cancel some first | delete-account#app | `../beautica-backend/src/main/java/com/beautica/user/StaffAccountSelfDeletionService.java:74#MAX_FUTURE_BOOKINGS_PER_STAFF_SELF_DELETE` | live |
 | Reply to a deletion request within 30 calendar days (policy commitment, no code behind it) | delete-account#request | `src/content/legal/uk/privacy.md:238` | live |
@@ -34,10 +34,10 @@ Columns:
 | Guest cancel SMS/email links to /c/{token} (short alias; the old /book/cancel/{token} links keep working) | l/cancel#main | `../beautica-backend/src/main/java/com/beautica/booking/service/GuestCancelUrlBuilder.java:21#CANCEL_PATH = "/c/"` | live |
 | Guest booking: consent + policy version are stored with the booking | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/domain/GuestConsent.java:13#record GuestConsent(` | live |
 | Guest booking: Turnstile bot check before the SMS code is sent | privacy#guest | `../beautica-backend/src/main/java/com/beautica/auth/turnstile/TurnstileVerifier.java:78#void verify(String token` | live |
-| Guest booking: up to 10 services in one visit | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:102#MAX_SERVICES_PER_VISIT =` | live |
-| Guest booking: the booked master / salon sees the guest's name, surname AND phone (USER DECISION 2026-10-22; the backend DTO still omits the phone, see BookingDetailResponse guestPhone — backend change owed) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/dto/BookingDetailResponse.java:498#Booking detail carries no phone for any` | not-live |
+| Guest booking: up to 10 services in one visit | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:107#MAX_SERVICES_PER_VISIT =` | live |
+| Guest booking: the booked master / salon sees the guest's name, surname AND phone (USER DECISION 2026-10-22; the backend DTO still omits the phone, see BookingDetailResponse guestPhone — backend change owed) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/booking/dto/BookingDetailResponse.java:497#Booking detail carries no phone for any` | not-live |
 | Guest booking: the calendar offers today up to 730 days (2 years) ahead (the API refuses later dates) | src:src/scripts/booking/calendar.ts#WINDOW_DAYS = 730 | `../beautica-backend/src/main/java/com/beautica/common/BookingWindow.java:44#DEFAULT_MAX_DAYS_AHEAD =` | live |
-| Guest booking: at most 10 services can be ticked for one visit (the 11th tap is ignored) | src:src/scripts/booking/app.ts#st.picked.size >= 10 | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:102#MAX_SERVICES_PER_VISIT =` | live |
+| Guest booking: at most 10 services can be ticked for one visit (the 11th tap is ignored) | src:src/scripts/booking/app.ts#st.picked.size >= 10 | `../beautica-backend/src/main/java/com/beautica/booking/service/SlotCalculationService.java:107#MAX_SERVICES_PER_VISIT =` | live |
 | Guest booking: the optional comment for the master holds at most 500 characters (the app's limit; the API accepts 1000) | src:src/components/book/BookingFlow.astro#maxlength="500" | `../beautica-mobile/lib/features/booking/presentation/booking_confirm_screen.dart:148#_maxComment = 500` | live |
 | Guest booking: privacy page states the same 2-hour cancel rule | privacy#guest | `../beautica-backend/src/main/java/com/beautica/config/BookingSmsProperties.java:46#cancelWindowHours = 2` | live |
 | Analytics (privacy § 4): the site sets no cookie, also after interactions (guarded by tests/analytics.test.mjs «no cookies, ever») | privacy#analytics | `tests/analytics.test.mjs:182` | live |
@@ -55,9 +55,9 @@ Columns:
 | Reports (terms §7, privacy §2): the report comment holds at most 500 characters | privacy#data | `../beautica-backend/src/main/java/com/beautica/moderation/dto/CreateReportRequest.java:39#MAX_COMMENT_LENGTH =` | live |
 | Reports (terms §7): reportable content = review, client review, portfolio photo, master/salon profile, client profile; reporting your own content is refused | terms#prohibited | `../docs/backend-phases/phase-395-ugc-content-reports.md:22` | live |
 | Reports (terms §7): every signed-in role may report; guests without an account write to support | terms#prohibited | `../docs/backend-phases/phase-395-ugc-content-reports.md:38` | live |
-| Reports (terms §7): reasons are spam, offensive, harassment, false info, sexual content, other (app labels «Спам або реклама», «Образливий зміст», «Переслідування або погрози», «Неправдива інформація», «Відвертий або сексуальний зміст», «Інше») | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7445#"reportReasonHarassment":` | live |
-| Reports (terms §7): the button in the app is «Поскаржитися» (on a photo «Поскаржитися на фото», on a client «Поскаржитися на клієнта») | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7540#"profileReportAction":` | live |
-| Reports (terms §7): the report is anonymous, the author is not told who reported | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7473#"reportCommentHelper":` | live |
+| Reports (terms §7): reasons are spam, offensive, harassment, false info, sexual content, other (app labels «Спам або реклама», «Образливий зміст», «Переслідування або погрози», «Неправдива інформація», «Відвертий або сексуальний зміст», «Інше») | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7495#"reportReasonHarassment":` | live |
+| Reports (terms §7): the button in the app is «Поскаржитися» (on a photo «Поскаржитися на фото», on a client «Поскаржитися на клієнта») | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7590#"profileReportAction":` | live |
+| Reports (terms §7): the report is anonymous, the author is not told who reported | terms#prohibited | `../beautica-mobile/lib/l10n/app_uk.arb:7523#"reportCommentHelper":` | live |
 | Reports (privacy §2): the team mail carries the report number, target type and id, reason | privacy#data | `../beautica-backend/src/main/resources/templates/email/content-report.html:43#${reportId}` | live |
 | Reports (privacy §2): the team mail carries the number of open reports on the target | privacy#data | `../beautica-backend/src/main/resources/templates/email/content-report.html:47#${openReportCount}` | live |
 | Reports (privacy §2): the team mail carries the reporter's comment, if written | privacy#data | `../beautica-backend/src/main/resources/templates/email/content-report.html:105#${reporterComment}` | live |
@@ -65,8 +65,8 @@ Columns:
 | Reports (privacy §2): the team mail carries the portfolio photo | privacy#data | `../beautica-backend/src/main/resources/templates/email/content-report.html:77#${content.photoUrl()}` | live |
 | Reports (privacy §2): the team mail carries the profile name and photo | privacy#data | `../beautica-backend/src/main/resources/templates/email/content-report.html:87#${content.displayName()}` | live |
 | Reports (privacy §2): the team mail does not say who reported | privacy#data | `../beautica-backend/src/main/resources/templates/email/content-report.html:12#The reporter is never shown, not even by id` | live |
-| Reports (privacy §8): the mail copy stays in the support mailbox while the report needs it | privacy#retention | `../docs/website-phases/phase-085-privacy-report-mail-correction.md:40#у поштовій скриньці підтримки` | live |
-| Moderation (terms §4): 3 different clients with a completed visit at that master or salon hide a review automatically (staff do not count) | terms#reviews | `../beautica-backend/src/main/resources/application.yml:811#auto-hide-threshold:` | live |
+| Reports (privacy §8): the mail copy stays in the support mailbox while the report needs it | privacy#retention | `../docs/website-phases/phase-085-privacy-report-mail-correction.md:41#у поштовій скриньці підтримки` | live |
+| Moderation (terms §4): 3 different clients with a completed visit at that master or salon hide a review automatically (staff do not count) | terms#reviews | `../beautica-backend/src/main/resources/application.yml:834#auto-hide-threshold:` | live |
 | Moderation (terms §4): a hidden or removed review leaves public lists and the rating; the author still sees it in their own list; support can restore or remove | terms#reviews | `../docs/backend-phases/phase-396-ugc-moderation-takedown.md:28` | live |
 | Moderation (terms §7): support can hide/remove, leave unchanged or restore; the author and the reporter are not told the outcome | terms#prohibited | `../docs/backend-phases/phase-396-ugc-moderation-takedown.md:40` | live |
 | Moderation (privacy §8): resolved reports are kept while the target exists, then 1 year after it is gone | privacy#retention | `../beautica-backend/src/main/java/com/beautica/moderation/service/ContentReportRetentionService.java:45#RETENTION_YEARS =` | live |
@@ -97,12 +97,12 @@ Columns:
 | Telegram (opt-in, guests): the confirmation of a booking the master / salon made for the guest can go to Telegram (2026-11-04) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/notification/channel/GuestMessageKind.java:14#WALK_IN_CONFIRMATION(` | live |
 | Telegram link is keyed by an HMAC-SHA-256 of the phone | privacy#guest | `../beautica-backend/src/main/java/com/beautica/common/security/PhoneHasher.java:29#"HmacSHA256"` | live |
 | Telegram link row holds the phone hash and no raw phone (the number shared in the bot is compared once and discarded) | privacy#guest | `../beautica-backend/src/main/java/com/beautica/notification/telegram/link/TelegramLink.java:42#byte[] phoneHash` | live |
-| Telegram link is deleted with the guest data 12 months after the last visit | privacy#retention | `../beautica-backend/src/main/resources/application.yml:804#retention-months: 12` | live |
+| Telegram link is deleted with the guest data 12 months after the last visit | privacy#retention | `../beautica-backend/src/main/resources/application.yml:827#retention-months: 12` | live |
 | Telegram link is deleted 12 months after the bot was blocked (phase 409 D2, NOT SHIPPED: release gate) | privacy#retention | `../docs/backend-phases/phase-409-telegram-retention-erasure.md:20` | not-live |
 | Telegram link codes are deleted at most 2 days after they expire: 1 day past expiry, daily job (phase 409 D4, NOT SHIPPED: release gate) | privacy#retention | `../docs/backend-phases/phase-409-telegram-retention-erasure.md:25` | not-live |
 | In-app crash reports are on by default (opt-out switch) | privacy#data | `../beautica-mobile/lib/core/diagnostics/install_id.dart:93#StorageKeys.diagnosticsEnabled, enabled` | live |
 | In-app crash reports: no screenshots, no default PII | privacy#data | `../beautica-mobile/lib/core/diagnostics/crash_reporting.dart:201#sendDefaultPii = false` | live |
-| In-app crash reports: emails, phones, tokens, SMS codes, long numbers are redacted before sending; request URLs reduced to a path without query | privacy#data | `../beautica-mobile/lib/core/diagnostics/crash_scrubber.dart:134#String redactText(` | live |
+| In-app crash reports: emails, phones, tokens, SMS codes, long numbers are redacted before sending; request URLs reduced to a path without query | privacy#data | `../beautica-mobile/lib/core/diagnostics/crash_scrubber.dart:147#String redactText(` | live |
 | In-app crash reports: the install ID is random, rotates when reporting is switched off and on, and is sent only to Sentry (never to our backend) | privacy#data | `../beautica-mobile/lib/core/diagnostics/install_id.dart:81#Future<String> regenerate()` | live |
 | In-app crash reports: IP storage off in Sentry, 30-day retention (Sentry free plan; mobile phase 410 M1, done 2026-11-05) | privacy#data | `../docs/mobile-phases/phase-410-R.3-crash-reporting.md:102` | live |
 | In-app crash reports: the opt-out switch is labelled «Надсилати звіти про збої» | privacy#data | `../beautica-mobile/lib/l10n/app_uk.arb:3104#"accountCrashReportsLabel":` | live |
@@ -117,13 +117,13 @@ Columns:
 | Privacy 2.2 (W051): providers see comments about a client anonymously (no author, visit month only) on the client card; the client sees them only through a support data-access request | privacy#recipients | `../docs/specs/support-legal.md:104` | live |
 | Privacy 2.2 (W051): guest and walk-in ratings are deleted when the guest data is anonymised (12 months after the visit) | privacy#retention | `../docs/specs/reviews.md:61` | live |
 | Landing (phase 056, text 2026-12-04): the app lets clients see a master's portfolio works («Портфоліо») | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:1393#"masterPortfolioLabel":` | live |
-| Landing (phase 056, text 2026-12-04): clients see free hours for booking («Вільний час») | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4468#"bookingFreeTimeHeading":` | live |
-| Landing (phase 056, text 2026-12-04): the app finds masters and salons in the user's search | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4133#"searchResultPriceRange":` | live |
+| Landing (phase 056, text 2026-12-04): clients see free hours for booking («Вільний час») | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4525#"bookingFreeTimeHeading":` | live |
+| Landing (phase 056, text 2026-12-04): the app finds masters and salons in the user's search | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:4190#"searchResultPriceRange":` | live |
 | Landing (phase 056): clients see reviews of masters and can book online | index#main | `../beautica-backend/src/main/java/com/beautica/review/controller/ReviewController.java:61#"/masters/{masterId}/reviews"` | live |
-| Landing (phase 056, text 2026-12-04): masters and salons take online bookings through a shareable booking link, with a schedule and a client list in the same app | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:7263#"bookingLinksTitle":` | live |
+| Landing (phase 056, text 2026-12-04): masters and salons take online bookings through a shareable booking link, with a schedule and a client list in the same app | index#main | `../beautica-mobile/lib/l10n/app_uk.arb:7313#"bookingLinksTitle":` | live |
 | Home (071) and B2B: a client gets a reminder 24 hours and again 2 hours before the visit | index#h-why | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17#H24(Duration.` | live |
 | Home (071) and B2B: the 2 h reminder (sweep window) of the same reminder kinds | index#h-why | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18#H2(Duration.` | live |
-| Home (071): in the app a client sees only a master's free hours and confirms the booking («Вільний час», «Підтвердити») | index#h-hs | `../beautica-mobile/lib/l10n/app_uk.arb:4468#"bookingFreeTimeHeading":` | live |
+| Home (071): in the app a client sees only a master's free hours and confirms the booking («Вільний час», «Підтвердити») | index#h-hs | `../beautica-mobile/lib/l10n/app_uk.arb:4525#"bookingFreeTimeHeading":` | live |
 | Home (071): a master or salon sees the booking in the calendar with the time and the service (3-day calendar) | index#h-hs | `../docs/specs/booking.md:68` | live |
 | Home (071): booking by a master's link works with a 6-digit SMS code | index#h-why | `../docs/specs/guest-booking.md:45` | live |
 | Home (071): the app keeps a client's bookings, past visits and favourite masters («Улюблені») | index#h-why | `../docs/specs/favorites.md:16` | live |
@@ -131,14 +131,14 @@ Columns:
 | Home (071): a master/salon gets a «Новий запис» notification (in-app + push) for a new booking | index#h-why | `../docs/specs/notifications.md:90` | live |
 | B2B: schedule = a weekly template, per-date overrides (custom hours or day off), per-date extra hours; clients see only free time | dlia-maistriv#h-feat | `../docs/specs/schedule.md:30` | live |
 | B2B: a day has working windows minus breaks (interval day) | dlia-maistriv#h-feat | `../docs/specs/schedule.md:33` | live |
-| B2B: the master calendar shows a day, 3 days or a week | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:7814#"masterWeekViewThreeDays":` | live |
+| B2B: the master calendar shows a day, 3 days or a week | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:7864#"masterWeekViewThreeDays":` | live |
 | B2B: the master and the salon each have their own booking link to put in Instagram | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:32` | live |
 | B2B: link is for independent masters and salon owners/admins (salon link per active salon) | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:33` | live |
 | B2B: the «Клієнти» list shows the next visit and the visit history by month; the master sees client names, the phone only the independent master, salon owner and admin | dlia-maistriv#h-feat | `../docs/specs/client.md:61` | live |
 | B2B: the phone is shown only to the independent master, salon owner and salon admin, never to a salon master | dlia-maistriv#h-faq | `../docs/specs/client.md:65` | live |
 | B2B: a client list holds the owner's own client base: the master sees own schedule and client names, phones only the owner and salon admin (a2) | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:153` | live |
 | B2B: «Вільні години для Stories» shares free times as an Instagram Stories picture with a ready caption (the in-app «Вільні години») | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:190` | live |
-| B2B: «Вільні години» (the Stories share) exists in the app | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:8065#"freeHoursTitle":` | live |
+| B2B: «Вільні години» (the Stories share) exists in the app | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:8115#"freeHoursTitle":` | live |
 | B2B: a client sees their bookings, past visits and favourite masters in the app and can rebook from the wish list | dlia-maistriv#h-faq | `../docs/specs/favorites.md:46` | live |
 | B2B: favourites tab and wish list for a client | dlia-maistriv#h-faq | `../docs/specs/favorites.md:16` | live |
 | B2B: a guest books through the master link without the app: name, phone, SMS code (Turnstile + consent) | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:45` | live |
@@ -189,8 +189,8 @@ Columns:
 | Guide (064): Reviews cannot be edited after sending | porady/oformlennia-briv-zapys-onlain#feedback | `../docs/specs/reviews.md:36` | live |
 | Guide (064): Reviews cannot be edited after sending | porady/zapys-do-perukaria-onlain#feedback | `../docs/specs/reviews.md:36` | live |
 | Guide (064): Reviews cannot be edited after sending | porady/zapys-do-vizazhysta-onlain#after | `../docs/specs/reviews.md:36` | live |
-| Guide (064): After the visit the booking shows «Залишити відгук» | porady/yak-zapysatysia-do-maistra-onlain#review | `../beautica-mobile/lib/l10n/app_uk.arb:5116#"reviewSubmitCta":` | live |
-| Guide (064): After the visit the booking shows «Залишити відгук» | porady/zapys-na-manikiur-onlain#review | `../beautica-mobile/lib/l10n/app_uk.arb:5116#"reviewSubmitCta":` | live |
+| Guide (064): After the visit the booking shows «Залишити відгук» | porady/yak-zapysatysia-do-maistra-onlain#review | `../beautica-mobile/lib/l10n/app_uk.arb:5173#"reviewSubmitCta":` | live |
+| Guide (064): After the visit the booking shows «Залишити відгук» | porady/zapys-na-manikiur-onlain#review | `../beautica-mobile/lib/l10n/app_uk.arb:5173#"reviewSubmitCta":` | live |
 | Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/yak-zapysatysia-do-maistra-onlain#profile | `../docs/specs/services.md:16` | live |
 | Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/zapys-na-manikiur-onlain#time | `../docs/specs/services.md:16` | live |
 | Guide (064): Each service has its own duration set by the master; slots offered fit that duration | porady/oformlennia-briv-zapys-onlain#time | `../docs/specs/services.md:16` | live |
@@ -205,30 +205,30 @@ Columns:
 | Guide (064): Two services of one owner can be booked together; durations add up | porady/yak-zapysatysia-do-maistra-onlain#pick | `../docs/specs/services.md:49` | live |
 | Guide (064): Two services of one owner can be booked together; durations add up | porady/zapys-na-manikiur-onlain#time | `../docs/specs/services.md:49` | live |
 | Guide (064): Two services of one owner can be booked together; durations add up | porady/zapys-do-perukaria-onlain#steps | `../docs/specs/services.md:49` | live |
-| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/yak-zapysatysia-do-maistra-onlain#pick | `../beautica-mobile/lib/l10n/app_uk.arb:4285#"publicMasterBookingCta":` | live |
-| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4285#"publicMasterBookingCta":` | live |
-| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/oformlennia-briv-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4285#"publicMasterBookingCta":` | live |
-| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4285#"publicMasterBookingCta":` | live |
-| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-do-perukaria-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4285#"publicMasterBookingCta":` | live |
-| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-do-vizazhysta-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4285#"publicMasterBookingCta":` | live |
-| Guide (064): «Вільний час» lists the free times of the master for the chosen service | porady/yak-zapysatysia-do-maistra-onlain#pick | `../beautica-mobile/lib/l10n/app_uk.arb:4468#"bookingFreeTimeHeading":` | live |
-| Guide (064): «Вільний час» lists the free times of the master for the chosen service | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4468#"bookingFreeTimeHeading":` | live |
-| Guide (064): «Підтвердити» finishes the booking | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4369#"bookingConfirmCta":` | live |
-| Guide (064): «Підтвердити» finishes the booking | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4369#"bookingConfirmCta":` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/yak-zapysatysia-do-maistra-onlain#pick | `../beautica-mobile/lib/l10n/app_uk.arb:4342#"publicMasterBookingCta":` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4342#"publicMasterBookingCta":` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/oformlennia-briv-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4342#"publicMasterBookingCta":` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4342#"publicMasterBookingCta":` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-do-perukaria-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4342#"publicMasterBookingCta":` | live |
+| Guide (064): «Записатись до майстра» starts a booking from the master profile | porady/zapys-do-vizazhysta-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4342#"publicMasterBookingCta":` | live |
+| Guide (064): «Вільний час» lists the free times of the master for the chosen service | porady/yak-zapysatysia-do-maistra-onlain#pick | `../beautica-mobile/lib/l10n/app_uk.arb:4525#"bookingFreeTimeHeading":` | live |
+| Guide (064): «Вільний час» lists the free times of the master for the chosen service | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4525#"bookingFreeTimeHeading":` | live |
+| Guide (064): «Підтвердити» finishes the booking | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4426#"bookingConfirmCta":` | live |
+| Guide (064): «Підтвердити» finishes the booking | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4426#"bookingConfirmCta":` | live |
 | Guide (064): Every booking is created CONFIRMED at once: no approval step | porady/yak-zapysatysia-do-maistra-onlain#ways | `../docs/specs/booking.md:34` | live |
 | Guide (064): Every booking is created CONFIRMED at once: no approval step | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../docs/specs/booking.md:34` | live |
 | Guide (064): Every booking is created CONFIRMED at once: no approval step | porady/posylannia-dlia-zapysu-v-instagram#client | `../docs/specs/booking.md:34` | live |
 | Guide (064): Every booking is created CONFIRMED at once: no approval step | porady/yak-obraty-maistra-manikiuru#plan-b | `../docs/specs/booking.md:34` | live |
-| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4905#"myBookingsTabUpcoming":` | live |
-| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4905#"myBookingsTabUpcoming":` | live |
-| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/zapys-na-manikiur-onlain#prepare | `../beautica-mobile/lib/l10n/app_uk.arb:4905#"myBookingsTabUpcoming":` | live |
+| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4962#"myBookingsTabUpcoming":` | live |
+| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/zapys-na-manikiur-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4962#"myBookingsTabUpcoming":` | live |
+| Guide (064): «Записи» tab, «Майбутні» section lists upcoming bookings | porady/zapys-na-manikiur-onlain#prepare | `../beautica-mobile/lib/l10n/app_uk.arb:4962#"myBookingsTabUpcoming":` | live |
 | Guide (064): The «Улюблені» tab keeps favourite masters | porady/yak-zapysatysia-do-maistra-onlain#search | `../beautica-mobile/lib/l10n/app_uk.arb:11#"clientNavFavorites":` | live |
-| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4568#"bookingCommentLabel":` | live |
-| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/oformlennia-briv-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4568#"bookingCommentLabel":` | live |
-| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4568#"bookingCommentLabel":` | live |
-| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-do-perukaria-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4568#"bookingCommentLabel":` | live |
-| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-do-vizazhysta-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4568#"bookingCommentLabel":` | live |
-| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-na-manikiur-onlain#prepare | `../beautica-mobile/lib/l10n/app_uk.arb:4568#"bookingCommentLabel":` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../beautica-mobile/lib/l10n/app_uk.arb:4625#"bookingCommentLabel":` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/oformlennia-briv-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4625#"bookingCommentLabel":` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/naroshchuvannia-viy-zapys-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4625#"bookingCommentLabel":` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-do-perukaria-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4625#"bookingCommentLabel":` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-do-vizazhysta-onlain#steps | `../beautica-mobile/lib/l10n/app_uk.arb:4625#"bookingCommentLabel":` | live |
+| Guide (064): «Коментар для майстра» is an optional field on the booking screen | porady/zapys-na-manikiur-onlain#prepare | `../beautica-mobile/lib/l10n/app_uk.arb:4625#"bookingCommentLabel":` | live |
 | Guide (064): The client's booking comment is visible to the provider | porady/yak-zapysatysia-do-maistra-onlain#confirm | `../docs/specs/booking.md:87` | live |
 | Guide (064): The client's booking comment is visible to the provider | porady/yak-vesty-zapys-klientiv#notes | `../docs/specs/booking.md:87` | live |
 | Guide (064): The client's booking comment is visible to the provider | porady/oformlennia-briv-zapys-onlain#steps | `../docs/specs/booking.md:87` | live |
@@ -300,7 +300,7 @@ Columns:
 | Guide (064): Schedule: weekly template, per-date overrides (custom hours or day off), extra hours; clients see only free time | porady/yak-vesty-zapys-klientiv#schedule | `../docs/specs/schedule.md:30` | live |
 | Guide (064): Schedule: weekly template, per-date overrides (custom hours or day off), extra hours; clients see only free time | porady/posylannia-dlia-zapysu-v-instagram#you | `../docs/specs/schedule.md:30` | live |
 | Guide (064): A day is working windows minus breaks | porady/yak-vesty-zapys-klientiv#schedule | `../docs/specs/schedule.md:33` | live |
-| Guide (064): The master calendar shows a day, 3 days or a week | porady/yak-vesty-zapys-klientiv#journal | `../beautica-mobile/lib/l10n/app_uk.arb:7814#"masterWeekViewThreeDays":` | live |
+| Guide (064): The master calendar shows a day, 3 days or a week | porady/yak-vesty-zapys-klientiv#journal | `../beautica-mobile/lib/l10n/app_uk.arb:7864#"masterWeekViewThreeDays":` | live |
 | Guide (064): A provider can create a walk-in booking by hand | porady/yak-vesty-zapys-klientiv#journal | `../docs/specs/booking.md:22` | live |
 | Guide (064): Masters and salons add notes to bookings | porady/yak-vesty-zapys-klientiv#notes | `../docs/specs/booking.md:84` | live |
 | Guide (064): The «Клієнти» list shows next visit, visit history and the client's rating from other providers | porady/yak-vesty-zapys-klientiv#notes | `../docs/specs/client.md:61` | live |
@@ -333,11 +333,11 @@ Columns:
 | Clients page (070): a client adds masters to Favourites («Улюблені») and rebooks them quickly | dlia-kliientiv#h-why | `../docs/specs/favorites.md:16` | live |
 | Clients page (070): a wish-list row («Записатись») starts the booking flow on that master and service (FAV-20) | dlia-kliientiv#h-why | `../docs/specs/favorites.md:46` | live |
 | Clients page (070): the master profile shows the rating and the number of reviews | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/widgets/master_reviews_body.dart:160#masterReviewCountLabel(summary.reviewCount)` | live |
-| Clients page (070): the master profile shows the number of services per category | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/widgets/master_services_accordion.dart:149#count: group.rows.length,` | live |
+| Clients page (070): the master profile shows the number of services per category | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/widgets/master_services_accordion.dart:145#count: group.rows.length,` | live |
 | Clients page (070): the master profile shows the portfolio («Портфоліо») | dlia-kliientiv#h-anat | `../beautica-mobile/lib/l10n/app_uk.arb:1393#"masterPortfolioLabel":` | live |
-| Clients page (070): the master profile button is «Записатись до майстра» (leads to the service and time choice) | dlia-kliientiv#h-anat | `../beautica-mobile/lib/l10n/app_uk.arb:4285#"publicMasterBookingCta":` | live |
-| Clients page (070): the profile button is wired in the public master profile screen | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/public_master_profile_screen.dart:1064#label: l10n.publicMasterBookingCta` | live |
-| Clients page (070): the profile screen is titled «Профіль майстра» | dlia-kliientiv#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:4249#"publicMasterProfileTitle":` | live |
+| Clients page (070): the master profile button is «Записатись до майстра» (leads to the service and time choice) | dlia-kliientiv#h-anat | `../beautica-mobile/lib/l10n/app_uk.arb:4342#"publicMasterBookingCta":` | live |
+| Clients page (070): the profile button is wired in the public master profile screen | dlia-kliientiv#h-anat | `../beautica-mobile/lib/features/master/presentation/public_master_profile_screen.dart:1091#label: l10n.publicMasterBookingCta` | live |
+| Clients page (070): the profile screen is titled «Профіль майстра» | dlia-kliientiv#h-how | `../beautica-mobile/lib/l10n/app_uk.arb:4306#"publicMasterProfileTitle":` | live |
 | Clients page (070): a client gets a reminder 24 hours and again 2 hours before the visit | dlia-kliientiv#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:17#H24(Duration.` | live |
 | Clients page (070): the 2 h reminder of the same reminder kinds | dlia-kliientiv#h-how | `../beautica-backend/src/main/java/com/beautica/notification/service/ReminderKind.java:18#H2(Duration.` | live |
 | Clients page (070): booking through a master or salon link needs no app: service, time, name, phone, 6-digit SMS code | dlia-kliientiv#h-link | `../docs/specs/guest-booking.md:45` | live |
@@ -355,8 +355,8 @@ Columns:
 | Notes stay in the salon when a master leaves or deletes his own account | privacy#retention | `../docs/backend-phases/phase-624-client-notes-salon.md:29` | not-live |
 | Notes are deleted on author delete, client account erase, guest/walk-in anonymisation, and independent-master account deletion | privacy#retention | `../docs/backend-phases/phase-622-client-notes.md:63` | not-live |
 | Notes are deleted when the salon is deleted (including the owner's account deletion) | privacy#retention | `../docs/backend-phases/phase-624-client-notes-salon.md:29` | not-live |
-| iPhone app links (AASA for /invite/accept* and /bookings/*) are served only after a team id is set in src/data/ios-app.json (empty = no file, 404 as today); paths mirror the Android intent-filter | src:scripts/gen-aasa.mjs#PATHS | `../beautica-mobile/android/app/src/main/AndroidManifest.xml:88#pathPrefix="/invite/accept"` | not-live |
-| iPhone app links (AASA) cover the /bookings/ path, as the Android intent-filter does | src:scripts/gen-aasa.mjs#PATHS | `../beautica-mobile/android/app/src/main/AndroidManifest.xml:112#pathPrefix="/bookings/"` | not-live |
+| iPhone app links (AASA for /invite/accept* and /bookings/*) are served only after a team id is set in src/data/ios-app.json (empty = no file, 404 as today); paths mirror the Android intent-filter | src:scripts/gen-aasa.mjs#PATHS | `../beautica-mobile/android/app/src/main/AndroidManifest.xml:94#pathPrefix="/invite/accept"` | not-live |
+| iPhone app links (AASA) cover the /bookings/ path, as the Android intent-filter does | src:scripts/gen-aasa.mjs#PATHS | `../beautica-mobile/android/app/src/main/AndroidManifest.xml:118#pathPrefix="/bookings/"` | not-live |
 | App Store badge reads «Скоро в App Store» (no link) until an App Store id is set in src/data/ios-app.json, then links to https://apps.apple.com/app/id<id> | src:src/components/DownloadGroup.astro#appStoreUrl | `src/lib/appLinks.ts:20` | not-live |
 | Social sign-in (privacy §2): from Google we get the account identifier, name and email (given/family name, name, email, email verified); nothing else is mapped (W082; not-live until prod APP_AUTH_GOOGLE_ENABLED=true) | privacy#data | `../docs/backend-phases/phase-671-social-identity-model.md:148` | not-live |
 | Social sign-in (privacy §2): the phone is never taken from the provider; it is confirmed by SMS code as in normal sign-up | privacy#data | `../docs/backend-phases/phase-672-google-sign-in-signup.md:36` | not-live |
@@ -393,4 +393,4 @@ Columns:
 | Provider email (privacy §2): our support sees the reported account's email in the profile report mail | privacy#data | `../beautica-backend/src/main/java/com/beautica/moderation/service/ModerationEmailContentLoader.java:85#u.getEmail()` | live |
 | Provider email (privacy §6): Apple's relay service forwards relay mail to the real address (policy statement) | privacy#recipients | `../docs/website-phases/phase-083-privacy-provider-email.md:36` | not-live |
 | Provider email (privacy §8): the parked own email is kept only to restore it and is deleted with the account | privacy#retention | `../beautica-backend/src/main/resources/db/migration/V283__users_email_lower_ascii_and_source.sql:31#ADD COLUMN manual_email` | not-live |
-| Provider email (privacy §6): Brevo is the email processor (service mail, support and report mail) | privacy#recipients | `../beautica-backend/src/main/resources/application-prod.yml:62#transport: brevo-api` | live |
+| Provider email (privacy §6): Brevo is the email processor (service mail, support and report mail) | privacy#recipients | `../beautica-backend/src/main/resources/application-prod.yml:69#transport: brevo-api` | live |

@@ -14,11 +14,10 @@ else window.addEventListener("load", () => setTimeout(() => hydrateIcons(), 0), 
 
 const root = document.querySelector<HTMLElement>("[data-book-root]");
 if (root) track("profile_view", { slug: root.dataset.slug ?? "" });
-if (root?.hasAttribute("data-booking")) showMarkerNotice(root); // a booking request of unknown outcome from before a reload (phase 016)
+if (root) showMarkerNotice(root); // a booking request of unknown outcome from before a reload (phase 016), also when nothing can be booked now (GST-114)
 if (document.querySelector("[data-tabs]")) void import("./tabs").then((m) => m.initTabs());
 if (document.querySelector("[data-reviews]")) void import("./reviews").then((m) => m.initReviews());
 if (document.getElementById("showall")) void import("./tabs").then((m) => m.initShowAll());
-if (document.querySelector("[data-svc-filter]")) void import("./filter").then((m) => m.initFilter());
 
 const cta = document.getElementById("book-cta");
 if (root?.hasAttribute("data-booking") && cta) {
@@ -38,27 +37,37 @@ if (root?.hasAttribute("data-booking") && cta) {
       island = null;
       throw e;
     }));
-  // The bottom button and the per-service buttons of the master page (phase 088: data-book-service) behave the same; a failure always shows under the bottom one.
-  for (const button of [cta, ...document.querySelectorAll<HTMLElement>("[data-book-service]")]) {
-    button.hidden = false;
-    for (const ev of ["pointerenter", "touchstart", "focus"]) button.addEventListener(ev, () => void load().catch(() => {}), { once: true, passive: true });
-    button.addEventListener("click", () => {
-      void load().then(
-        (i) => {
-          document.getElementById("book-cta-error")?.remove();
-          // A photo tapped while this loaded (phase 091): a step pushed now would sit on top of the viewer's history entry.
-          if (!document.querySelector("dialog[data-pv][open]")) i.open(button.dataset.bookService);
-        },
-        () => {
-          if (document.getElementById("book-cta-error")) return;
-          const p = document.createElement("p");
-          p.id = "book-cta-error";
-          p.className = "t-fb err centered";
-          p.setAttribute("role", "alert");
-          p.textContent = document.querySelector<HTMLElement>("[data-book-cta]")?.dataset.error ?? "";
-          cta.parentElement?.prepend(p);
-        },
-      );
-    });
-  }
+  // The bottom button and the per-service buttons of both profile pages (data-book-service) behave the same; a failure always shows under the
+  // bottom one. One delegated set on the page root: no work per row, however long the list is.
+  cta.hidden = false;
+  root.dataset.rows = ""; // shows the row buttons (styles/book-row-button.css)
+  const buttonOf = (e: Event) => (e.target as Element).closest<HTMLElement>("#book-cta, [data-book-service]");
+  const hinted = new WeakSet<HTMLElement>(); // one intent load per button, so a resting pointer does not retry a failed load over and over
+  const intent = (e: Event) => {
+    const button = buttonOf(e);
+    if (!button || hinted.has(button)) return;
+    hinted.add(button);
+    void load().catch(() => {});
+  };
+  for (const ev of ["pointerover", "touchstart", "focusin"]) root.addEventListener(ev, intent, { passive: true });
+  root.addEventListener("click", (e) => {
+    const button = buttonOf(e);
+    if (!button) return;
+    void load().then(
+      (i) => {
+        document.getElementById("book-cta-error")?.remove();
+        // A photo tapped while this loaded (phase 091): a step pushed now would sit on top of the viewer's history entry.
+        if (!document.querySelector("dialog[data-pv][open]")) i.open(button.dataset.bookService);
+      },
+      () => {
+        if (document.getElementById("book-cta-error")) return;
+        const p = document.createElement("p");
+        p.id = "book-cta-error";
+        p.className = "t-fb err centered";
+        p.setAttribute("role", "alert");
+        p.textContent = document.querySelector<HTMLElement>("[data-book-cta]")?.dataset.error ?? "";
+        cta.parentElement?.prepend(p);
+      },
+    );
+  });
 }

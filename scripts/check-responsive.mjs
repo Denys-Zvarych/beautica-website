@@ -65,7 +65,7 @@ for (const route of ROUTES) {
           const top = document.elementFromPoint(cx, cy);
           return !top || t.el.contains(top) || top.contains(t.el);
         })
-        .map((t) => ({ row: !!t.el.closest(".site-footer .links, .site-footer .ft-nav ul, .site-header .seg, .toc"), tag: t.el.tagName + (t.el.className ? "." + String(t.el.className).split(" ")[0] : ""), x: t.b.x, y: t.b.y, w: t.b.width, h: t.b.height }));
+        .map((t) => ({ row: !!t.el.closest(".site-footer .links, .site-footer .ft-nav ul, .site-footer .ft-legal, .site-header .seg, .toc"), tag: t.el.tagName + (t.el.className ? "." + String(t.el.className).split(" ")[0] : ""), x: t.b.x, y: t.b.y, w: t.b.width, h: t.b.height }));
       return { scrollWidth: document.documentElement.scrollWidth, innerWidth: window.innerWidth, targets };
     });
     const tag = `${route} @${width}`;

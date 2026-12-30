@@ -26,6 +26,20 @@
   unicode-range: U+0000-0040,U+005B-0060,U+007B-00A0,U+00AB,U+00B7,U+00BB,U+2013-2014,U+2018-201E,U+2022,U+2026;
 }
 
+/* The hero card's address and note are bold (700) and wrap: at the shared 98.7 % (fonts.css) the Cyrillic bold fallback fitted a word more per line
+   than Nunito, so the font swap added a line and moved the stats and tabs (CLS 0.0067 at 412 px). A later face wins for these letters on the link
+   pages; ascent / descent keep the same absolute size. Only the pre-swap rendering changes. */
+@font-face {
+  font-family: "Nunito Fallback";
+  font-weight: 700;
+  src: local("Arial Bold"), local("Liberation Sans Bold"), local("Arimo Bold");
+  unicode-range: U+0400-04FF,U+2116;
+  size-adjust: 99%;
+  ascent-override: 102.09%;
+  descent-override: 35.64%;
+  line-gap-override: 0%;
+}
+
 /* Booking-link pages (/book/{slug}, /book/s/{slug}): a literal web transcription of the beautica-mobile screens
    (PublicMasterProfileScreen, PublicSalonProfileScreen, the guest booking flow). One 420 px column, centred on wide screens.
    Every value is a --vt-* token (tokens.css); each rule names the Dart widget it mirrors.
@@ -247,13 +261,30 @@
   --icon-size: calc(var(--vt-space-md) - var(--vt-space-xs) / 2);
   --icon-gap: 0;
 }
-.meta-line {
+/* ---------- AddressBlock (both link pages; the salon's own look is in book-salon.css) ---------- */
+.addr-line {
   display: inline-flex;
-  align-items: center;
+  align-items: flex-start; /* the pin stands on the first line of a wrapped address */
   gap: calc(var(--vt-space-xs) - var(--vt-app-hair));
   color: var(--bk-text-muted);
   --icon-size: var(--vt-app-icon-13);
   --icon-gap: 0;
+}
+.addr-line .icon {
+  margin-top: calc((var(--vt-fs-label) * 1.4 - var(--vt-app-icon-13)) / 2); /* centred on the first .t-fb line (line-height 1.4) */
+}
+.addr-text,
+.addr-note {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.addr-note {
+  display: block;
+  margin-top: var(--vt-space-xs);
+}
+/* Under the address text, past the pin. */
+.addr-line + .addr-note {
+  padding-left: calc(var(--vt-app-icon-13) + var(--vt-space-xs) - var(--vt-app-hair));
 }
 
 /* ---------- StatTile ---------- */
@@ -346,6 +377,7 @@ a.tab {
   padding: calc(var(--vt-space-sm) + var(--vt-space-xs) / 2) 0;
   color: var(--bk-text-muted);
   max-width: 100%;
+  white-space: nowrap; /* a label is never cut or broken */
 }
 .tab[aria-selected="true"] .t-sub11,
 .tab[aria-current="true"] .t-sub11 {
@@ -540,88 +572,6 @@ a.tab {
   cursor: not-allowed;
   opacity: 0.7;
 }
-.shelf .rule {
-  height: var(--vt-app-hair);
-  background: color-mix(in srgb, var(--vt-color-faint) 50%, transparent);
-  margin: var(--vt-space-md) 0 calc(var(--vt-space-sm) + var(--vt-space-xs) / 2);
-}
-.shelf .total {
-  display: flex;
-  align-items: baseline;
-  gap: var(--vt-space-sm);
-  margin-bottom: var(--vt-space-md);
-}
-.shelf .labelrow {
-  position: relative;
-  display: flex;
-  align-items: center;
-  width: 100%;
-  min-height: var(--vt-touch-min);
-  background: none;
-  border: 0;
-  padding: 0 0 var(--vt-space-sm);
-  cursor: pointer;
-  font: inherit;
-  text-align: start;
-  gap: var(--vt-space-xs);
-  color: var(--bk-text-muted);
-  --icon-size: var(--vt-app-icon-20);
-  --icon-gap: 0;
-}
-.shelf .labelrow .mi {
-  transition: transform var(--vt-dur-fast) var(--vt-ease);
-}
-.shelf .labelrow[aria-expanded="true"] .mi {
-  transform: rotate(180deg);
-}
-.shelf .sel-list {
-  max-height: var(--vt-app-shelf-list-h);
-  overflow: auto;
-  display: grid;
-  gap: calc(var(--vt-space-md) - var(--vt-space-xs));
-  margin-bottom: calc(var(--vt-space-xs) / 2);
-}
-.shelf .sel-entry .top {
-  display: flex;
-  align-items: center;
-  gap: var(--vt-space-md);
-}
-.shelf .sel-entry .top .t-strong {
-  flex: 1;
-  min-width: 0;
-}
-.shelf .xbtn {
-  position: relative;
-  width: var(--vt-touch-min);
-  height: var(--vt-touch-min);
-  margin: calc(var(--vt-space-sm) * -1) calc(var(--vt-space-sm) * -1) calc(var(--vt-space-sm) * -1) calc(var(--vt-space-md) * -1);
-  display: grid;
-  place-items: center;
-  border: 0;
-  background: none;
-  cursor: pointer;
-  color: var(--bk-text-muted);
-  --icon-size: var(--vt-app-icon-18);
-}
-.shelf .dur {
-  margin-top: calc(var(--vt-space-xs) / 2);
-}
-.shelf .chosen.ph {
-  visibility: hidden;
-}
-.shelf .chosen {
-  display: flex;
-  align-items: center;
-  gap: var(--vt-space-sm);
-  padding: calc(var(--vt-space-sm) + var(--vt-space-xs)) var(--vt-space-md);
-  border-radius: var(--vt-radius-field);
-  background: var(--vt-color-base);
-  box-shadow: var(--vt-app-shadow-inset);
-  margin-bottom: var(--vt-space-md);
-  color: var(--vt-color-accent-deep);
-  --icon-size: var(--vt-app-icon-18);
-  --icon-gap: 0;
-}
 .shelf .prompt {
   text-align: center;
   padding: var(--vt-space-xs) 0;
@@ -692,34 +642,6 @@ a.tab {
 }
 .list-md > * + * {
   margin-top: var(--vt-space-md);
-}
-
-/* ---------- portfolio rail (PortfolioRail / PortfolioTile) ---------- */
-.rail {
-  display: flex;
-  gap: var(--vt-space-md);
-  overflow-x: auto;
-  scrollbar-width: none;
-  /* Phase 091: room for the tiles' shadow on the sides too (to the column's edges), or the scroll container cuts it in a straight
-     line and a corner of another colour stays on the first and last photo. */
-  padding: var(--vt-space-md) var(--vt-space-lg) var(--vt-space-lg);
-  margin: calc(var(--vt-space-md) * -1) calc(var(--vt-space-lg) * -1) calc(var(--vt-space-lg) * -1);
-}
-.rail::-webkit-scrollbar {
-  display: none;
-}
-.ptile {
-  flex: none;
-  width: var(--vt-app-tile);
-  height: var(--vt-app-tile);
-  border-radius: var(--vt-radius-field);
-  box-shadow: var(--vt-shadow-extruded-small);
-  overflow: hidden;
-}
-.ptile img {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 /* ---------- misc ---------- */
@@ -833,10 +755,6 @@ a.tab {
 }
 .bio {
   padding: calc(var(--vt-space-md) + var(--vt-space-xs) / 2);
-}
-.bio p {
-  margin: 0;
-  white-space: pre-line;
 }
 .muted-note {
   margin: 0;
@@ -1141,11 +1059,6 @@ a.tab {
 .rev-status {
   margin-top: var(--vt-space-md);
   text-align: center;
-}
-.addr-note {
-  display: block;
-  margin-top: var(--vt-space-xs);
-  padding-left: calc(var(--vt-app-icon-13) + var(--vt-space-xs) - var(--vt-app-hair));
 }
 .sect + .sect-tight {
   margin-top: var(--vt-space-md);
