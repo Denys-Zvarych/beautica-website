@@ -1,0 +1,26 @@
+---
+// Address and location note of a link page's hero card (LOC-18, GST-130): both in full, never cut; the note shows also without an
+// address. Base look in book.css; the salon page's size, colour and indent are overrides in book-salon.css.
+import Icon from "../Icon.astro";
+interface Props {
+  address: string | null;
+  note?: string | null;
+}
+const { address, note: rawNote = null } = Astro.props;
+const note = rawNote?.trim() || null;
+---
+
+{address && <div class="g-xs" />}
+{
+  (address || note) && (
+    <div class="addr">
+      {address && (
+        <span class="addr-line">
+          <Icon name="location-on" />
+          <span class="addr-text t-fb muted">{address}</span>
+        </span>
+      )}
+      {note && <span class="addr-note t-fb muted">{note}</span>}
+    </div>
+  )
+}

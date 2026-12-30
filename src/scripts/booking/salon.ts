@@ -3,7 +3,7 @@
 // -> confirm (one card per master, own comment, no grand total) -> one booking per master, sequentially, with the same guest token.
 // The island (app.ts) keeps the generic steps; this module owns the assignment, the per-master schedule and the per-master submit.
 import { serviceNameHints } from "../../lib/booking/serviceHint";
-import { formatDuration, formatRating, pluralRecords } from "../../lib/booking/format";
+import { addressLine, formatDuration, formatRating, pluralRecords } from "../../lib/booking/format";
 import { categoryIconFor, remoteIconFor, type CategoryIcons } from "../../lib/categoryIcon";
 import type { SalonInfo } from "../../lib/booking/types";
 import { hydrateIcons } from "./icons";
@@ -200,6 +200,18 @@ export function createSalon(core: Core, info: SalonInfo) {
   const idsOf = (g: Group): string[] => g.services.map((s) => data.coverage[s.id]![g.masterId]!);
   const sigOf = (g: Group): string => idsOf(g).join(",");
   const avatarClass = (i: number): string => `av-${(i % 6) + 1}`;
+
+  /** A fresh start from a service row: the earlier masters, per-service choices, days, times and notes are dropped. Bookings already
+   *  made (`results`) and requests of unknown outcome (`uncertain`) are never forgotten. */
+  function reset(): void {
+    pm.clear();
+    choice.clear();
+    sched.clear();
+    comments.clear();
+    plan = [];
+    mi = 0;
+    lastFocus = "";
+  }
 
   // ------------------------------------------------------------------ masters step
   function renderMasters(): void {
@@ -413,7 +425,7 @@ export function createSalon(core: Core, info: SalonInfo) {
 
   function renderConfirm(): void {
     save();
-    $("#salon-addr").innerHTML = core.lrow(S.salonLabel!, core.salonName) + `<div class="rule"></div>` + core.lrow(S.addressLabel!, [core.city, core.address].filter(Boolean).join(", "), core.note);
+    $("#salon-addr").innerHTML = core.lrow(S.salonLabel!, core.salonName) + `<div class="rule"></div>` + core.lrow(S.addressLabel!, addressLine(core.city, core.address) ?? "", core.note);
     const host = $("#salon-cards");
     host.replaceChildren();
     const tpl = $<HTMLTemplateElement>("#tpl-appt").content.firstElementChild as HTMLElement;
@@ -536,7 +548,7 @@ export function createSalon(core: Core, info: SalonInfo) {
     const tpl = $<HTMLTemplateElement>("#tpl-done").content.firstElementChild as HTMLElement;
     const first = tpl.cloneNode(true) as HTMLElement;
     first.querySelector("[data-done-title]")!.remove();
-    first.querySelector<HTMLElement>("[data-done-body]")!.innerHTML = core.lrow(S.salonLabel!, core.salonName) + core.lrow(S.addressLabel!, [core.city, core.address].filter(Boolean).join(", "), core.note);
+    first.querySelector<HTMLElement>("[data-done-body]")!.innerHTML = core.lrow(S.salonLabel!, core.salonName) + core.lrow(S.addressLabel!, addressLine(core.city, core.address) ?? "", core.note);
     host.append(first);
     $("#done-attached").hidden = !plan.some((g) => {
       const r = results.get(g.masterId);
@@ -564,6 +576,7 @@ export function createSalon(core: Core, info: SalonInfo) {
   }
 
   return {
+    reset,
     renderMasters,
     commit,
     ready,

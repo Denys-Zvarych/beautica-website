@@ -1,17 +1,18 @@
-/* ---------- Book button on a service row (phase 088, master link profile). Imported by MasterProfile.astro only:
-   no other page renders the button (not in tile.css: the cancel page loads that one; not in book.css: the salon page would carry it). ----------
+/* ---------- Book button on a service row (phase 088). Imported by the two link-page profiles (MasterProfile.astro, SalonProfile.astro):
+   no other page renders the button (not in tile.css: the cancel page loads that one; not in book.css: the steps fragment needs none). ----------
    The 48 px tap box is wider and taller than the visible face; the negative margins give that extra back to the tile's own padding, so the row
    keeps its height and the face sits 12 px from the edge. */
 .stile:has(> .sbook) {
   --p-face: var(--vt-app-icon-28);
   --p-tap-margin: calc((var(--vt-touch-min) - var(--p-face)) / 2);
 }
-/* Until the script shows the button the row keeps its width free, so nothing re-wraps when it appears. */
-.stile:has(> .sbook[hidden]) {
+/* Until the script is there (`data-rows` on the page root, set once by scripts/booking/main.ts) the buttons are not shown and each row keeps
+   its width free, so nothing re-wraps when they appear. */
+.phone:not([data-rows]) .stile:has(> .sbook) {
   padding-inline-end: calc(var(--vt-space-sm) + var(--vt-space-xs) + var(--vt-touch-min) - var(--p-tap-margin));
 }
 @media (scripting: none) {
-  .stile:has(> .sbook[hidden]) {
+  .phone:not([data-rows]) .stile:has(> .sbook) {
     padding-inline-end: calc(var(--vt-space-sm) + var(--vt-space-xs));
   }
 }
@@ -41,6 +42,22 @@
   --icon-size: var(--vt-space-md);
   --icon-gap: 0;
   transition: transform var(--vt-dur-fast) var(--vt-ease);
+}
+.phone:not([data-rows]) .sbook {
+  display: none;
+}
+/* The glyph of every row button is one empty box (Icon `mask`) over one cached file (lib/icons/materialPaths.ts `eventAvailable`, a test keeps
+   them equal). A file, not a data: URI: the path would add its weight to every link page's HTML. */
+.sbook .icon {
+  background-color: currentColor;
+  -webkit-mask: url("../assets/icons/event-available.svg?no-inline") center / contain no-repeat;
+  mask: url("../assets/icons/event-available.svg?no-inline") center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .sbook .icon {
+    forced-color-adjust: none;
+    background-color: ButtonText;
+  }
 }
 .sbook:focus-visible {
   outline: none;

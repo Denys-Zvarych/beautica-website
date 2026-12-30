@@ -62,37 +62,22 @@
   --icon-size: var(--vt-space-md);
   --icon-gap: 0;
 }
-.addr-line {
-  display: flex;
-  align-items: flex-start;
-  gap: calc(var(--vt-space-xs) + var(--vt-app-hair));
+/* AddressBlock (base in book.css) on the salon hero card: indented past the logo, the app's salon colour and pin size. */
+.hero-wrap .addr {
   padding-left: calc(var(--vt-app-salon-logo) + var(--vt-space-md));
+}
+.hero-wrap .addr-line {
+  display: flex;
+  gap: calc(var(--vt-space-xs) + var(--vt-app-hair));
   color: var(--vt-color-accent-deep);
   --icon-size: var(--vt-app-icon-15);
-  --icon-gap: 0;
 }
-.addr-line .icon {
+.hero-wrap .addr-line .icon {
   margin-top: var(--vt-app-hair);
 }
-.addr-lines {
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-}
-.addr-l {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-/* The location note rides on the hero card under the address (app phase 224); two lines, plain text. */
-.hero-note {
-  margin: var(--vt-space-xs) 0 0;
-  padding-left: calc(var(--vt-app-salon-logo) + var(--vt-space-md));
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-  overflow-wrap: anywhere;
+/* The salon's note starts under the pin, as the app's salon hero. */
+.hero-wrap .addr-line + .addr-note {
+  padding-left: 0;
 }
 .mgrid {
   display: grid;
@@ -200,7 +185,7 @@
   --icon-gap: 0;
 }
 
-/* ---------- services-tab filter (phase 017): the active-service chip on «Майстри», a tappable service tile, a master without a link ---------- */
+/* ---------- a master without a link ---------- */
 .mcard.plain {
   cursor: default;
 }
@@ -214,58 +199,4 @@
   .mcard.plain:hover {
     transform: none;
   }
-}
-.fchip-row {
-  margin-bottom: var(--vt-space-md);
-}
-.fchip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--vt-space-xs);
-  max-width: 100%;
-  padding: calc(var(--vt-space-xs) + var(--vt-space-xs) / 2) calc(var(--vt-space-xs) + var(--vt-space-xs) / 2) calc(var(--vt-space-xs) + var(--vt-space-xs) / 2) var(--vt-space-md);
-  border-radius: var(--vt-radius-pill);
-  background: color-mix(in srgb, var(--vt-color-accent) 16%, var(--vt-color-base));
-  box-shadow: var(--vt-shadow-extruded-small);
-  color: var(--vt-color-accent-deep);
-  --icon-size: var(--vt-space-md);
-  --icon-gap: 0;
-}
-.fchip .t-strong11 {
-  color: var(--vt-color-accent-deep);
-  min-width: 0;
-}
-.fclear {
-  position: relative;
-  display: grid;
-  place-items: center;
-  flex: none;
-  width: var(--vt-space-lg);
-  height: var(--vt-space-lg);
-  padding: 0;
-  border: 0;
-  border-radius: 50%;
-  background: var(--vt-color-base);
-  box-shadow: var(--vt-shadow-extruded-small);
-  color: var(--vt-color-accent-deep);
-  cursor: pointer;
-  --icon-size: var(--vt-app-icon-15);
-  --icon-gap: 0;
-}
-/* 48 px hit area around the 24 px disc */
-.fclear::after {
-  content: "";
-  position: absolute;
-  inset: calc((var(--vt-touch-min) - var(--vt-space-lg)) / -2);
-}
-.fclear:focus-visible {
-  outline: medium solid var(--vt-color-accent-deep);
-  outline-offset: var(--vt-app-line-2);
-}
-[data-filter-id][role="button"] {
-  cursor: pointer;
-}
-[data-filter-id][role="button"]:focus-visible {
-  outline: medium solid var(--vt-color-accent-deep);
-  outline-offset: var(--vt-app-line-2);
 }

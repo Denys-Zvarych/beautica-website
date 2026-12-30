@@ -1,4 +1,4 @@
-// Phase 091: the master link page's photo row (three per view, as PortfolioRail) and the clean corners of both photo rows.
+// Phase 091: the photo row of both link-page profiles (three per view, as PortfolioRail) and its clean corners.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import sharp from "sharp";
@@ -59,79 +59,62 @@ const rowTo = (imgs, end) =>
     row.scrollLeft = toEnd ? row.scrollWidth : 0;
   }, end);
 const loaded = (page, selector) => page.waitForFunction((s) => [...document.querySelectorAll(s)].every((i) => i.complete && i.naturalWidth > 0), selector);
+/** The two pages with the row: `many` = photos in the fixture; the salon's row sits in «Про салон», open from the start. */
+const PAGES = [
+  { name: "master", slug: "rail-8888", path: "/book/rail-8888", panel: PANEL, photos: 12, show: (page) => showPortfolio(page) },
+  { name: "salon", slug: null, path: "/book/s/lavanda-1111", panel: "[data-panel='0']", photos: 4, show: async () => {} },
+];
 const showPortfolio = async (page) => {
   await page.getByRole("tab", { name: uk.book.master.tabs.portfolio, exact: true }).click();
   await page.waitForTimeout(500); // the panel's fade
 };
 
 describe("photo rows: no corner of another colour", () => {
-  test("1: master, first and last photo (row at the start / at the end): every corner is the page colour", async () => {
-    await withPage("rail-8888", { deviceScaleFactor: SCALE }, async ({ page, context }) => {
-      await plainPhotos(context);
-      await showPortfolio(page);
-      const imgs = page.locator(`${PANEL} img`);
-      const bg = (await page.evaluate(() => getComputedStyle(document.querySelector("[data-book-root]") ?? document.body).backgroundColor)).match(/\d+/g).slice(0, 3).map(Number);
-      const wrong = [];
-      for (const [end, i] of [[false, 0], [true, 11]]) {
-        await rowTo(imgs, end);
-        // The lazy photos near the new scroll position.
-        await page.waitForFunction(([s, n]) => document.querySelectorAll(s)[n].naturalWidth > 0, [`${PANEL} img`, i]);
-        await page.waitForTimeout(100);
-        const at = await pixels(page);
-        const box = (await boxesOf(imgs))[i];
-        for (const [name, dx, dy] of cornerPoints(box)) {
-          const got = at(box.x + dx, box.y + dy);
-          if (got.some((c, k) => c !== bg[k])) wrong.push(`photo ${i + 1} ${name}: ${got} != ${bg}`);
+  for (const p of PAGES) {
+    test(`1: ${p.name}, first and last photo (row at the start / at the end): every corner is the page colour`, async () => {
+      await withPage(p.slug, { path: p.path, deviceScaleFactor: SCALE }, async ({ page, context }) => {
+        await plainPhotos(context);
+        await page.reload({ waitUntil: "load" });
+        await page.waitForSelector("[data-tabs][role=tablist]", { state: "attached" });
+        await p.show(page);
+        const imgs = page.locator(`${p.panel} [data-prow] img`);
+        const bg = (await page.evaluate(() => getComputedStyle(document.querySelector("[data-book-root]") ?? document.body).backgroundColor)).match(/\d+/g).slice(0, 3).map(Number);
+        const wrong = [];
+        for (const [end, i] of [[false, 0], [true, p.photos - 1]]) {
+          await rowTo(imgs, end);
+          // The lazy photos near the new scroll position.
+          await page.waitForFunction(([s, n]) => document.querySelectorAll(s)[n].naturalWidth > 0, [`${p.panel} [data-prow] img`, i]);
+          await page.waitForTimeout(100);
+          const at = await pixels(page);
+          const box = (await boxesOf(imgs))[i];
+          for (const [name, dx, dy] of cornerPoints(box)) {
+            const got = at(box.x + dx, box.y + dy);
+            if (got.some((c, k) => c !== bg[k])) wrong.push(`photo ${i + 1} ${name}: ${got} != ${bg}`);
+          }
         }
-      }
-      assert.deepEqual(wrong, []);
+        assert.deepEqual(wrong, []);
+      });
     });
-  });
-
-  test("1: salon, first and last photo: every corner equals the same point of the second photo (±4)", async () => {
-    await withPage(null, { path: "/book/s/lavanda-1111", deviceScaleFactor: SCALE }, async ({ page, context }) => {
-      await plainPhotos(context);
-      await page.reload({ waitUntil: "load" });
-      await page.waitForSelector("[data-tabs][role=tablist]", { state: "attached" });
-      const imgs = page.locator(".rail img");
-      const wrong = [];
-      for (const [end, i] of [[false, 0], [true, 3]]) {
-        await rowTo(imgs, end);
-        await loaded(page, ".rail img");
-        await page.waitForTimeout(100);
-        const at = await pixels(page);
-        const boxes = await boxesOf(imgs);
-        for (const [name, dx, dy] of cornerPoints(boxes[i])) {
-          const got = at(boxes[i].x + dx, boxes[i].y + dy);
-          const ref = at(boxes[1].x + dx, boxes[1].y + dy);
-          if (got.some((c, k) => Math.abs(c - ref[k]) > 4)) wrong.push(`photo ${i + 1} ${name}: ${got} != second ${ref}`);
-        }
-      }
-      assert.deepEqual(wrong, []);
-    });
-  });
+  }
 });
 
 const WIDTHS = [320, 360, 768, 1280];
-// The salon row as it was before phase 091: 72 px squares, 16 apart, the first at the content edge.
-const SALON_TODAY = [0, 88, 176, 264].map((x) => [x, 72, 72]);
-
-describe("master photo row: size and loading", () => {
-  for (const width of WIDTHS) {
-    test(`2: at ${width}px three whole photos fill the content width (gap 4, radius 12) and the row reaches the column's edges`, async () => {
-      await withPage("rail-8888", { width }, async ({ page }) => {
-        await showPortfolio(page);
+describe("photo row: size and loading", () => {
+  for (const p of PAGES) for (const width of WIDTHS) {
+    test(`2: ${p.name} at ${width}px three whole photos fill the content width (gap 4, radius 12) and the row reaches the column's edges`, async () => {
+      await withPage(p.slug, { path: p.path, width }, async ({ page }) => {
+        await p.show(page);
         const row = await page.evaluate((sel) => {
           const row = document.querySelector("[data-prow]");
-          const column = row.closest(".scroll").getBoundingClientRect();
+          const column = row.closest("[data-screen]").getBoundingClientRect();
           return {
             column: column.toJSON(),
             row: row.getBoundingClientRect().toJSON(),
             shots: [...document.querySelectorAll(sel)].map((a) => ({ box: a.getBoundingClientRect().toJSON(), radius: getComputedStyle(a).borderTopLeftRadius, img: a.firstElementChild.getBoundingClientRect().toJSON() })),
             overflow: document.documentElement.scrollWidth - innerWidth,
           };
-        }, `${PANEL} a`);
-        assert.equal(row.shots.length, 12);
+        }, `${p.panel} [data-prow] a`);
+        assert.equal(row.shots.length, p.photos);
         const side = (row.column.width - 56) / 3;
         for (const s of row.shots) {
           for (const v of [s.box.width, s.box.height, s.img.width, s.img.height]) assert.ok(Math.abs(v - side) <= 0.5, `${v} != ${side}`);
@@ -201,19 +184,6 @@ describe("master photo row: size and loading", () => {
       assert.equal(await page.locator("dialog[data-pv]").isVisible(), false);
     });
   });
-
-  for (const width of WIDTHS) {
-    test(`5: salon at ${width}px: photos where and as large as before, no link, no viewer`, async () => {
-      await withPage(null, { path: "/book/s/lavanda-1111", width }, async ({ page }) => {
-        const got = await page.locator(".rail .ptile").evaluateAll((els) => {
-          const left = els[0].closest(".rail").parentElement.getBoundingClientRect().left;
-          return els.map((e) => e.getBoundingClientRect()).map((r) => [r.left - left, r.width, r.height]);
-        });
-        assert.deepEqual(got, SALON_TODAY);
-        assert.equal(await page.locator(".rail a, .rail [tabindex], dialog[data-pv], [data-prow]").count(), 0);
-      });
-    });
-  }
 });
 
 /** The salon's tab bar as it is now: every tab's box and whether its label is cut. */

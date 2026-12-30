@@ -1,20 +1,23 @@
 ---
-// Phase 091: the master link page's photo row (the app's PortfolioRail: three squares per view) and its full-screen viewer
-// (PortfolioPhotoViewer). Each photo is a link to its own file, so it works without script; the salon page keeps its own `.rail`.
+// Phase 091: the photo row of both link-page profiles (the app's PortfolioRail: three squares per view) and its full-screen viewer
+// (PortfolioPhotoViewer). Each photo is a link to its own file, so it works without script. One row per page.
 import Icon from "../Icon.astro";
 import { t } from "../../i18n/t";
 import "../../styles/book-portfolio.css";
 
 interface Props {
   photos: string[];
+  /** Accessible name of the row and the viewer. Default: the master page's. */
+  label?: string;
+  /** Alt text of photo `n`. Default: the master page's. */
+  photoAlt?: (n: number) => string;
 }
-const { photos } = Astro.props;
-const label = t("book.master.portfolioRail");
+const { photos, label = t("book.master.portfolioRail"), photoAlt = (n: number) => t("book.master.photoAlt", { n }) } = Astro.props;
 ---
 
 <section class="prow" aria-label={label} data-prow>
   {photos.map((src, i) => (
-    <a class="pshot" href={src} referrerpolicy="no-referrer"><img src={src} alt={t("book.master.photoAlt", { n: i + 1 })} width="120" height="120" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></a>
+    <a class="pshot" href={src} referrerpolicy="no-referrer"><img src={src} alt={photoAlt(i + 1)} width="120" height="120" loading="lazy" decoding="async" referrerpolicy="no-referrer" /></a>
   ))}
 </section>
 {/* The script moves it to <body>, so it still shows when its tab is not the open one. */}

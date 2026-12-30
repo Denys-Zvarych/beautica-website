@@ -110,15 +110,16 @@ describe("axe: master and salon pages, every tab", () => {
 
 describe("axe: the salon wizard (phase 016/017)", () => {
   for (const width of WIDTHS) {
-    test(`salon services-tab filter (chip shown) @${width}`, async () => {
+    test(`salon services tab with row buttons and the step one opens @${width}`, async () => {
       const env = await salonPage(browser, `wiz-axe-f${width}`, { width });
       try {
         const { page } = env;
         await page.waitForSelector("[role=tablist]");
         await page.getByRole("tab", { name: "Послуги" }).click();
-        await sweep(page, `salon services tab with filterable tiles @${width}`);
-        await page.locator(`[data-filter-id="${S1.id}"]`).click();
-        await sweep(page, `salon masters tab with the filter chip @${width}`);
+        await sweep(page, `salon services tab with row buttons @${width}`);
+        await page.locator(`[data-book-service="${S1.id}"]`).click();
+        await page.waitForSelector("[data-screen=masters]:not([hidden])");
+        await sweep(page, `salon masters step from a row button @${width}`);
       } finally {
         await env.context.close();
       }

@@ -1,0 +1,37 @@
+---
+// «Послуги» of both link pages: the categories (first one open), their rows, the same-name hints and the button names.
+// Each profile only maps its own data; `price` arrives ready (the two APIs differ).
+import CategoryGroup from "./CategoryGroup.astro";
+import ServiceTile from "./ServiceTile.astro";
+import type { CategoryIcons } from "../../lib/categoryIcon";
+import { t } from "../../i18n/t";
+import { formatDuration } from "../../lib/booking/format";
+import { serviceNameHints } from "../../lib/booking/serviceHint.ts";
+
+interface Props {
+  groups: { name: string; key: string | null; services: { id: string; name: string; price: string; durationMinutes: number }[] }[];
+  /** Server category icons (W050); absent = bundled icons only. */
+  icons?: CategoryIcons;
+  /** Ids of the services that get a «Записатись» button (lib/booking/bookable.ts). */
+  bookable: Set<string>;
+  /** Shown when there is no category at all. */
+  emptyText?: string;
+}
+const { groups, icons, bookable, emptyText } = Astro.props;
+const hints = serviceNameHints(groups.flatMap((g) => g.services));
+const bookLabel = (id: string, name: string) => {
+  const hint = hints.get(id);
+  return bookable.has(id) ? t("book.master.bookService", { service: hint ? `${name} · ${hint}` : name }) : undefined;
+};
+---
+
+{emptyText && groups.length === 0 && <p class="t-fb muted muted-note">{emptyText}</p>}
+{
+  groups.map((g, i) => (
+    <CategoryGroup name={g.name} categoryKey={g.key || null} icons={icons} count={g.services.length} open={i === 0} wrapName>
+      {g.services.map((sv) => (
+        <ServiceTile id={sv.id} name={sv.name} price={sv.price} duration={formatDuration(sv.durationMinutes)} hint={hints.get(sv.id)} bookLabel={bookLabel(sv.id, sv.name)} />
+      ))}
+    </CategoryGroup>
+  ))
+}

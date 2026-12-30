@@ -10,8 +10,6 @@ interface Props {
   id?: string;
   minutes?: number;
   priceFrom?: number;
-  /** Salon services tab: the tile filters the masters tab (script adds role="button"); without script it stays a plain row. */
-  filterId?: string;
   /** Guest cancel page: a label row with a real checkbox (value = `id`), the booking-flow look. `time` replaces the price in the meta line; `note` is a reason line below it. Cloned by the page script. */
   checkbox?: boolean;
   time?: string;
@@ -21,7 +19,7 @@ interface Props {
   /** Phase 088, read-only row only: accessible name of the row's book button. Set = the button is rendered (hidden until the script shows it); `id` names the service. */
   bookLabel?: string;
 }
-const { name, price, duration, selectable = false, id, minutes, priceFrom, filterId, checkbox = false, time, note, hint, bookLabel } = Astro.props;
+const { name, price, duration, selectable = false, id, minutes, priceFrom, checkbox = false, time, note, hint, bookLabel } = Astro.props;
 const Tag = checkbox ? "label" : selectable ? "button" : "div";
 ---
 
@@ -35,7 +33,6 @@ const Tag = checkbox ? "label" : selectable ? "button" : "div";
   data-min={selectable ? minutes : undefined}
   data-price={selectable ? priceFrom : undefined}
   data-label={selectable ? price : undefined}
-  data-filter-id={filterId}
 >
   {checkbox && <input type="checkbox" value={id} />}
   {(selectable || checkbox) && <span class="chk" aria-hidden="true"><Icon name="done" /></span>}
@@ -43,10 +40,10 @@ const Tag = checkbox ? "label" : selectable ? "button" : "div";
     <span class="t-strong name">{name}{hint ? ` · ${hint}` : null}</span>
     <span class="meta">
       {(!checkbox || price || time) && <span class="t-fb deep">{checkbox ? time : price}</span>}
-      <span class="dur t-fb muted"><Icon name="schedule" />{duration}</span>
+      <span class="dur t-fb muted"><Icon name="schedule" mask />{duration}</span>
     </span>
     {checkbox && <span class="why t-fb" hidden>{note}</span>}
   </span>{bookLabel && !selectable && !checkbox && (
-    <button type="button" class="sbook" hidden data-book-service={id} aria-label={bookLabel}><span class="face"><Icon name="event-available" /></span></button>
+    <button type="button" class="sbook" data-book-service={id} aria-label={bookLabel}><span class="face"><Icon name="event-available" mask /></span></button>
   )}
 </Tag>

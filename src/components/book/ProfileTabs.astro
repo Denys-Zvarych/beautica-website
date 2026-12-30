@@ -1,0 +1,23 @@
+---
+// The tab bar of both link pages (the app's ProfileTabBar). Anchor links without script (jump to the section); tabs.ts upgrades
+// them to ARIA tabs. Always rendered: no layout shift. Labels are never cut (book.css).
+import { panelProps } from "../../lib/booking/profileTabs";
+interface Props {
+  tabs: { key: string; label: string }[];
+  /** Accessible name of the bar. */
+  label: string;
+}
+const { tabs, label } = Astro.props;
+const keys = tabs.map((tab) => tab.key);
+---
+
+<nav class="tabs" data-tabs aria-label={label}>
+  {
+    tabs.map((tab, i) => (
+      <a class="tab" href={`#${panelProps(keys, tab.key).id}`} data-tab={i} aria-current={i === 0 ? "true" : undefined}>
+        <span class="t-sub11">{tab.label}</span>
+        <span class="bar" />
+      </a>
+    ))
+  }
+</nav>

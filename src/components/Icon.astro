@@ -11,7 +11,7 @@ export type MaterialIconName =
   | "star" | "spa" | "person" | "person-outline" | "done" | "schedule" | "arrow-back-ios" | "keyboard-arrow-down" | "expand-more-rounded"
   | "error-outline" | "chevron-right" | "chevron-left" | "phone" | "location-on" | "swap-vert" | "alternate-email" | "event-busy"
   | "event-available" | "check-circle" | "auto-awesome" | "arrow-forward" | "add" | "reviews" | "photo-camera-back" | "mail-read"
-  | "edit-calendar" | "design-services" | "person-baseline" | "close-rounded";
+  | "edit-calendar" | "design-services" | "person-baseline" | "close-rounded" | "storefront";
 export type AdminIconName = "dashboard" | "inbox" | "category" | "search" | "edit" | "eye" | "eye-off" | "delete" | "warning" | "error" | "ok" | "refresh" | "logout";
 export type IconName = AdminIconName | "google-play" | "app-store" | "arrow-back" | "mail" | "close" | "check" | "expand-more" | "calendar-add" | "star-outline" | "telegram" | "sms" | "bell" | "calendar" | "note" | "link" | "group" | "heart" | "share" | BrandMark | MaterialIconName;
 interface Props {
@@ -20,8 +20,11 @@ interface Props {
   size?: "lg";
   /** Stroke icons only ("check"): the line draws itself in when the icon is first displayed. */
   draw?: boolean;
+  /** An icon repeated on every row of a long list: an empty box, no inline SVG. The glyph is a CSS mask in the stylesheet that owns the row
+      (styles/tile.css, styles/book-row-button.css), keyed by `data-glyph`; a name without a rule there draws nothing. */
+  mask?: boolean;
 }
-const { name, size, draw = false } = Astro.props;
+const { name, size, draw = false, mask = false } = Astro.props;
 const stroked = name === "check"; // drawn as a stroke (so it can animate), not a filled path
 const outlined = name === "calendar-add"; // Material Symbols calendar_add_on: drawn as strokes (the Symbols font is 15 MB; no glyph source to subset)
 const materialPath = (M as Record<string, string>)[name.replace(/-(\w)/g, (_, c: string) => c.toUpperCase())];
@@ -73,9 +76,9 @@ const paths: Record<string, string> = {
 };
 ---
 
-<span class:list={["icon", { nudge, chev, lg: size === "lg", draw }]} aria-hidden="true">
+<span class:list={["icon", { nudge, chev, lg: size === "lg", draw }]} data-glyph={mask ? name : undefined} aria-hidden="true">
   {
-    brand ? (
+    mask ? null : brand ? (
       <svg viewBox="0 0 24 24" width="1.25em" height="1.25em" xmlns="http://www.w3.org/2000/svg" focusable="false" set:html={brandMarks[name as BrandMark]} />
     ) : outlined ? (
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" focusable="false">

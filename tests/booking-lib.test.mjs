@@ -12,8 +12,9 @@ import { parseInvite } from "../src/lib/review/invite.ts";
 import { imageOrigins } from "../src/lib/booking/respond.ts";
 import { reviewCsp } from "../src/lib/securityHeaders.ts";
 import { launch } from "./helpers/browser.mjs";
-import { groupByCategory, parseSort, streetLine, formatPriceFrom, formatDuration, pluralServices, pluralReviews, formatRating, fitTitle, fitDescription, relativeUk } from "../src/lib/booking/format.ts";
+import { groupByCategory, parseSort, addressLine, formatPriceFrom, formatDuration, pluralServices, pluralReviews, formatRating, fitTitle, fitDescription, relativeUk } from "../src/lib/booking/format.ts";
 import { upstreamTtl } from "../src/lib/booking/cache.ts";
+import { bookableMasterServices, bookableSalonServices } from "../src/lib/booking/bookable.ts";
 import { categoryIconUrl, categoryIconFor, KNOWN_KEYS, CATEGORY_ICON_TARGETS } from "../src/lib/categoryIcon.ts";
 import { PRIVACY_POLICY_VERSION } from "../src/config/legal.mjs";
 import { SVC } from "./helpers/mock-api.mjs";
@@ -292,12 +293,41 @@ describe("parity data (backend 383-385)", () => {
     assert.deepEqual([p.items.length, p.page, p.totalPages, p.totalElements], [1, 1, 3, 12]);
     assert.equal(parseReviewsPage({ success: false }), null);
   });
-  test("sort parameter: only the four known values, default NEWEST; street line", () => {
+  test("sort parameter: only the four known values, default NEWEST; address line", () => {
     assert.deepEqual(["OLDEST", "HIGHEST", "LOWEST", "NEWEST", "x", null, "oldest"].map(parseSort), ["OLDEST", "HIGHEST", "LOWEST", "NEWEST", "NEWEST", "NEWEST", "NEWEST"]);
-    assert.equal(streetLine("вул. Хрещатик", "22"), "вул. Хрещатик, 22");
-    assert.equal(streetLine("вул. Хрещатик", null), "вул. Хрещатик");
-    assert.equal(streetLine(null, "22"), "22");
-    assert.equal(streetLine(null, null), null);
+    assert.equal(addressLine("Київ", "вул. Хрещатик", "22"), "Київ, вул. Хрещатик, 22");
+    assert.equal(addressLine("вул. Хрещатик", null), "вул. Хрещатик");
+    assert.equal(addressLine(null, "22"), "22");
+    assert.equal(addressLine(" ", ""), null);
+    assert.equal(addressLine(null, null), null);
+  });
+});
+
+describe("«can be booked» is one rule (bookable.ts, GST-125)", () => {
+  const master = (over) => parseMasterInfo("x-1", { masterName: "A", masterId: "i", bookable: true, services: [{ id: "s1", name: "N", durationMinutes: 30, priceFrom: 1 }], ...over });
+  const salon = (over) =>
+    parseSalonInfo("s-1", {
+      salonId: "i",
+      name: "S",
+      bookable: true,
+      masters: [{ masterId: "m1", name: "M" }],
+      serviceCategories: [{ category: "BROWS", displayName: "Брови", count: 2, services: ["a", "b"].map((id) => ({ id, name: id, baseDurationMinutes: 30, priceDisplay: "1 ₴" })) }],
+      serviceCoverage: [{ serviceId: "a", masters: [{ masterId: "m1", masterServiceId: "x" }] }],
+      ...over,
+    });
+  test("master: every service when bookable, none otherwise or without services", () => {
+    assert.deepEqual([...bookableMasterServices(master())], ["s1"]);
+    assert.deepEqual([...bookableMasterServices(master({ bookable: false }))], []);
+    assert.deepEqual([...bookableMasterServices(master({ services: [] }))], []);
+  });
+  test("salon: not bookable, no services, a service nobody performs", () => {
+    assert.deepEqual([...bookableSalonServices(salon())], ["a"], "performed by a listed master; «b» by nobody");
+    assert.deepEqual([...bookableSalonServices(salon({ bookable: false }))], []);
+    assert.deepEqual([...bookableSalonServices(salon({ serviceCategories: [] }))], []);
+    assert.deepEqual([...bookableSalonServices(salon({ serviceCoverage: [] }))], []);
+  });
+  test("salon: performed only by an unlisted master = no button, so no booking on the page", () => {
+    assert.deepEqual([...bookableSalonServices(salon({ serviceCoverage: [{ serviceId: "a", masters: [{ masterId: "gone", masterServiceId: "x" }] }] }))], []);
   });
 });
 

@@ -1,7 +1,7 @@
 // The guest booking island (phase 009). Vanilla TS, no router: one screen visible at a time, the step kept in history.state so
 // the back button works, the URL never changes. Secrets live in memory only: the guest token, the name and the phone are never
 // written to storage, URLs, logs or analytics.
-import { formatDuration, formatPriceFrom, pluralServices } from "../../lib/booking/format";
+import { addressLine, formatDuration, formatPriceFrom, pluralServices } from "../../lib/booking/format";
 import { formatPhoneGrouped, nationalDigits } from "../../lib/phone";
 import { WINDOW_DAYS, addDays, dayLong, dayShort, daysBetween, inWindow, kyivDay, kyivTime, kyivToday, maxMonthOffset, monthLabel, monthView, partOfDay, weekdayMon0, weekdayShort, type Part } from "./calendar";
 import { currentEnv, detectOtpSmsFormat } from "./otp-format";
@@ -763,7 +763,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     if (v.head) {
       if (salonName) h += lrow(S.salonLabel, salonName);
       // Independent masters have a street address (and a note): the app's «Адреса» row; otherwise just the city.
-      if (address) h += lrow(S.addressLabel, [city, address].filter(Boolean).join(", "), note);
+      if (address) h += lrow(S.addressLabel, addressLine(city, address) ?? "", note);
       else if (city) h += lrow(S.cityLabel, city);
     }
     h += sep;
@@ -868,7 +868,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     calMod
       ? calMod.buildCalendarButton(
           { calendar: S.calendar!, calendarGoogle: S.calendarGoogle!, calendarApple: S.calendarApple!, calendarIabHint: S.calendarIabHint!, calendarMetaHint: S.calendarMetaHint!, icsSummary: S.icsSummary!, icsSummaryMore: S.icsSummaryMore!, icsDescription: S.icsDescription!, icsLine: S.icsLine!, icsCancel: S.icsCancel! },
-          { ...b, location: [salonName, city, address].filter(Boolean).join(", ") },
+          { ...b, location: addressLine(salonName, city, address) ?? "" },
         )
       : el("div"); // the module failed to load (offline): the done card shows without the chooser
   function renderDone(b: { startsAt: string; durationMinutes: number; cancelUrl: string | null; telegram: TelegramAvailability | null; attachedToAccount: boolean }): void {
@@ -901,12 +901,18 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     };
     salon = salonMod!.createSalon(core, salonInfo!);
   }
-  /** Opens the flow. A service row (phase 088) is a fresh start with only that service, straight at the calendar. */
+  /** Opens the flow. A service row button is a fresh start with only that service: the master link opens the calendar (phase 088), the
+   *  salon link the «Майстри» step (SAL-77), from which Back returns to the profile. */
   function open(serviceId?: string): void {
     if (st.step !== "profile") return; // double tap, two rows, row + bottom button: the first wins
     returnTo = serviceId ? $(`[data-book-service="${CSS.escape(serviceId)}"]`, root) : null;
+    // Row buttons only (the bottom button has no service): checked before the unknown-service fallback, so a row whose service is gone obeys them too.
+    if (serviceId) {
+      if (st.busy) return; // an SMS code request is still running: its answer opens the code step for the current choice
+      if (st.partial) return go("confirm"); // something is booked already: only the remaining confirm is open (GST-117)
+    }
     if (!services.some((s) => s.id === serviceId)) return go("services");
-    if (st.busy) return; // an SMS code request is still running: its answer opens the code step for the current choice
+    salon?.reset();
     st.picked = new Set([serviceId!]);
     for (const tile of $$("#svc-list [data-id]")) tile.setAttribute("aria-pressed", String(tile.dataset.id === serviceId));
     $("#cap-note").hidden = true;
@@ -916,6 +922,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     st.day = null;
     st.month = 0;
     track("service_selected", { count: 1 });
+    if (salon) return go("masters");
     history.pushState({ bk: "services", mi: 0 }, "", location.href); // not shown: Back from the date step lands on the picker
     go("date");
   }

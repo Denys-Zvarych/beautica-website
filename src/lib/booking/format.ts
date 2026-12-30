@@ -99,10 +99,9 @@ export type ReviewSort = "NEWEST" | "OLDEST" | "HIGHEST" | "LOWEST";
 export const REVIEW_SORTS: ReviewSort[] = ["NEWEST", "OLDEST", "HIGHEST", "LOWEST"];
 export const parseSort = (v: string | null): ReviewSort => (REVIEW_SORTS as string[]).includes(v ?? "") ? (v as ReviewSort) : "NEWEST";
 
-/** Street line as the app builds it: "вул. Хрещатик, 22" (building omitted when absent). */
-export function streetLine(street: string | null, building: string | null): string | null {
-  const s = [street, building].filter(Boolean).join(", ");
-  return s || null;
+/** The one way an address is put together («місто, вулиця, будинок», LOC-18): blank parts are dropped, so no stray comma; null = nothing to show. */
+export function addressLine(...parts: (string | null | undefined)[]): string | null {
+  return parts.map((p) => p?.trim()).filter(Boolean).join(", ") || null;
 }
 
 /** «5 зірок», «1 зірка», «2 зірки» (the bar labels of the rating distribution). */

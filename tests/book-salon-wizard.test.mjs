@@ -1,4 +1,4 @@
-// Phases 016 + 017: the salon booking wizard on /book/s/{slug} (the app's client salon flow) and the services-tab filter.
+// Phase 016: the salon booking wizard on /book/s/{slug} (the app's client salon flow). The row buttons are in book-service-button.test.mjs.
 // Mock fixture: slugs "wiz-*" (tests/helpers/mock-api.mjs): masters M1/M2 without a personal link, M3 with one;
 // S1 classic (M1, M2)  S2 gel (M1)  S3 brows (M2, M3)  S4 pedicure (nobody). M2 is off on Mondays, everybody on Sundays.
 // Every test owns its slug and phone (the mock log is shared).
@@ -6,7 +6,7 @@ import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { launch } from "./helpers/browser.mjs";
 import { BASE, MOCK_API, rawRequest, requireBase, uk } from "./helpers/env.mjs";
-import { callsTo, mockLog, shot } from "./helpers/book.mjs";
+import { bookPage, callsTo, fillContact, mockLog, shot } from "./helpers/book.mjs";
 import { wizAssign, wizMasterId, GUEST_TOKEN } from "./helpers/mock-api.mjs";
 import { M1, M2, M3, S1, S2, S3, S4, salonPage, pickServices, openAll, toggleMaster, chip, clickAndLoadDays, nextMaster, days, pickDay, pickSlot, scheduleMaster, verifyOtp, toConfirm } from "./helpers/salon.mjs";
 import { parseIcs } from "./helpers/ics-parse.mjs";
@@ -27,7 +27,7 @@ describe("salon page: the team and the entry point", () => {
     try {
       const { page } = env;
       await page.click('[data-tab="1"]');
-      const cards = page.locator("[data-mgrid] .mcard");
+      const cards = page.locator(".mgrid .mcard");
       assert.equal(await cards.count(), 3);
       const info = await cards.evaluateAll((els) => els.map((e) => ({ tag: e.tagName, href: e.getAttribute("href") })));
       assert.deepEqual(info, [{ tag: "DIV", href: null }, { tag: "DIV", href: null }, { tag: "A", href: "/book/master-3abc" }]);
@@ -44,11 +44,89 @@ describe("salon page: the team and the entry point", () => {
     assert.equal(res.status, 200);
     assert.match(res.body, /data-nojs/);
     assert.match(res.body, /href="#panel-1"/);
-    assert.equal((res.body.match(/data-master-id=/g) ?? []).length, 3);
+    assert.equal((res.body.match(/class="mcard[ "]/g) ?? []).length, 3);
     assert.equal(/href="\/book\/null"|href="\/book\/undefined"/.test(res.body), false);
     // Phase 016 audit: the wizard is not in the page (steps, strips, coverage and the catalogue are fetched on intent).
     for (const gone of ['id="book-steps"', 'id="salon-data"', 'data-screen="date"', 'id="tpl-appt"', 'id="svc-list"', "data-covers"]) assert.equal(res.body.includes(gone), false, gone);
     assert.ok(gzipSync(res.body).length < 19000, `the page is ${gzipSync(res.body).length} B gzipped`);
+  });
+});
+
+describe("salon page: nothing can be booked, or a service is gone", () => {
+  test("no listed master performs any service: a stored pending marker still shows the notice, and nothing else starts (GST-114)", async () => {
+    const slug = "salonunlisted-7104";
+    const seed = `sessionStorage.setItem("bk-unsure:salon:${slug}", JSON.stringify({ masterId: "${M2.id}", slotStartIso: "2030-01-02T10:00:00+02:00", label: "вівторок, 2 січня, 10:00, Ірина Мельник", at: Date.now() - 1000 }))`;
+    const env = await bookPage(browser, null, { path: `/book/s/${slug}`, init: seed });
+    try {
+      const { page } = env;
+      const scripts = [];
+      page.on("request", (r) => r.resourceType() === "script" && scripts.push(r.url()));
+      await page.locator("#unsure-note").waitFor();
+      assert.match(await text(page.locator("#unsure-note")), /Можливо, ви вже записані на .+Ірина Мельник\./);
+      assert.equal(await page.locator("#book-cta, [data-book-service], [data-book-root][data-booking]").count(), 0);
+      await page.waitForLoadState("networkidle");
+      assert.deepEqual(scripts.filter((u) => /\/_astro\/(app|salon|salon-info)\./.test(u)), [], "no booking code");
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
+  });
+
+  test("a row whose service left the catalogue does nothing while the SMS code request runs", async () => {
+    const slug = "wiz-gone-0001";
+    const env = await salonPage(browser, slug);
+    try {
+      const { page, context } = env;
+      // The page was served with «Корекція брів»; the info the wizard fetches no longer has it (as after a catalogue change).
+      await context.route(`${MOCK_API}/api/v1/book/s/${slug}/info`, async (route) => {
+        const response = await route.fetch();
+        const json = await response.json();
+        const d = json.data ?? json;
+        d.serviceCategories = d.serviceCategories.map((c) => ({ ...c, services: c.services.filter((s) => s.id !== S3.id) })).filter((c) => c.services.length);
+        d.serviceCoverage = d.serviceCoverage.filter((c) => c.serviceId !== S3.id);
+        await route.fulfill({ response, json });
+      });
+      let release, arrived;
+      const gate = new Promise((r) => (release = r));
+      const seen = new Promise((r) => (arrived = r));
+      await context.route(`${MOCK_API}/api/v1/book/otp/send`, async (route) => {
+        arrived();
+        await gate;
+        return route.fallback();
+      });
+      await pickServices(page, S2);
+      await page.click("#cta-services");
+      await toggleMaster(page, M1);
+      await clickAndLoadDays(page, "#cta-masters");
+      await scheduleMaster(page, 1);
+      await page.click("#cta-time");
+      await fillContact(page, { phone: "501112299" });
+      await page.click("#cta-contact");
+      await seen;
+      const profile = page.locator("[data-screen=profile]:not([hidden])");
+      // The app's popstate listener was added first: once this later one has counted, the step is rendered.
+      await page.evaluate(() => {
+        window.__pops = 0;
+        window.addEventListener("popstate", () => window.__pops++);
+      });
+      for (let i = 1; i <= 6 && !(await profile.count()); i++) {
+        await page.goBack();
+        await page.waitForFunction((n) => window.__pops >= n, i);
+      }
+      assert.equal(await profile.count(), 1, "back on the profile");
+      await page.click('[data-tab="2"]');
+      await page.locator("#panel-2 summary").nth(1).click();
+      await page.locator(`#panel-2 [data-book-service="${S3.id}"]`).click();
+      // The script is loaded, so a tap acts in the same task: two painted frames later anything it opened would be visible.
+      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      assert.equal(await profile.count(), 1, "the tap opened nothing");
+      const answered = page.waitForResponse((r) => r.url().endsWith("/api/v1/book/otp/send"));
+      release();
+      await answered;
+      noProblems(env);
+    } finally {
+      await env.context.close();
+    }
   });
 });
 
@@ -368,53 +446,26 @@ describe("016: salon routes only, never the personal-link routes", () => {
   });
 });
 
-describe("017: the services tab filters the masters tab", () => {
-  test("tap a service: the masters tab opens with only the masters who do it and a chip; the chip clears; a second tap clears too", async () => {
-    const env = await salonPage(browser, "wiz-flt-0001");
+describe("salon services tab: rows are read-only", () => {
+  test("a tap on a service row keeps «Послуги» open, every master stays listed, no chip or hint; «Показати всіх» still works", async () => {
+    const env = await salonPage(browser, "wiz-crowd-0001");
     try {
       const { page } = env;
       await page.click('[data-tab="2"]');
       await openAll(page, "#panel-2");
-      const tile = page.locator(`[data-filter-id="${S3.id}"]`);
-      assert.equal(await tile.getAttribute("role"), "button");
-      await tile.click();
-      await page.waitForSelector("[data-filter-chip]:not([hidden])"); // the coverage is fetched on the first tap
-      assert.equal(await page.locator('[data-tab="1"]').getAttribute("aria-selected"), "true", "jumped to «Майстри»");
-      const shown = await page.locator("[data-mgrid] .mcard:not([hidden])").evaluateAll((e) => e.map((x) => x.dataset.masterId));
-      assert.deepEqual(shown, [M2.id, M3.id]);
-      assert.equal(await text(page.locator("[data-filter-chip]")), "Послуга: Корекція брів");
-      assert.equal(await page.locator("[data-filter-chip]").isVisible(), true);
-      const box = await page.locator("[data-filter-clear]").boundingBox();
-      assert.ok(box.width >= 24 && box.height >= 24, "the × has a box");
-      await page.locator("[data-filter-clear]").click();
-      assert.equal(await page.locator("[data-mgrid] .mcard:not([hidden])").count(), 3);
-      assert.equal(await page.locator("[data-filter-chip]").isHidden(), true);
-      // select again, then clear from the services tab by tapping the same service
-      await page.click('[data-tab="2"]');
-      await tile.click();
-      await page.waitForSelector("[data-filter-chip]:not([hidden])");
-      assert.equal(await tile.getAttribute("aria-pressed"), "true");
-      await page.click('[data-tab="2"]');
-      await tile.click();
-      assert.equal(await tile.getAttribute("aria-pressed"), "false");
-      assert.equal(await page.locator("[data-mgrid] .mcard:not([hidden])").count(), 3);
-      noProblems(env);
-    } finally {
-      await env.context.close();
-    }
-  });
-  test("a service nobody performs shows «Немає майстрів для цієї послуги»", async () => {
-    const env = await salonPage(browser, "wiz-flt-0002");
-    try {
-      const { page } = env;
-      await page.click('[data-tab="2"]');
-      await openAll(page, "#panel-2");
-      await page.locator(`[data-filter-id="${S4.id}"]`).click();
-      await page.waitForSelector("[data-filter-empty]:not([hidden])");
-      assert.equal(await page.locator("[data-mgrid] .mcard:not([hidden])").count(), 0);
-      assert.equal(await text(page.locator("[data-filter-empty]")), "Немає майстрів для цієї послуги");
-      await page.locator("[data-filter-clear]").click();
-      assert.equal(await page.locator("[data-filter-empty]").isHidden(), true);
+      const tile = page.locator("#panel-2 .stile").first();
+      assert.deepEqual(await tile.evaluate((e) => [e.getAttribute("role"), e.getAttribute("tabindex"), e.getAttribute("aria-pressed"), getComputedStyle(e).cursor]), [null, null, null, "default"]);
+      await tile.locator(".info").click();
+      assert.equal(await page.locator('[data-tab="2"]').getAttribute("aria-selected"), "true");
+      assert.equal(await page.locator("[data-screen=profile]").isVisible(), true);
+      assert.equal(await page.locator("[data-filter-chip], [data-filter-empty], [data-filter-hint]").count(), 0);
+      // The removed filter's own words, wherever they might come back (text, tooltip or accessible name).
+      assert.doesNotMatch(await page.content(), /Показати майстрів, які надають|Немає майстрів для цієї послуги|Скинути фільтр/);
+      await page.click('[data-tab="1"]');
+      assert.equal(await page.locator(".mgrid .mcard[hidden]").count(), 0);
+      assert.equal(await page.locator("#mrest").isHidden(), true, "8 masters: the cap starts armed");
+      await page.locator("#showall").click();
+      assert.equal(await page.locator(".mgrid .mcard:visible").count(), 8);
       noProblems(env);
     } finally {
       await env.context.close();
@@ -423,58 +474,6 @@ describe("017: the services tab filters the masters tab", () => {
 });
 
 describe("QA 016/017: gaps closed", () => {
-  test("017: a filtered set is shown whole (even past the cap of 6); clearing re-arms the «Показати всіх» collapse", async () => {
-    const env = await salonPage(browser, "wiz-crowd-0001");
-    try {
-      const { page } = env;
-      await page.click('[data-tab="1"]');
-      assert.equal(await page.locator("#showall").isVisible(), true, "8 masters: the cap starts armed");
-      assert.equal(await page.locator("#mrest").isHidden(), true);
-      await page.click('[data-tab="2"]');
-      await openAll(page, "#panel-2");
-      await page.locator(`[data-filter-id="${S4.id}"]`).click();
-      await page.waitForSelector("[data-filter-chip]:not([hidden])");
-      const shown = await page.locator("[data-mgrid] .mcard:not([hidden])").evaluateAll((e) => e.map((x) => x.dataset.masterId));
-      assert.deepEqual(shown, [wizMasterId(8)], "only the 8th master, who sits behind the cap");
-      assert.equal(await page.locator("#mrest").isVisible(), true, "the collapsed part is opened for a filtered set");
-      assert.equal(await page.locator("#showall").isHidden(), true);
-      await page.locator("[data-filter-clear]").click();
-      assert.equal(await page.locator("#mrest").isHidden(), true, "cleared: the cap is armed again");
-      assert.equal(await page.locator("#showall").isVisible(), true);
-      assert.equal(await page.locator("[data-mgrid] .mcard:not([hidden]):visible").count(), 6, "only the first six cards are visible again");
-      noProblems(env);
-    } finally {
-      await env.context.close();
-    }
-  });
-  test("017: the tiles work by keyboard (Enter and Space) and the × has a 48 px hit area", async () => {
-    const env = await salonPage(browser, "wiz-key-0001");
-    try {
-      const { page } = env;
-      await page.click('[data-tab="2"]');
-      await openAll(page, "#panel-2");
-      const tile = page.locator(`[data-filter-id="${S1.id}"]`);
-      assert.equal(await tile.getAttribute("tabindex"), "0");
-      await tile.focus();
-      await page.keyboard.press("Enter");
-      await page.waitForSelector("[data-filter-chip]:not([hidden])");
-      assert.deepEqual(await page.locator("[data-mgrid] .mcard:not([hidden])").evaluateAll((e) => e.map((x) => x.dataset.masterId)), [M1.id, M2.id]);
-      // the 24 px disc has a 48 px hit area (a ::after): a point 22 px beside its centre still lands on the button
-      const box = await page.locator("[data-filter-clear]").boundingBox();
-      const hit = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-filter-clear]") !== null, [box.x + box.width / 2 + 22, box.y + box.height / 2]);
-      assert.equal(hit, true, "22 px off the centre is still the ×");
-      const miss = await page.evaluate(([x, y]) => document.elementFromPoint(x, y)?.closest("[data-filter-clear]") !== null, [box.x + box.width / 2 + 30, box.y + box.height / 2]);
-      assert.equal(miss, false, "30 px off the centre is outside the 48 px area");
-      await page.click('[data-tab="2"]');
-      await tile.focus();
-      await page.keyboard.press(" ");
-      assert.equal(await tile.getAttribute("aria-pressed"), "false", "Space on the active tile clears it");
-      assert.equal(await page.locator("[data-mgrid] .mcard:not([hidden])").count(), 3);
-      noProblems(env);
-    } finally {
-      await env.context.close();
-    }
-  });
   test("016: each confirm card has its own comment capped at 500 (no counter any more)", async () => {
     const env = await salonPage(browser, "wiz-cmt-0001");
     try {
@@ -689,15 +688,16 @@ describe("audit cycle 1: a lost answer, a frozen identity, a lean page", () => {
       await env.context.close();
     }
   });
-  test("a service name with «$&» reaches the filter chip verbatim", async () => {
+  test("a service name with «$&» reaches the row button and the plan verbatim", async () => {
     const env = await salonPage(browser, "wiz-dollar-0001");
     try {
       const { page } = env;
       await page.click('[data-tab="2"]');
       await openAll(page, "#panel-2");
-      await page.locator(`[data-filter-id="${S3.id}"]`).click();
-      await page.waitForSelector("[data-filter-chip]:not([hidden])");
-      assert.equal(await text(page.locator("[data-filter-chip]")), "Послуга: Брови $& тест");
+      await page.getByRole("button", { name: uk.book.master.bookService.replace("{service}", () => "Брови $& тест"), exact: true }).click();
+      await page.waitForSelector("[data-screen=masters]:not([hidden])");
+      await toggleMaster(page, M2);
+      assert.match(await text(page.locator("#plan")), /Брови \$& тест/);
       noProblems(env);
     } finally {
       await env.context.close();

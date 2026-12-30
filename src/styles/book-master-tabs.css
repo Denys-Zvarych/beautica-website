@@ -1,5 +1,62 @@
-/* ---------- Four tabs of the master link page (phase 090, D3). Imported by MasterProfile.astro only: book.css is also in the salon page. ----------
-   Its labels have no ellipsis, so they must not wrap either (the wrapping of the tabs themselves is in book.css). */
-.tabs.fit .t-sub11 {
-  white-space: nowrap;
+/* ---------- Master link page only (phase 090): stat links, the scroll margin under its sticky top bar, the salon name line.
+   Imported by MasterProfile.astro only: book.css is also in the salon page. ---------- */
+/* Stat tiles are links to their tab (MAS-09). The same tile at rest; the shadow moves to a pseudo-element so pressing can fade it (as .nib). */
+a.stat {
+  position: relative;
+  isolation: isolate;
+  box-shadow: none;
+  text-decoration: none;
+  transition: transform var(--vt-dur-fast) var(--vt-ease);
+}
+a.stat::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  box-shadow: var(--vt-shadow-extruded-small);
+  pointer-events: none;
+  transition: opacity var(--vt-dur-fast) var(--vt-ease);
+}
+/* The shared lift; before :active so that pressing still wins. */
+@media (hover: hover) {
+  a.stat:hover {
+    transform: translateY(calc(var(--vt-lift) * -1));
+  }
+}
+a.stat:focus-visible {
+  transform: translateY(calc(var(--vt-lift) * -1));
+}
+a.stat:active {
+  transform: scale(0.97);
+}
+a.stat:active::before {
+  opacity: 0;
+}
+a.stat:focus-visible {
+  outline: medium solid var(--vt-color-accent-deep);
+  outline-offset: var(--vt-app-line-2);
+}
+/* A jump to the tabs or a panel stops below the sticky top bar. */
+.tabs,
+.tabpanel {
+  scroll-margin-top: calc(var(--vt-space-md) + var(--vt-touch-min) + var(--vt-space-sm));
+}
+
+/* ---------- SalonAffiliationLine (VelvetText.favAffiliation): the hero card of a salon master ---------- */
+.salon-line {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--vt-space-xs) + var(--vt-app-hair));
+  min-width: 0;
+  color: var(--vt-color-accent-deep);
+  font: var(--vt-fw-body-strong) var(--vt-fs-body) / 1.3 var(--vt-font-body);
+  --icon-size: var(--vt-app-icon-15);
+  --icon-gap: 0;
+}
+/* 48 px tap box without moving anything: the extra height is given back as negative margins. */
+.salon-link {
+  position: relative;
+  min-height: var(--vt-touch-min);
+  margin-block: calc((var(--vt-fs-body) * 1.3 - var(--vt-touch-min)) / 2);
 }

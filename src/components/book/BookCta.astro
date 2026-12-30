@@ -1,0 +1,16 @@
+---
+// The bottom booking button of a link page: holds only what scripts/booking/main.ts relies on. The shelf around it and the
+// no-script fallback differ per page and stay in the profiles.
+import CtaButton from "../CtaButton.astro";
+import { t } from "../../i18n/t";
+import type { ComponentProps } from "astro/types";
+interface Props {
+  label: string;
+  icon: ComponentProps<typeof CtaButton>["icon"];
+}
+const { label, icon } = Astro.props;
+---
+
+<div class="js-only" hidden data-book-cta data-error={t("book.notice.unavailable.text")}>
+  <CtaButton type="button" id="book-cta" icon={icon}>{label}</CtaButton>
+</div>

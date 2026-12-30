@@ -1,4 +1,4 @@
-// What the salon wizard and the services-tab filter need and the salon page does not carry (phases 016/017): the salon info with its
+// What the salon wizard needs and the salon page does not carry (phase 016): the salon info with its
 // service coverage (GET /book/s/{slug}/info, backend 391) and the wizard's steps (the static fragment /book-steps/salon). Each is fetched
 // once, on the visitor's first sign of intent, and shared by whoever asks next.
 import { parseSalonInfo, pinSalonPhotos, type SalonInfo } from "../../lib/booking/types";
@@ -9,7 +9,7 @@ let steps: Promise<string | null> | undefined;
 /** The pinned image origins the page rendered into `data-img-origins` (imgOriginsFor, space separated); none = every photo is dropped. */
 export const imgOriginsOf = (root: HTMLElement): string[] => (root.dataset.imgOrigins ?? "").split(" ").filter(Boolean);
 
-/** The salon info incl. `serviceCoverage`; null on any failure (the wizard shows its error, the filter stays off). Photos are pinned to `allowed` like the SSR page. */
+/** The salon info incl. `serviceCoverage`; null on any failure (the wizard shows its error). Photos are pinned to `allowed` like the SSR page. */
 export function loadSalonInfo(api: string, slug: string, allowed: readonly string[] = []): Promise<SalonInfo | null> {
   info ??= (async () => {
     try {

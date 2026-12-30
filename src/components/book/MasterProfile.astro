@@ -3,24 +3,26 @@
 // first HTML; the script turns them into tabs), sticky booking button. Everything indexable is server-rendered.
 import NeuCard from "../NeuCard.astro";
 import NeuInset from "../NeuInset.astro";
-import CtaButton from "../CtaButton.astro";
 import Icon from "../Icon.astro";
 import BookTopBar from "./BookTopBar.astro";
-import ServiceTile from "./ServiceTile.astro";
-import CategoryGroup from "./CategoryGroup.astro";
+import ServiceList from "./ServiceList.astro";
+import ProfileTabs from "./ProfileTabs.astro";
+import AddressBlock from "./AddressBlock.astro";
+import BookCta from "./BookCta.astro";
 import type { CategoryIcons } from "../../lib/categoryIcon";
 import ReviewsSection from "./ReviewsSection.astro";
 import PortfolioRow from "./PortfolioRow.astro";
 import { t } from "../../i18n/t";
-import { formatDuration, formatPriceFrom, formatRating, groupByCategory, streetLine, type ReviewSort } from "../../lib/booking/format";
+import { isValidSlug } from "../../lib/booking/slug";
+import { formatPriceFrom, formatRating, groupByCategory, addressLine, type ReviewSort } from "../../lib/booking/format";
+import { panelProps } from "../../lib/booking/profileTabs";
 import type { MasterInfo, ReviewItem } from "../../lib/booking/types";
-import { serviceNameHints } from "../../lib/booking/serviceHint.ts";
 import "../../styles/book-row-button.css"; // phase 088: the service-row button exists on this page only
-import "../../styles/book-master-tabs.css"; // phase 090: four labels on the master page only
+import "../../styles/book-master-tabs.css"; // phase 090: master page only (four tabs, stat links, salon name line)
 
 // Phase 090: this order is the tab order; it gives each tab its label, panel id and data-panel.
 const TABS = ["about", "portfolio", "services", "reviews"] as const;
-const panel = (k: (typeof TABS)[number]) => ({ id: `panel-${TABS.indexOf(k)}`, "data-panel": TABS.indexOf(k) });
+const panel = (k: (typeof TABS)[number]) => panelProps(TABS, k);
 
 interface Props {
   info: MasterInfo;
@@ -30,20 +32,28 @@ interface Props {
   sort: ReviewSort;
   /** The reviews of the first view (latestReviews, or page 0 of the chosen sort). */
   reviews: ReviewItem[];
+  /** Ids of the services that get a button (lib/booking/bookable.ts). */
+  bookable: Set<string>;
 }
-const { info, icons, apiOrigin, sort, reviews } = Astro.props;
-// Independent masters have a street (the app's rule): "Київ, вул. Хрещатик, 22", else the city only.
-const location = [info.city ?? info.region, streetLine(info.street, info.buildingNo)].filter(Boolean).join(", ") || null;
-const groups = groupByCategory(info.services, info.categories, t("book.master.otherServices"));
-const hints = serviceNameHints(info.services);
+const { info, icons, apiOrigin, sort, reviews, bookable } = Astro.props;
+// "Київ, вул. Хрещатик, 22", as far as the parts are known. The region never renders (LOC-18, as the app).
+const location = addressLine(info.city, info.street, info.buildingNo);
+const groups = groupByCategory(info.services, info.categories, t("book.master.otherServices")).map((g) => ({ name: g.name, key: g.key, services: g.items.map((s) => ({ ...s, price: formatPriceFrom(s.priceFrom) })) }));
 const cut = info.avgRating === null ? 100 : Math.max(0, Math.min(100, (1 - info.avgRating / 5) * 100));
 // The app always renders the chip: the professional title, else the role label (masterRoleLabel).
 const roleLabel = info.professionalTitle?.trim() || t(info.salon ? "book.strip.roleSalonMaster" : "book.strip.roleIndependent");
-const canBook = info.bookable && info.services.length > 0;
+const canBook = bookable.size > 0;
+const salonName = info.salon?.name.trim();
+// Only a well-formed slug becomes a link (back button and name line); otherwise the salon has no page to go to.
+const salonSlug = info.salon?.bookingSlug;
+const salonHref = isValidSlug(salonSlug) ? `/book/s/${salonSlug}` : undefined;
+// The stat tiles open a tab (app, MAS-09). Real links to the panels, so they work without script (tabs.ts upgrades them).
+const statLink = (tab: (typeof TABS)[number], value: string | number, label: string) => ({ href: `#${panel(tab).id}`, "data-stat-tab": true, "aria-label": t("book.master.statTab", { value, label, tab: t(`book.master.tabs.${tab}`) }) });
 ---
 
 <section class="screen" data-screen="profile">
-  <BookTopBar title={t("book.master.topbar")} noBack />
+  {/* A salon master gets a way up to the salon page, also on a direct visit; everyone else has nothing to go back to. */}
+  <BookTopBar title={t("book.master.topbar")} href={salonHref} noBack={!salonHref} backLabel={t("book.master.backToSalon")} />
   <div class="body">
     <div class="scroll">
       <NeuCard emphasis pad="md" class="clip">
@@ -59,52 +69,46 @@ const canBook = info.bookable && info.services.length > 0;
               <span class="t-fb deep min0">{roleLabel}</span>
             </NeuInset>
             {
-              location && (
+              salonName && (
                 <>
-                  <div class="g-xs"></div>
-                  <span class="meta-line"><Icon name="location-on" /><span class="t-fb muted">{location}</span></span>
-                  {info.locationNote && <span class="t-fb muted addr-note">{info.locationNote}</span>}
+                  <div class="g-xs" />
+                  {salonHref ? (
+                    <a class="salon-line salon-link" href={salonHref}><Icon name="storefront" /><span class="vt-u ellipsis">{salonName}</span></a>
+                  ) : (
+                    <span class="salon-line"><Icon name="storefront" /><span class="ellipsis">{salonName}</span></span>
+                  )}
                 </>
               )
             }
+            <AddressBlock address={location} note={info.locationNote} />
           </div>
         </div>
       </NeuCard>
 
       <div class="g-xl"></div>
       <div class="stats">
-        <div class="stat">
+        <a class="stat" {...statLink("reviews", formatRating(info.avgRating), t("book.master.stats.rating"))}>
           <span class="rstar" aria-hidden="true">
             <span class="base"><Icon name="star-outline" /></span>
             <span class="fill" style={`--cut: ${cut.toFixed(1)}%`}><Icon name="star-outline" /></span>
           </span>
           <span class="t-stat">{formatRating(info.avgRating)}</span>
           <span class="t-stat-cap">{t("book.master.stats.rating")}</span>
-        </div>
-        <div class="stat">
+        </a>
+        <a class="stat" {...statLink("services", info.services.length, t("book.master.stats.services"))}>
           <Icon name="design-services" />
           <span class="t-stat">{info.services.length}</span>
           <span class="t-stat-cap">{t("book.master.stats.services")}</span>
-        </div>
-        <div class="stat">
+        </a>
+        <a class="stat" {...statLink("reviews", info.reviewCount, t("book.master.stats.reviews"))}>
           <Icon name="reviews" />
           <span class="t-stat">{info.reviewCount}</span>
           <span class="t-stat-cap">{t("book.master.stats.reviews")}</span>
-        </div>
+        </a>
       </div>
 
       <div class="g-lg"></div>
-      {/* Anchor links without script (jump to the section); the script upgrades them to ARIA tabs. Always rendered: no layout shift. */}
-      <nav class="tabs fit" data-tabs aria-label={t("book.master.tabsLabel")}>
-        {
-          TABS.map((k, i) => (
-            <a class="tab" href={`#panel-${i}`} data-tab={i} aria-current={i === 0 ? "true" : undefined}>
-              <span class="t-sub11">{t(`book.master.tabs.${k}`)}</span>
-              <span class="bar"></span>
-            </a>
-          ))
-        }
-      </nav>
+      <ProfileTabs tabs={TABS.map((k) => ({ key: k, label: t(`book.master.tabs.${k}`) }))} label={t("book.master.tabsLabel")} />
       <div class="g-lg"></div>
 
       <div data-panels>
@@ -114,7 +118,7 @@ const canBook = info.bookable && info.services.length > 0;
             <h2 class="sr-only">{t("book.master.aboutLabel")}</h2>
             {
               info.bio ? (
-                <NeuInset class="bio"><p class="t-strong">{info.bio}</p></NeuInset>
+                <NeuInset class="bio"><p class="t-strong bio-text">{info.bio}</p></NeuInset>
               ) : (
                 <p class="t-fb muted muted-note">{t("book.master.noAbout")}</p>
               )
@@ -138,17 +142,7 @@ const canBook = info.bookable && info.services.length > 0;
 
         <div class="tabpanel" {...panel("services")}>
           <h2 class="sr-only">{t("book.master.servicesLabel")}</h2>
-          {
-            groups.map((g, i) => (
-              <CategoryGroup name={g.name} categoryKey={g.key || null} icons={icons} count={g.items.length} open={i === 0} wrapName>
-                {g.items.map((sv) => {
-                  const hint = hints.get(sv.id);
-                  const service = hint ? `${sv.name} · ${hint}` : sv.name;
-                  return <ServiceTile id={sv.id} name={sv.name} price={formatPriceFrom(sv.priceFrom)} duration={formatDuration(sv.durationMinutes)} hint={hint} bookLabel={canBook ? t("book.master.bookService", { service }) : undefined} />;
-                })}
-              </CategoryGroup>
-            ))
-          }
+          <ServiceList groups={groups} icons={icons} bookable={bookable} />
         </div>
 
         <div class="tabpanel" {...panel("reviews")}>
@@ -163,9 +157,7 @@ const canBook = info.bookable && info.services.length > 0;
       <div class="shelf">
         {/* <noscript>: with script the note is not rendered at all (its Latin word «JavaScript» made the browser download the whole Latin font just to be hidden a moment later). */}
         <noscript><p class="t-body centered nojs" data-nojs>{t("book.master.noJs")}</p></noscript>
-        <div class="js-only" hidden data-book-cta data-error={t("book.notice.unavailable.text")}>
-          <CtaButton type="button" id="book-cta" icon="add">{t("book.master.cta")}</CtaButton>
-        </div>
+        <BookCta label={t("book.master.cta")} icon="add" />
       </div>
     )
   }
