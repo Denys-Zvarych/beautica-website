@@ -6,7 +6,6 @@ import { serviceNameHints } from "../../lib/booking/serviceHint";
 import { addressLine, formatDuration, formatRating, pluralRecords } from "../../lib/booking/format";
 import { categoryIconFor, remoteIconFor, type CategoryIcons } from "../../lib/categoryIcon";
 import type { SalonInfo } from "../../lib/booking/types";
-import { hydrateIcons } from "./icons";
 import { cleanComment, typingComment } from "../../lib/booking/text.ts";
 import { done as doneIcon, errorOutline, person } from "../../lib/icons/materialPaths";
 import { cancelPath, cancelToken, createBooking, type BookingCreated, type Fail, type Slot, type TelegramAvailability } from "./api";
@@ -113,7 +112,8 @@ export function buildCatalogue(root: HTMLElement, info: SalonInfo): void {
     const ai = group.querySelector<HTMLElement>(".ai")!;
     const remote = remoteIconFor(g.displayName, g.category, icons);
     const bundled = categoryIconFor(g.displayName, g.category);
-    if (remote) Object.assign(ai.dataset, { remote, fallback: bundled }); // no data-src: hydrateIcons skips it, the lazy probe owns it
+    delete ai.dataset.src; // the template box carries the generic icon
+    if (remote) Object.assign(ai.dataset, { remote, fallback: bundled }); // no data-src: hydrateIcons skips it, the probe (app.ts) owns it
     else ai.dataset.src = bundled;
     const body = group.querySelector<HTMLElement>(".acc-body")!;
     for (const sv of g.services) {
@@ -131,8 +131,6 @@ export function buildCatalogue(root: HTMLElement, info: SalonInfo): void {
     }
     list.append(group);
   });
-  hydrateIcons(list);
-  if (list.querySelector(".ai[data-remote]")) void import("./icon-probe").then((m) => m.probeRemote(list));
 }
 interface Sched {
   sig: string;
