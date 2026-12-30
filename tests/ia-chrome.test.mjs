@@ -55,7 +55,7 @@ async function routeTable() {
 }
 
 describe("WEB-85 header tabs: same tab list on every page with a header", () => {
-  test("every header route renders exactly the site tabs in order, one header, no hamburger, store chip present", async () => {
+  test("every header route renders exactly the site tabs in order, one header, no button element (the burger is a <summary>), store chip present", async () => {
     for (const [path] of await routeTable()) {
       const body = await html(path);
       assert.equal((body.match(/<header class="site-header[ "]/g) ?? []).length, 1, `${path}: site header count`);
@@ -63,7 +63,7 @@ describe("WEB-85 header tabs: same tab list on every page with a header", () => 
       const nav = section(header, "nav");
       assert.match(nav, /aria-label="Основна навігація"/, `${path}: nav label`);
       assert.deepEqual(links(nav).map(({ href, label }) => ({ href, label })), EXPECTED_TABS, `${path}: tab list`);
-      assert.doesNotMatch(header, /<button/, `${path}: hamburger/button in header`);
+      assert.doesNotMatch(header, /<button/, `${path}: button element in header`);
       assert.match(header, /class="[^"]*\bhdr-btn\b[^"]*"[^>]*href="https:\/\/play\.google\.com\/store\/apps\/details\?id=com\.beautica\.app"/, `${path}: store button`);
       assert.doesNotMatch(header, /hdr-cta/, `${path}: old a.hdr-cta is gone`);
     }
