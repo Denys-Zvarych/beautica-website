@@ -33,12 +33,16 @@ export function initTabs(): void {
     });
   });
   panels.forEach((p) => p.setAttribute("role", "tabpanel"));
-  // Other in-page links to a panel (the salon's «Записатись на послугу» opens the masters tab).
+  // Other in-page links to a panel: the salon's «Записатись на послугу» opens the masters tab from the top of the page; a master's
+  // stat tile (data-stat-tab) brings the tab bar and the opened panel into view and moves focus to that tab.
   document.querySelectorAll<HTMLAnchorElement>('a[href^="#panel-"]:not([data-tab])').forEach((a) =>
     a.addEventListener("click", (e) => {
       e.preventDefault();
-      select(Number(a.getAttribute("href")!.slice(7)), true);
-      window.scrollTo({ top: 0 });
+      const i = Number(a.getAttribute("href")!.slice(7));
+      select(i, true);
+      if (!a.hasAttribute("data-stat-tab")) return window.scrollTo({ top: 0 });
+      bar.scrollIntoView({ block: "start" });
+      tabs[i]!.focus({ preventScroll: true });
     }),
   );
   select(0, false);

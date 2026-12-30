@@ -132,3 +132,17 @@ label.stile {
 .stile .why[hidden] {
   display: none;
 }
+
+/* The clock of every service row is one empty box (Icon `mask`) over one cached file (lib/icons/materialPaths.ts `schedule`, a test keeps them
+   equal). */
+.icon[data-glyph="schedule"] {
+  background-color: currentColor;
+  -webkit-mask: url("../assets/icons/schedule.svg?no-inline") center / contain no-repeat;
+  mask: url("../assets/icons/schedule.svg?no-inline") center / contain no-repeat;
+}
+@media (forced-colors: active) {
+  .icon[data-glyph="schedule"] {
+    forced-color-adjust: none;
+    background-color: CanvasText;
+  }
+}

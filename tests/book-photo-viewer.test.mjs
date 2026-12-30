@@ -1,4 +1,4 @@
-// Phase 091: the full-screen photo viewer of the master link page, with real touch events (CDP), and its history with 089.
+// Phase 091: the full-screen photo viewer of both link-page profiles (core cases run on each), with real touch events (CDP), and its history with 089.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { launch } from "./helpers/browser.mjs";
@@ -18,7 +18,7 @@ const position = (n, total = 3) => copy.photoPosition.replace("{n}", n).replace(
 const VIEWER_FILE = /\/_astro\/photo-viewer\.[^/]+\.js$/;
 
 async function withPage(opts, fn, slug = "oksana-ab12") {
-  const env = await bookPage(browser, slug, { hasTouch: true, ...opts });
+  const env = await bookPage(browser, slug, { hasTouch: true, path: slug.startsWith("/") ? slug : undefined, ...opts });
   try {
     await fn(env);
     assert.deepEqual(env.problems, []);
@@ -27,7 +27,13 @@ async function withPage(opts, fn, slug = "oksana-ab12") {
   }
 }
 const portfolioTab = (page) => page.getByRole("tab", { name: copy.tabs.portfolio, exact: true }).click();
-const shot = (page, i) => page.locator(`${PANEL} a`).nth(i);
+const shot = (page, i) => page.locator("[data-prow] a").nth(i);
+/** The two pages with the row. `many` = a page whose row holds at least four photos (for the swipe case). */
+const SALON = "/book/s/lavanda-1111";
+const PAGES = [
+  { name: "master", slug: "oksana-ab12", total: 3, many: "rail-8888", manyTotal: 12, label: copy.portfolioRail, tab: portfolioTab },
+  { name: "salon", slug: SALON, total: 4, many: SALON, manyTotal: 4, label: uk.book.salon.portfolio, tab: (page) => page.getByRole("tab", { name: uk.book.salon.tabs.about, exact: true }).click() },
+];
 const dialog = (page) => page.locator("dialog[data-pv]");
 const count = (page) => page.locator("[data-pv-count]").innerText();
 const isOpen = (page) => dialog(page).evaluate((d) => d.open);
@@ -50,7 +56,7 @@ const snapshot = (page) =>
 /** Loads app.ts the way a guest does (intent on the book button). */
 const loadBooking = async (page) => {
   const loaded = page.waitForResponse((r) => /\/_astro\/app\./.test(r.url()));
-  await page.locator("#book-cta").dispatchEvent("pointerenter");
+  await page.locator("#book-cta").dispatchEvent("pointerover");
   await loaded;
   await page.waitForTimeout(200);
 };
@@ -101,30 +107,31 @@ const look = (page) =>
 const near = (a, b, eps = 0.02) => assert.ok(Math.abs(a - b) <= eps, `${a} is not ${b}`);
 
 describe("photo viewer", () => {
-  test("1: a tap on the second photo: «2 / 3», its text, focus on close, same address, page behind inert", async () => {
+  for (const p of PAGES) test(`1: ${p.name}: a tap on the second photo: counter, its text, focus on close, same address, page behind inert`, async () => {
     await withPage({}, async ({ page }) => {
-      await portfolioTab(page);
+      await p.tab(page);
+      const url = page.url();
       const before = await page.evaluate(() => history.length);
       await openPhoto(page, 1);
-      assert.equal(await count(page), "2 / 3");
-      assert.equal(await page.getByRole("img", { name: position(2) }).isVisible(), true);
-      assert.equal(await page.getByRole("dialog", { name: copy.portfolioRail }).count(), 1);
+      assert.equal(await count(page), `2 / ${p.total}`);
+      assert.equal(await page.getByRole("img", { name: position(2, p.total) }).isVisible(), true);
+      assert.equal(await page.getByRole("dialog", { name: p.label }).count(), 1);
       const close = page.getByRole("button", { name: copy.photoClose });
       assert.equal(await close.evaluate((e) => e === document.activeElement), true);
       const box = await close.boundingBox();
       assert.deepEqual([box.width, box.height], [48, 48]);
       assert.equal(await close.locator("svg").evaluate((s) => s.getBoundingClientRect().width > 0), true, "the close icon has a box");
-      assert.equal(page.url(), URL_);
+      assert.equal(page.url(), url);
       assert.equal(await page.evaluate(() => history.length), before + 1);
       assert.equal(await page.evaluate(() => (document.querySelector("#book-cta").focus(), document.activeElement.id)), "", "page behind is inert");
-    });
+    }, p.slug);
   });
 
-  for (const script of ["before", "after"]) {
+  for (const p of PAGES) for (const script of ["before", "after"]) {
     for (const how of ["close button", "Esc", "browser Back"]) {
-      test(`2: ${how}, ${script} the booking script: closed, focus, tab, scroll position and state kept`, async () => {
+      test(`2: ${p.name}: ${how}, ${script} the booking script: closed, focus, tab, scroll position and state kept`, async () => {
         await withPage({ height: 420 }, async ({ page }) => {
-          await portfolioTab(page);
+          await p.tab(page);
           if (script === "after") await loadBooking(page);
           await shot(page, 1).scrollIntoViewIfNeeded();
           await page.evaluate(() => scrollBy(0, 40));
@@ -140,7 +147,7 @@ describe("photo viewer", () => {
           assert.deepEqual(await snapshot(page), { ...was, focus: 1 });
           // the next Back is the page's own again: nothing of the viewer is left in the way
           assert.equal(await page.locator("[data-screen=profile]").isVisible(), true);
-        });
+        }, p.slug);
       });
     }
   }
@@ -170,31 +177,32 @@ describe("photo viewer", () => {
     });
   });
 
-  test("3: swipe: one photo per swipe, stops at the ends; → pages; only the shown photo ±1 have a file", async () => {
+  for (const p of PAGES) test(`3: ${p.name}: swipe: one photo per swipe, stops at the ends; → pages; only the shown photo ±1 have a file`, async () => {
+    const n = p.manyTotal;
     await withPage({}, async ({ page }) => {
-      await portfolioTab(page);
+      await p.tab(page);
       await openPhoto(page, 0);
       const t = await touch(page);
       const withSrc = () => page.locator(".pv-slide img").evaluateAll((els) => els.flatMap((e, i) => (e.hasAttribute("src") ? [i] : [])));
       assert.deepEqual(await withSrc(), [0, 1]);
       await t.swipeRight();
       assert.equal(await isOpen(page), true, "a swipe past the first photo is not the browser's Back");
-      assert.equal(await count(page), "1 / 12");
+      assert.equal(await count(page), `1 / ${n}`);
       await t.swipeLeft();
-      assert.equal(await count(page), "2 / 12");
+      assert.equal(await count(page), `2 / ${n}`);
       await t.swipeLeft();
-      assert.equal(await count(page), "3 / 12");
+      assert.equal(await count(page), `3 / ${n}`);
       assert.deepEqual(await withSrc(), [1, 2, 3]);
       await page.locator("[data-pv-strip]").focus();
       await page.keyboard.press("ArrowRight");
-      await page.waitForFunction(() => document.querySelector("[data-pv-count]").textContent === "4 / 12");
+      await page.waitForFunction(() => document.querySelector("[data-pv-count]").textContent.startsWith("4 / "));
       await page.keyboard.press("Escape");
-      await openPhoto(page, 11);
-      assert.equal(await count(page), "12 / 12");
-      assert.deepEqual(await withSrc(), [10, 11]);
+      await openPhoto(page, n - 1);
+      assert.equal(await count(page), `${n} / ${n}`);
+      assert.deepEqual(await withSrc(), [n - 2, n - 1]);
       await t.swipeLeft();
-      assert.equal(await count(page), "12 / 12");
-    }, "rail-8888");
+      assert.equal(await count(page), `${n} / ${n}`);
+    }, p.many);
   });
 
   test("4: pinch between 1 and 4, zoomed a swipe moves the photo and never pages, another photo is 1 again; double tap 2 then 1", async () => {
@@ -292,6 +300,61 @@ describe("photo viewer", () => {
     }
   });
 
+  test("5: after a failed open (the photo opened as a file) the next tap tries the viewer again, without a reload", async () => {
+    const env = await bookPage(browser, "oksana-ab12", { hasTouch: true });
+    try {
+      const { page, context } = env;
+      // The styles fail, not the script: a browser may remember a failed import() for the life of the page.
+      const VIEWER_STYLES = /\/_astro\/book-viewer\.[^/]+\.css$/;
+      await context.route(VIEWER_STYLES, (route) => route.abort("failed"));
+      // The guest stays on the page, as coming Back to a page the browser kept alive does: the link's own action is counted and stopped
+      // (after the row's handler, so only a click the script let through as a link is seen).
+      await page.evaluate(() => {
+        window.__asFile = 0;
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest("[data-prow] a") || e.defaultPrevented) return;
+          window.__asFile++;
+          e.preventDefault();
+        });
+      });
+      const asFile = () => page.evaluate(() => window.__asFile);
+      await portfolioTab(page);
+      await shot(page, 1).click();
+      await page.waitForFunction(() => window.__asFile === 1); // positive control: the link worked as a link
+      await context.unroute(VIEWER_STYLES);
+      await shot(page, 1).click();
+      await opened(page);
+      assert.equal(await count(page), "2 / 3");
+      assert.equal(await asFile(), 1);
+    } finally {
+      await env.context.close();
+    }
+  });
+
+  test("5: a viewer script that fails and is retried reuses the loaded stylesheet: one link", async () => {
+    const env = await bookPage(browser, "oksana-ab12", { hasTouch: true });
+    try {
+      const { page, context } = env;
+      await context.route(/\/_astro\/photo-viewer\.[^/]+\.js$/, (route) => route.abort("failed"));
+      await page.evaluate(() => {
+        window.__asFile = 0;
+        document.addEventListener("click", (e) => {
+          if (!e.target.closest("[data-prow] a") || e.defaultPrevented) return;
+          window.__asFile++;
+          e.preventDefault();
+        });
+      });
+      await portfolioTab(page);
+      for (const n of [1, 2, 3]) {
+        await shot(page, 1).click();
+        await page.waitForFunction((k) => window.__asFile === k, n);
+      }
+      assert.equal(await page.locator('link[rel=stylesheet][href*="book-viewer"]').count(), 1);
+    } finally {
+      await env.context.close();
+    }
+  });
+
   /** Holds every response for `pattern` until the returned function is called with "continue" or "abort". */
   const hold = async (context, pattern) => {
     let release;
@@ -363,22 +426,57 @@ describe("photo viewer", () => {
     }
   });
 
-  test("6: Forward opens it again; a reload while open lands on the profile with no dialog, and a booking starts normally", async () => {
+  for (const p of PAGES) test(`6: ${p.name}: Forward opens it again; a reload while open lands on the profile with no dialog, and a booking starts normally`, async () => {
     await withPage({}, async ({ page }) => {
-      await portfolioTab(page);
+      await p.tab(page);
       await openPhoto(page, 2);
       await page.keyboard.press("Escape");
       await page.waitForFunction(() => !history.state?.pv);
       await page.goForward();
       await opened(page);
-      assert.equal(await count(page), "3 / 3");
+      assert.equal(await count(page), `3 / ${p.total}`);
       await page.reload({ waitUntil: "load" });
       await page.waitForSelector("[data-tabs][role=tablist]", { state: "attached" });
       assert.equal(await isOpen(page), false);
       assert.equal(await page.evaluate(() => history.state), null);
       await page.click("#book-cta");
       await page.waitForSelector("[data-screen=services]:not([hidden])");
-    });
+    }, p.slug);
+  });
+
+  for (const p of PAGES) test(`6: ${p.name}: without script each photo is visible and opens its own file`, async () => {
+    await withPage({ js: false }, async ({ page }) => {
+      if (p.name === "master") await page.locator(`[data-tab='${MASTER_TAB.portfolio}']`).click();
+      const links = page.locator("[data-prow] a");
+      assert.equal(await links.count(), p.total);
+      for (const a of await links.all()) {
+        assert.equal(await a.isVisible(), true);
+        assert.equal(await a.getAttribute("href"), await a.locator("img").getAttribute("src"));
+      }
+      assert.equal(await dialog(page).isVisible(), false);
+    }, p.slug);
+  });
+
+  test("7: salon: open and close a photo, then book from a service button; Back goes «Майстри» -> «Послуги», Forward and Back never reopen the viewer", async () => {
+    await withPage({}, async ({ page }) => {
+      await openPhoto(page, 1);
+      await page.goBack();
+      await page.waitForFunction(() => !document.querySelector("dialog[data-pv]").open);
+      await page.getByRole("tab", { name: uk.book.salon.tabs.services, exact: true }).click();
+      const button = page.locator("[data-book-service]").first();
+      await button.click();
+      await page.waitForSelector("[data-screen=masters]:not([hidden])");
+      await page.goBack();
+      await page.waitForSelector("[data-screen=profile]:not([hidden])");
+      assert.equal(await isOpen(page), false);
+      assert.equal(await button.evaluate((e) => e === document.activeElement), true);
+      assert.equal(await page.evaluate(() => history.state), null);
+      await page.goForward();
+      await page.waitForSelector("[data-screen=masters]:not([hidden])");
+      await page.goBack();
+      await page.waitForSelector("[data-screen=profile]:not([hidden])");
+      assert.equal(await isOpen(page), false);
+    }, SALON);
   });
 
   test("7: with 089: viewer, close, book from a service row, choose a time, Back to the profile; then the viewer again and Back", async () => {

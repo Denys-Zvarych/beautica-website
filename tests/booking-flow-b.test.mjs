@@ -322,6 +322,13 @@ describe("parity with the app: category accordions, comment, address (backend 38
       const recap = await text(page.locator("#confirm-card"));
       assert.ok(recap.includes("Салон «Лаванда»") && recap.includes("Місто Київ") && !recap.includes("Адреса"), recap);
     });
+    // No city: the street alone, never the oblast, and no «Місто» row (GST-130).
+    await withPage("streetonly-5959", {}, async ({ page }) => {
+      await driveTo(page, "confirm", { contact: { name: "БезМіста" } });
+      const recap = await text(page.locator("#confirm-card"));
+      assert.ok(recap.includes("Адреса вул. Хрещатик, 22"), recap);
+      assert.ok(!recap.includes("область") && !recap.includes("Місто"), recap);
+    });
   });
 });
 

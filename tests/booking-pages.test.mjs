@@ -2,10 +2,10 @@
 // States, first-HTML content (no JS), SEO + JSON-LD, headers, edge cache, forwarded headers, no leaks, rendering at 360/768/1280.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { rawRequest, requireBase, freshIp, BASE, MOCK_API } from "./helpers/env.mjs";
+import { rawRequest, requireBase, freshIp, BASE, MOCK_API, uk } from "./helpers/env.mjs";
 import { launch } from "./helpers/browser.mjs";
 import { bookPage, mockLog, logMark, callsTo, shot, MASTER_TAB } from "./helpers/book.mjs";
-import { EVIL, ICON_REMOTE, ICON_EVIL } from "./helpers/mock-api.mjs";
+import { EVIL, ICON_REMOTE, ICON_EVIL, LONG_NOTE } from "./helpers/mock-api.mjs";
 import { visibleBox } from "./helpers/browser.mjs";
 import { PRIVACY_POLICY_VERSION } from "../src/config/legal.mjs";
 const text = (loc) => loc.innerText().then((s) => s.replace(/\s+/g, " ").trim());
@@ -271,8 +271,9 @@ describe("salon page: category icons in the first HTML (phase 035)", async () =>
 describe("salon hero card: rating line, address rule, note, image preconnect, cover <img>", async () => {
   const page = async (slug) => (await get(`/book/s/${slug}`)).body;
   const ratingLine = (html) => strip(html.match(/<div class="ratingline">[\s\S]*?<\/div>/)?.[0] ?? "").replace(/\s*·/, " ·");
-  const addrLines = (html) => [...html.matchAll(/<span class="addr-l">([^<]*)<\/span>/g)].map((m) => decode(m[1]));
-  const heroNote = (html) => html.match(/<p class="[^"]*\bhero-note\b[^"]*">([^<]*)<\/p>/)?.[1];
+  // One pair of helpers for both pages: the hero card's address and note (AddressBlock).
+  const addrLines = (html) => [...html.split("<template")[0].matchAll(/<span class="addr-text[^"]*">([^<]*)<\/span>/g)].map((m) => decode(m[1]));
+  const heroNote = (html) => html.split("<template")[0].match(/<span class="addr-note[^"]*">([^<]*)<\/span>/)?.[1];
   const aboutPanel = (html) => html.match(/id="panel-0"[\s\S]*?id="panel-1"/)[0];
   const preconnects = (html) => [...html.matchAll(/<link rel="preconnect"[^>]*>/g)].map((m) => m[0]);
   const imageHref = (html) => preconnects(html).filter((l) => !/crossorigin/.test(l)).map((l) => l.match(/href="([^"]*)"/)[1]);
@@ -289,16 +290,25 @@ describe("salon hero card: rating line, address rule, note, image preconnect, co
     assert.equal(ratingLine(await page("salonrc5-7025")), "4.8 · 5 відгуків");
     assert.equal(ratingLine(await page("salonrc11-7031")), "4.8 · 11 відгуків");
   });
-  test("street present: only the street line, the city is not shown", async () => {
-    assert.deepEqual(addrLines(await page("lavanda-1111")), ["вул. Хрещатик, 22"]);
+  test("the hero address is one line «місто, вулиця, будинок» (LOC-18); the region never shows", async () => {
+    assert.deepEqual(addrLines(await page("lavanda-1111")), ["Київ, вул. Хрещатик, 22"]);
   });
-  test("no street: a city-only line", async () => {
+  test("no street: the city alone; no city: the street alone", async () => {
     assert.deepEqual(addrLines(await page("salonnew-7001")), ["Львів"]);
+    assert.deepEqual(addrLines(await page("salonstreet-7003")), ["вул. Хрещатик, 22"]);
   });
   test("neither street nor city: no address row at all", async () => {
     const h = await page("salonbare-7002");
     assert.equal(h.includes('class="addr-line"'), false);
     assert.deepEqual(addrLines(h), []);
+  });
+  test("the master hero card puts the address together the same way, for an independent and a salon master", async () => {
+    const line = async (slug) => addrLines((await get(`/book/${slug}`)).body)[0] ?? null;
+    assert.equal(await line("oksana-ab12"), "Київ, вул. Хрещатик, 22");
+    assert.equal(await line("salonstreet-5858"), "Київ, вул. Хрещатик, 22");
+    assert.equal(await line("salonmaster-5555"), "Київ");
+    assert.equal(await line("streetonly-5959"), "вул. Хрещатик, 22");
+    assert.equal(await line("sparse-0001"), null);
   });
   test("locationNote is on the hero card and not in the About tab", async () => {
     const h = await page("lavanda-1111");
@@ -306,9 +316,9 @@ describe("salon hero card: rating line, address rule, note, image preconnect, co
     assert.equal(aboutPanel(h).includes("Вхід з двору"), false);
     assert.equal(heroNote(await page("salonnew-7001")), "Вхід з двору");
   });
-  test("no locationNote: no .hero-note element", async () => {
+  test("no locationNote: no .addr-note element", async () => {
     assert.equal(heroNote(await page("salonbare-7002")), undefined);
-    assert.equal(/<p[^>]*hero-note/.test(await page("salonbare-7002")), false);
+    assert.equal((await page("salonbare-7002")).includes('class="addr-note'), false);
   });
   test("preconnect to the cover image origin: plain (no crossorigin), next to the crossorigin API preconnect", async () => {
     const h = await page("lavanda-1111");
@@ -398,6 +408,94 @@ describe("site wiring", () => {
   });
   test("the app's icons are served as assets", async () => {
     for (const p of ["/icons/star.svg", "/icons/category_nail_service.svg"]) assert.equal((await get(p)).status, 200, p);
+  });
+});
+
+describe("phase 101: address, note and oblast on both link pages (GST-130)", () => {
+  for (const [name, path] of [["master", "/book/longaddr-1010"], ["salon", "/book/s/salonlong-7101"]]) {
+    test(`${name} @320: the whole address and note are visible, the pin stands on the first line`, async () => {
+      const env = await bookPage(browser, null, { width: 320, path });
+      try {
+        const m = await env.page.evaluate(() => {
+          const lines = (el) => { const r = document.createRange(); r.selectNodeContents(el); return [...r.getClientRects()]; };
+          const addr = document.querySelector(".addr-text");
+          const note = document.querySelector(".addr-note");
+          const card = addr.closest(".neu-card").getBoundingClientRect();
+          const pin = document.querySelector(".addr-line .icon").getBoundingClientRect();
+          return {
+            cut: [addr, note].filter((e) => e.scrollHeight > e.clientHeight + 1 || e.scrollWidth > e.clientWidth || getComputedStyle(e).webkitLineClamp !== "none" || lines(e).some((r) => r.bottom > card.bottom || r.right > card.right)).map((e) => e.className),
+            addrLines: lines(addr).length,
+            pinOff: (pin.top + pin.bottom) / 2 - (lines(addr)[0].top + lines(addr)[0].bottom) / 2,
+            text: note.textContent,
+            overflow: document.documentElement.scrollWidth - innerWidth,
+          };
+        });
+        assert.deepEqual(m.cut, [], "cut text");
+        assert.ok(m.addrLines > 2, `positive control: the address needs ${m.addrLines} lines`);
+        assert.ok(Math.abs(m.pinOff) <= 2, `pin is ${m.pinOff} px off the first line`);
+        assert.equal(m.text, LONG_NOTE);
+        assert.ok(m.overflow <= 0, "no horizontal scroll");
+      } finally {
+        await env.context.close();
+      }
+    });
+  }
+
+  test("a note without an address shows, on both pages", async () => {
+    for (const path of ["/book/noteonly-1011", "/book/s/salonnote-7102"]) {
+      const env = await bookPage(browser, null, { path });
+      try {
+        assert.equal(await env.page.locator(".addr-line").count(), 0, path);
+        assert.ok(await visibleBox(env.page.locator(".addr-note")), path);
+        assert.equal((await env.page.locator(".addr-note").innerText()).trim(), "Вхід з двору, 2 поверх", path);
+      } finally {
+        await env.context.close();
+      }
+    }
+  });
+
+  test("no city: no oblast in the title, data-city or the card; JSON-LD keeps addressRegion", async () => {
+    for (const path of ["/book/oblast-1012", "/book/streetonly-5959", "/book/s/salonstreet-7003"]) {
+      const h = (await get(path)).body;
+      assert.equal(meta(h, /<title>([^<]*)<\/title>/).includes("область"), false, `${path}: title`);
+      assert.equal(/data-city="([^"]*)"/.exec(h)?.[1] ?? "", "", `${path}: data-city`);
+      assert.equal(strip(h.split("<main")[1].split("<template")[0]).includes("область"), false, `${path}: page text`);
+      assert.equal(ldBlocks(h)[0].address.addressRegion, "Київська область", `${path}: JSON-LD`);
+    }
+    assert.equal(meta((await get("/book/oblast-1012")).body, /<title>([^<]*)<\/title>/), "Оксана Коваленко — Майстер");
+  });
+
+  test("a stat tile lifts on hover and on keyboard focus", async () => {
+    const env = await bookPage(browser, "oksana-ab12", { width: 1280 });
+    try {
+      const { page } = env;
+      const tile = page.locator("a.stat").first();
+      const y = () => tile.evaluate((e) => new DOMMatrix(getComputedStyle(e).transform).m42);
+      const lifted = () => page.waitForFunction(() => new DOMMatrix(getComputedStyle(document.querySelector("a.stat")).transform).m42 < 0, null, { timeout: 3000 });
+      assert.equal(await y(), 0);
+      await tile.hover();
+      await lifted();
+      await page.mouse.move(0, 0);
+      await page.waitForFunction(() => new DOMMatrix(getComputedStyle(document.querySelector("a.stat")).transform).m42 === 0);
+      await page.keyboard.press("Tab"); // a keyboard interaction, so the following focus() counts as focus-visible
+      await tile.focus();
+      await lifted();
+    } finally {
+      await env.context.close();
+    }
+  });
+});
+
+describe("salon master card: only a well-formed slug becomes a link", () => {
+  test("masterSlug «../x»: a plain card without href", async () => {
+    const h = (await get("/book/s/salonbadslug-7105")).body;
+    const card = /<(\w+) class="mcard[^"]*"[^>]*aria-label="Майстер2 [^"]*"[^>]*>/.exec(h);
+    assert.ok(card, "the card is there");
+    assert.equal(card[1], "div");
+    assert.match(card[0], /class="mcard plain"/);
+    assert.match(card[0], /role="group"/);
+    assert.equal(card[0].includes("href="), false);
+    assert.equal(h.includes("../x"), false);
   });
 });
 
@@ -555,7 +653,7 @@ describe("rendering at 360 / 768 / 1280", () => {
       }
     }
   });
-  test("a master card of the salon opens that master's page (the profile pages have no back arrow, only the title)", async () => {
+  test("a master card of the salon opens that master's page (which has a back arrow to the salon)", async () => {
     const env = await bookPage(browser, null, { path: "/book/s/lavanda-1111" });
     try {
       await env.page.getByRole("tab", { name: "Майстри" }).click();
@@ -567,12 +665,93 @@ describe("rendering at 360 / 768 / 1280", () => {
     }
     const sm = await bookPage(browser, null, { path: "/book/salonmaster-5555" });
     try {
-      assert.equal(await sm.page.locator("header.topbar .nib, header.topbar a").count(), 0, "no back arrow on the profile page");
+      assert.equal(await sm.page.locator("header.topbar a.nib").getAttribute("href"), "/book/s/lavanda-1111");
       assert.equal(await text(sm.page.locator("header.topbar .title")), "Профіль майстра");
     } finally {
       await sm.context.close();
     }
   });
+});
+
+describe("master page: the way to the salon and the stat tiles", () => {
+  const back = "header.topbar a.nib";
+  test("salon master, opened directly: the back link and the salon name line lead to the salon page", async () => {
+    const env = await bookPage(browser, "salonmaster-5555");
+    try {
+      const { page } = env;
+      const nib = page.getByRole("link", { name: uk.book.master.backToSalon, exact: true });
+      assert.equal(await nib.getAttribute("href"), "/book/s/lavanda-1111");
+      const line = page.locator(".hero-row .salon-line");
+      assert.equal(await text(line), "Салон «Лаванда»");
+      assert.equal(await line.getAttribute("href"), "/book/s/lavanda-1111");
+      assert.ok(await visibleBox(line.locator("svg")), "storefront icon");
+      const [chip, salon, addr, box] = await Promise.all([".rolechip", ".salon-line > span:last-child", ".hero-row .addr-line", ".salon-line"].map((s) => page.locator(s).boundingBox()));
+      assert.ok(chip.y + chip.height <= salon.y && salon.y + salon.height <= addr.y, "under the role chip, above the address");
+      assert.ok(box.height >= 48, `tap box ${box.height}`);
+      assert.ok((await nib.boundingBox()).height >= 48);
+      await nib.click();
+      await page.waitForURL(`${BASE}/book/s/lavanda-1111`);
+      await page.goBack();
+      await page.locator(".salon-link").click();
+      await page.waitForURL(`${BASE}/book/s/lavanda-1111`);
+    } finally {
+      await env.context.close();
+    }
+  });
+  test("independent master: no back control and no salon line", async () => {
+    const h = (await get("/book/oksana-ab12")).body.split("<template")[0]; // the booking steps have back buttons of their own
+    assert.equal(/class="nib"|class="salon-line/.test(h), false);
+  });
+  test("the salon page has no back control", async () => {
+    const h = (await get("/book/s/lavanda-1111")).body.split("<template")[0];
+    assert.match(h, /data-screen="profile"/);
+    assert.equal(/class="nib"|<header class="topbar/.test(h), false);
+  });
+  test("a salon without a link: the name is plain text and there is no back control", async () => {
+    const env = await bookPage(browser, "salonnolink-5757");
+    try {
+      assert.equal(await text(env.page.locator(".salon-line")), "Салон «Лаванда»");
+      assert.equal(await env.page.locator(".salon-line").evaluate((e) => e.tagName), "SPAN");
+      assert.equal(await env.page.locator(`header.topbar .nib, header.topbar a, a[href^="/book/s/"]`).count(), 0);
+    } finally {
+      await env.context.close();
+    }
+  });
+  test("stat tiles without script are anchors to the matching panels, with no underline", async () => {
+    const env = await bookPage(browser, "oksana-ab12", { js: false });
+    try {
+      const stats = env.page.locator("a.stat");
+      assert.deepEqual(await stats.evaluateAll((e) => e.map((a) => a.getAttribute("href"))), [MASTER_TAB.reviews, MASTER_TAB.services, MASTER_TAB.reviews].map((i) => `#panel-${i}`));
+      assert.deepEqual(await stats.evaluateAll((e) => e.map((a) => getComputedStyle(a).textDecorationLine)), ["none", "none", "none"]);
+      await stats.nth(1).click();
+      assert.ok((await env.page.url()).endsWith(`#panel-${MASTER_TAB.services}`));
+    } finally {
+      await env.context.close();
+    }
+  });
+  for (const [slug, height] of [["oksana-ab12", 800], ["salonmaster-5555", 800], ["oksana-ab12", 420]]) {
+    test(`stat tiles open their tab and keep the tab bar and panel in view (${slug}, ${height}px tall)`, async () => {
+      const env = await bookPage(browser, slug, { height });
+      try {
+        const { page } = env;
+        for (const [n, tab, key] of [[0, MASTER_TAB.reviews, "rating"], [1, MASTER_TAB.services, "services"], [2, MASTER_TAB.reviews, "reviews"]]) {
+          await page.evaluate(() => scrollTo(0, 0));
+          const stat = page.locator("a.stat").nth(n);
+          const label = await stat.getAttribute("aria-label");
+          assert.ok(label.includes(await text(stat.locator(".t-stat"))) && label.includes(uk.book.master.stats[key]) && label.includes("вкладку"), label);
+          await stat.click();
+          assert.equal(await page.locator(`[data-tab="${tab}"]`).getAttribute("aria-selected"), "true");
+          assert.equal(await page.locator(`[data-panel="${tab}"]`).isVisible(), true);
+          assert.equal(await page.evaluate(() => document.activeElement.dataset.tab), String(tab));
+          const [bar, top, panelTop] = await page.evaluate((i) => [document.querySelector(".tabs").getBoundingClientRect(), document.querySelector(".topbar").getBoundingClientRect().bottom, document.querySelector(`[data-panel="${i}"]`).getBoundingClientRect().top], tab);
+          assert.ok(bar.top >= top - 1 && bar.bottom < height, `tab bar in view: ${bar.top}..${bar.bottom}, top bar ends ${top}`);
+          assert.ok(panelTop < height, `panel starts in view: ${panelTop}`);
+        }
+      } finally {
+        await env.context.close();
+      }
+    });
+  }
 });
 
 describe("parity with the app (backend 383-385)", () => {
@@ -694,7 +873,7 @@ describe("parity with the app (backend 383-385)", () => {
       const open = await page.locator("[data-panel='2'] [data-cat-group]").evaluateAll((gs) => gs.map((g) => [g.querySelector(".lbl").textContent.trim(), g.querySelector(".badge:not(.sel)").textContent.trim(), g.open]));
       assert.deepEqual(open, [["Нігтьовий сервіс", "2", true], ["Оформлення брів", "1", false]], "first group open, the rest collapsed, backend counts");
       await page.getByRole("tab", { name: "Про салон" }).click();
-      assert.ok(await visibleBox(page.locator("[data-panel='0'] .rail")), "portfolio rail");
+      assert.ok(await visibleBox(page.locator("[data-panel='0'] .prow")), "portfolio row");
       await page.getByRole("tab", { name: "Відгуки" }).click();
       assert.equal(await page.locator("[data-panel='3'] .drow").count(), 5);
       await page.locator("[data-sortmenu] summary").click();
@@ -715,20 +894,18 @@ describe("parity with the app (backend 383-385)", () => {
 });
 
 describe("audit cycle 3", () => {
-  test("portfolio rows are keyboard-reachable labelled regions (master: by its photo links; salon: the rail)", async () => {
-    for (const [path, row, label] of [["/book/oksana-ab12", "[data-prow]", "Фото робіт"], ["/book/s/lavanda-1111", ".rail", "Портфоліо"]]) {
+  test("portfolio rows are keyboard-reachable labelled regions (both pages: by their photo links)", async () => {
+    for (const [path, row, label] of [["/book/oksana-ab12", "[data-prow]", "Фото робіт"], ["/book/s/lavanda-1111", "[data-prow]", "Портфоліо"]]) {
       const env = await bookPage(browser, null, { path });
       try {
         const rail = env.page.locator(row);
-        if (path === "/book/oksana-ab12") {
-          // phase 090: the master's row is in its own tab; one Tab from the selected tab must land in it (phase 091: on the first photo).
-          const portfolio = env.page.getByRole("tab", { name: "Портфоліо" });
-          await portfolio.click();
-          await portfolio.focus();
-          await env.page.keyboard.press("Tab");
-          assert.equal(await rail.locator("a").first().evaluate((e) => e === document.activeElement), true, "Tab from «Портфоліо» focuses the first photo");
-          assert.equal(await rail.getAttribute("tabindex"), null, "the links make it reachable");
-        } else assert.equal(await rail.getAttribute("tabindex"), "0", path);
+        // One Tab from the selected tab must land on the first photo (master: the row's own tab; salon: «Про салон», open from the start).
+        const tab = env.page.getByRole("tab", { name: path === "/book/oksana-ab12" ? "Портфоліо" : "Про салон" });
+        await tab.click();
+        await tab.focus();
+        await env.page.keyboard.press("Tab");
+        assert.equal(await rail.locator("a").first().evaluate((e) => e === document.activeElement), true, "Tab from the tab focuses the first photo");
+        assert.equal(await rail.getAttribute("tabindex"), null, "the links make it reachable");
         assert.equal(await rail.evaluate((e) => e.tagName), "SECTION", "a labelled <section> is the region landmark");
         assert.equal(await rail.getAttribute("aria-label"), label);
       } finally {
@@ -778,7 +955,7 @@ describe("audit cycle 3", () => {
     try {
       const x = await env.page.evaluate(() => {
         const left = (el) => { const r = document.createRange(); r.selectNodeContents(el); return r.getBoundingClientRect().left; };
-        return [left(document.querySelector(".meta-line .t-fb")), left(document.querySelector(".addr-note"))];
+        return [left(document.querySelector(".addr-text")), left(document.querySelector(".addr-note"))];
       });
       assert.ok(Math.abs(x[0] - x[1]) <= 1.5, `street text at ${x[0]}, note at ${x[1]}`);
     } finally {
@@ -846,7 +1023,7 @@ describe("audit cycle 3", () => {
 
 describe("html validity and robots consistency", () => {
   test("rails are <section> (focusable, labelled); notice pages stay noindex, nofollow even with ?sort=", async () => {
-    for (const [path, open, tag] of [["/book/oksana-ab12", /<section class="prow" aria-label="Фото робіт"/, /<div class="prow"/], ["/book/s/lavanda-1111", /<section class="rail" tabindex="0" aria-label="Портфоліо"/, /<div class="rail"/]]) {
+    for (const [path, open, tag] of [["/book/oksana-ab12", /<section class="prow" aria-label="Фото робіт"/, /<div class="prow"/], ["/book/s/lavanda-1111", /<section class="prow" aria-label="Портфоліо"/, /<div class="prow"/]]) {
       const h = (await get(path)).body;
       assert.match(h, open);
       assert.equal(tag.test(h), false);

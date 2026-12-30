@@ -219,15 +219,13 @@ describe("JS budget: before intent and after a full walk", () => {
       await env.context.close();
     }
   });
-  test("/book/s/{slug}: hover + click, services -> master -> day -> time -> contact step, the filter and the reviews tab", async () => {
+  test("/book/s/{slug}: hover + click, services -> master -> day -> time -> contact step and the reviews tab", async () => {
     const env = await salonPage(browser, "wiz-js-0001");
     try {
       const { page } = env;
       const m = await measure(env, async () => {
         await page.getByRole("tab", { name: "Відгуки" }).click();
         await page.getByRole("tab", { name: "Послуги" }).click();
-        await page.locator("[data-filter-id]").first().click(); // the services-tab filter (its chunk and the salon info)
-        await page.waitForSelector("[data-filter-chip]:not([hidden])");
         await page.hover("#book-cta");
         await pickServices(page, { id: "d0000012-1111-4222-8333-944455556666" });
         await page.click("#cta-services");
@@ -284,5 +282,54 @@ describe("main.js gz size vs the dev baseline", () => {
     assert.equal(files.length, 1, `exactly one main.*.js expected, got ${files.join(", ")}`);
     const size = gzSize(readFileSync(join(dir, files[0])));
     assert.ok(size <= MAIN_JS_DEV_GZ, `${files[0]} is ${size} B gz, over the dev baseline ${MAIN_JS_DEV_GZ} B: move the new code into a lazy chunk`);
+  });
+});
+
+describe("long lists and late fonts", () => {
+  test("120 services: a row is at most 9 elements with no inline SVG, and the whole page stays under 240 KB", async () => {
+    const html = (await rawRequest("/book/s/salonmany-7106")).body;
+    assert.ok(Buffer.byteLength(html) < 240_000, `${Buffer.byteLength(html)} bytes`);
+    const env = await bookPage(browser, "salonmany-7106", { path: "/book/s/salonmany-7106" });
+    try {
+      const rows = await env.page.locator("[data-panel] .stile").evaluateAll((els) => els.map((e) => ({ n: e.querySelectorAll("*").length, svg: e.querySelectorAll("svg").length })));
+      assert.equal(rows.length, 120);
+      assert.deepEqual(rows.filter((r) => r.n > 9 || r.svg), []);
+    } finally {
+      await env.context.close();
+    }
+  });
+
+  // The fallback must wrap the address and note as Nunito does, or the swap moves everything under the hero card.
+  test("412 px, fonts 1.5 s late, long address and note: nothing moves at the swap", async (t) => {
+    const env = await bookPage(browser, "oksana-ab12", { width: 412, height: 823, clock: false });
+    try {
+      const { page, context } = env;
+      // Without a local face for the bold fallback (the `src` list in styles/book.css) the measured swap is not the one visitors get.
+      const fallback = await page.evaluate(() =>
+        new FontFace("probe", 'local("Arial Bold"), local("Liberation Sans Bold"), local("Arimo Bold")').load().then(() => true, () => false),
+      );
+      if (!fallback) return t.skip("no Arial Bold, Liberation Sans Bold or Arimo Bold on this machine: the late-font CLS cannot be measured");
+      let held = 0;
+      await context.route(/\.woff2$/, async (route) => {
+        held++;
+        await new Promise((r) => setTimeout(r, 1500));
+        await route.continue();
+      });
+      await context.addInitScript(() => {
+        window.__cls = 0;
+        const add = (entries) => entries.forEach((e) => !e.hadRecentInput && (window.__cls += e.value));
+        window.__shifts = new PerformanceObserver((l) => add(l.getEntries()));
+        window.__shifts.observe({ type: "layout-shift", buffered: true });
+        window.__readCls = () => (add(window.__shifts.takeRecords()), window.__cls);
+      });
+      await page.goto(`${BASE}/book/longaddr-1010`, { waitUntil: "load" });
+      // Fonts in, then two painted frames: the swap's layout shift has been reported.
+      await page.evaluate(() => document.fonts.ready.then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
+      assert.ok(held > 0, "positive control: the fonts were held back");
+      const cls = await page.evaluate(() => window.__readCls());
+      assert.ok(cls < 0.005, `CLS ${cls}`);
+    } finally {
+      await env.context.close();
+    }
   });
 });

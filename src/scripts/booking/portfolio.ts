@@ -1,8 +1,21 @@
-// Phase 091: a tap on a photo of the master page opens the viewer; Back closes it (one history entry `{ pv: n }`, same address).
+// Phase 091: a tap on a photo of a link page opens the viewer; Back closes it (one history entry `{ pv: n }`, same address).
 // This module loads with the page ON PURPOSE: listeners on `window` run in the order they were added (`capture` does not change
 // that), so this `popstate` listener must be there before the one app.ts adds when the guest reaches for a book button. Then the
 // viewer's own history steps never reach the booking steps (phase 089 rules see the same events as before).
 import type { Viewer } from "./photo-viewer";
+// `?url`: a plain import would be inlined into both profile pages' HTML (inlineStylesheets), this one is a file fetched with the viewer.
+import viewerCss from "../../styles/book-viewer.css?url";
+
+let styles: Promise<void> | undefined; // one stylesheet link: a retry after a failed viewer script reuses the loaded one
+const loadStyles = (): Promise<void> =>
+  (styles ??= new Promise((done, fail) => {
+    const link = document.createElement("link");
+    link.rel = "stylesheet";
+    link.href = viewerCss;
+    link.onload = () => done();
+    link.onerror = () => (link.remove(), (styles = undefined), fail(new Error("viewer styles")));
+    document.head.append(link);
+  }));
 
 if (history.state?.pv) history.replaceState(null, "", location.href); // a reload keeps the entry but not the open viewer
 
@@ -20,8 +33,8 @@ function init(row: HTMLElement, dialog: HTMLDialogElement): void {
   let tapped: HTMLAnchorElement | undefined;
 
   const load = () =>
-    (viewer ??= import("./photo-viewer").then(
-      (m) => m.createViewer(dialog, shots.map((a) => a.href)),
+    (viewer ??= Promise.all([import("./photo-viewer"), loadStyles()]).then(
+      ([m]) => m.createViewer(dialog, shots.map((a) => a.href)),
       (e) => {
         viewer = undefined;
         throw e;
@@ -47,7 +60,8 @@ function init(row: HTMLElement, dialog: HTMLDialogElement): void {
         opening = false;
         if (!push || !a.getClientRects().length) return; // moved on to booking: never leave the page under the guest
         asFile = true;
-        a.click();
+        a.click(); // dispatched at once: the next tap tries the viewer again (also after Back)
+        asFile = false;
       },
     );
   }

@@ -592,6 +592,8 @@
       "roleSalonMaster": "Майстер салону"
     },
     "master": {
+      "backToSalon": "До сторінки салону",
+      "statTab": "{value} {label}: відкрити вкладку «{tab}»",
       "topbar": "Профіль майстра",
       "avatarAlt": "Фото профілю",
       "tabsLabel": "Розділи профілю",
@@ -652,11 +654,7 @@
       "servicesLabel": "Послуги",
       "reviewsLabel": "Відгуки",
       "masterPrefix": "Майстер: {name}",
-      "ratingOf": "Оцінка {rating} з 5",
-      "filterChip": "Послуга: {name}",
-      "filterClear": "Скинути фільтр послуги",
-      "filterEmpty": "Немає майстрів для цієї послуги",
-      "filterHint": "Показати майстрів, які надають цю послугу"
+      "ratingOf": "Оцінка {rating} з 5"
     },
     "notice": {
       "unbookable": {

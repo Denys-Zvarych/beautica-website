@@ -151,11 +151,22 @@ describe("the IP-forwarding sentence of the policy is true for every page it nam
     assert.ok(line, "the «Технічні дані перегляду» bullet is gone");
     assert.match(line, /сторінку майстра, салону чи відгуку за посиланням/);
     assert.match(line, /вона не потрапляє в запис/);
-    for (const [what, file] of [["master", "src/pages/book/[slug].astro"], ["salon", "src/pages/book/s/[slug].astro"], ["review form", "src/pages/r/[token].astro"]]) {
+    // Master and salon share one loader: the page calls it, it reads the header and hands `ip` to the kind's fetch, which puts it on the info request.
+    const loader = read("src/lib/booking/linkPage.ts");
+    const info = read("src/lib/booking/info.ts");
+    assert.match(loader, /const ip = astro\.request\.headers\.get\("cf-connecting-ip"\) \?\? undefined;/, "the shared loader does not read the visitor IP");
+    assert.match(loader, /kind\.fetch\(cfg, slug, ip\)/, "the shared loader reads the IP but does not hand it to the kind's fetch");
+    assert.match(info, /if \(ip\) headers\["X-Beautica-Client-IP"\] = ip;[\s\S]*await fetch\([^\n]*\{ headers,/, "the backend request does not carry the visitor IP");
+    for (const [what, file, kind, fetcher] of [["master", "src/pages/book/[slug].astro", "MASTER_LINK", "fetchMasterInfo"], ["salon", "src/pages/book/s/[slug].astro", "SALON_LINK", "fetchSalonInfo"]]) {
       const src = read(file);
-      assert.match(src, /headers\.get\("cf-connecting-ip"\)/, `${what} page does not read the visitor IP`);
-      assert.match(src, /\bip\b[^\n]*\)|\{[^}]*\bip\b[^}]*\}|, ip\b/, `${what} page reads the IP but does not hand it on`);
+      assert.match(src, /import \{[^}]*\bloadLinkPage\b[^}]*\} from "(\.\.\/)+lib\/booking\/linkPage";/, `${what} page does not import the shared loader`);
+      assert.match(src, new RegExp(`await loadLinkPage\\(Astro, ${kind}\\)`), `${what} page does not load through the shared loader`);
+      assert.match(loader, new RegExp(`export const ${kind}: [^\\n]*\\{\\s*fetch: ${fetcher},`), `${what}: the shared loader uses another fetch`);
+      assert.match(info, new RegExp(`export const ${fetcher} = \\([^)]*\\bip\\?: string\\)[^\\n]*=>\\s*get\\(cfg, \`[^\`]*/info\`, ip,`), `${what}: ${fetcher} drops the visitor IP`);
     }
+    const review = read("src/pages/r/[token].astro");
+    assert.match(review, /headers\.get\("cf-connecting-ip"\)/, "review form page does not read the visitor IP");
+    assert.match(review, /\bip\b[^\n]*\)|\{[^}]*\bip\b[^}]*\}|, ip\b/, "review form page reads the IP but does not hand it on");
   });
   test("report privacy: the author is not told who reported; the team message carries the comment and the content, never the reporter", () => {
     const line = privacyMd.split("\n").find((l) => l.startsWith("**Скарги на контент.**"));

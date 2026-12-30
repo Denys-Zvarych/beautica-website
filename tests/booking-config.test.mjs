@@ -85,9 +85,15 @@ describe("the version reaches the wire unchanged", () => {
       assert.equal(b.privacyAccepted, true);
     }
   });
-  test("the SSR page wires the config value into the island (data-policy) and nothing else", () => {
-    const page = readFileSync(join(ROOT, "src/pages/book/[slug].astro"), "utf8");
-    assert.match(page, /data-policy=\{cfg\.policyVersion\}/);
+  test("both SSR link pages wire the config value into the island (data-policy) and nothing else", () => {
+    const read = (file) => readFileSync(join(ROOT, file), "utf8");
+    for (const file of ["src/pages/book/[slug].astro", "src/pages/book/s/[slug].astro"]) {
+      const page = read(file);
+      assert.match(page, /import LinkPage from "(\.\.\/)+components\/book\/LinkPage\.astro";/, `${file} does not import LinkPage`);
+      assert.match(page, /<LinkPage\b/, `${file} does not render LinkPage`);
+      assert.doesNotMatch(page, /data-policy/, `${file} sets its own data-policy`); // its `data` prop is spread over <main>
+    }
+    assert.match(read("src/components/book/LinkPage.astro"), /data-policy=\{cfg\.policyVersion\}/);
     assert.match(readFileSync(join(ROOT, "src/lib/booking/config.ts"), "utf8"), /policyVersion: PRIVACY_POLICY_VERSION/);
   });
 });

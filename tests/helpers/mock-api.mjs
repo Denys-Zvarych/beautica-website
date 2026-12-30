@@ -3,7 +3,7 @@
 // Behaviour is chosen by the slug or the phone number, never by shared mutable state, so test files can run in parallel:
 //   master slugs   oksana-ab12 (full)   sparse-0001 (no title/bio/photos/reviews)   closed-aaaa (bookable:false)   retired-bbbb (410)
 //                  down-cccc (503)   limited-dddd (429)   conflict-9999 (booking -> 409)   bookdown-7777 (booking -> 503)   nocancel-8888 (booking -> cancelUrl null)   foreigncancel-4242 (booking -> cancelUrl on a foreign host)   bookdays-5151 (unique to the bookable-days request test)
-//                  conflict-0898 (booking -> 409)   mark-089x / steps-089x (phase 089, plain)   expired-6666 (booking -> 401)   cache-4444 / headers-3333 / rail-8888 (a slug of their own for the cache / forwarded-header / 12-photo rail tests)   salonmaster-5555 (belongs to salon lavanda-1111)   salonnotitle-5656 (salon master without a professionalTitle)   anything else = 404
+//                  conflict-0898 (booking -> 409)   mark-089x / steps-089x (phase 089, plain)   expired-6666 (booking -> 401)   cache-4444 / headers-3333 / rail-8888 (a slug of their own for the cache / forwarded-header / 12-photo rail tests)   salonmaster-5555 (belongs to salon lavanda-1111)   salonnotitle-5656 (salon master without a professionalTitle)   salonnolink-5757 (salon master whose salon has no link)   salonstreet-5858 (salon master with a street)   streetonly-5959 (street, no city)   anything else = 404
 //   bookable-days  GET /book/{slug}/bookable-days?from&to&serviceId=...: Sundays are not working (and Saturdays when the pedicure service is among the ids); window outside today..today+730 -> 400; unknown service -> 404
 //   reviews        GET /book/{slug}/reviews and /book/s/{slug}/reviews: 12 fixed reviews, ?sort= (bad sort 400), page, size <= 20
 //   booking        clientComment > 1000 chars or with control characters -> 400
@@ -113,6 +113,9 @@ const masterInfo = (over = {}) => ({
   ...over,
 });
 
+export const LONG_STREET = "проспект Героїв Небесної Сотні та Незалежності України";
+export const LONG_NOTE = "Вхід з двору через арку біля аптеки, другий поверх, офіс 5. Домофон 15, якщо зачинено, телефонуйте біля дверей. Парковка за будинком.";
+
 // Phase 036 copy-hint fixtures (own slugs, shared fixtures untouched): a master / a salon with two services of ONE displayed name (60 + 90 min) next to a unique one.
 export const DUP_SVC = [
   { id: "a1111111-1111-4111-8111-111111111111", name: "Класичний масаж", durationMinutes: 60, priceFrom: 500, category: "NAIL_SERVICE" },
@@ -181,7 +184,14 @@ const MASTERS = {
   "rail-8888": () => masterInfo({ portfolio: Array.from({ length: 12 }, (_, i) => ({ id: uid("a", i), entityType: "MASTER", entityId: MASTER_ID, mediaType: "PORTFOLIO", url: `${MEDIA}/p${i}.jpg`, createdAt: "2026-10-01T10:00:00Z" })) }),
   "headers-3333": () => masterInfo(),
   "salonnotitle-5656": () => masterInfo({ masterName: "Дарина Мельник", professionalTitle: null, street: null, buildingNo: null, locationNote: null, salon: { name: "Салон «Лаванда»", bookingSlug: "lavanda-1111" } }),
+  "salonstreet-5858": () => masterInfo({ masterName: "Дарина Мельник", locationNote: null, salon: { name: "Салон «Лаванда»", bookingSlug: "lavanda-1111" } }),
+  "streetonly-5959": () => masterInfo({ city: null, locationNote: null }),
+  "salonnolink-5757": () => masterInfo({ masterName: "Дарина Мельник", street: null, buildingNo: null, locationNote: null, salon: { name: "Салон «Лаванда»", bookingSlug: null } }),
   "salonmaster-5555": () => masterInfo({ masterName: "Дарина Мельник", street: null, buildingNo: null, locationNote: null, salon: { name: "Салон «Лаванда»", bookingSlug: "lavanda-1111" } }),
+  // Phase 101: an address and a note that need several lines at 320 px; a note without any address.
+  "longaddr-1010": () => masterInfo({ street: LONG_STREET, buildingNo: "22-б, корпус 3", locationNote: LONG_NOTE }),
+  "oblast-1012": () => masterInfo({ city: null, professionalTitle: "Майстер", locationNote: null }), // no city, and a title short enough that « · область» would fit
+  "noteonly-1011": () => masterInfo({ city: null, street: null, buildingNo: null, locationNote: "Вхід з двору, 2 поверх" }),
 };
 
 const salonInfo = (over = {}) => ({
@@ -290,14 +300,39 @@ const rc = (n, over = {}) => () => salonInfo({ avgRating: 4.8, reviewCount: n, .
 const HERO_SALONS = {
   "salonnew-7001": () => salonInfo({ avgRating: null, reviewCount: 0, street: null, buildingNo: null, city: "Львів", coverImageUrl: null, avatarUrl: null, locationNote: "Вхід з двору" }),
   "salonbare-7002": () => salonInfo({ avgRating: null, reviewCount: 0, street: null, buildingNo: null, city: null, region: null, coverImageUrl: null, avatarUrl: null, locationNote: null }),
+  "salonstreet-7003": () => salonInfo({ city: null, locationNote: null }),
   "salonrc1-7021": rc(1),
   "salonrc2-7022": rc(2),
   "salonrc5-7025": rc(5),
   "salonrc11-7031": rc(11),
   "salonrated-7012": rc(12, { coverImageUrl: "https://cover.beautica.test/c.jpg", avatarUrl: "https://avatar.beautica.test/a.jpg" }),
 };
+// Phase 101: the salon side of the same cases, and a category name that needs several lines.
+const longAddrSalon = () => salonInfo({ street: LONG_STREET, buildingNo: "22-б, корпус 3", locationNote: LONG_NOTE });
+const noteOnlySalon = () => salonInfo({ city: null, street: null, buildingNo: null, locationNote: "Вхід з двору, 2 поверх" });
+const longCatSalon = () =>
+  salonInfo({
+    serviceCategories: [{ category: "NAIL_SERVICE", displayName: LONG_CATS[0].name, count: LONG_SVC.length, services: LONG_SVC.map((s, i) => ({ id: uid("d", 60 + i), name: s.name, baseDurationMinutes: s.durationMinutes, priceMin: s.priceFrom, priceDisplay: `${s.priceFrom} ₴` })) }],
+    serviceCoverage: LONG_SVC.map((_, i) => ({ serviceId: uid("d", 60 + i), masters: [{ masterId: uid("e", 100), masterServiceId: uid("f", 900 + i) }] })),
+  });
+// No listed master performs any service (the only performer is off the roster): nothing can be booked, the page still shows.
+const unlistedSalon = () => salonInfo({ serviceCoverage: [1, 2, 3].map((n) => ({ serviceId: uid("d", n), masters: [{ masterId: uid("e", 999), masterServiceId: uid("f", 999) }] })) });
+// A master whose personal slug is not a slug.
+const badSlugSalon = () => {
+  const base = salonInfo();
+  return { ...base, masters: base.masters.map((m, i) => (i === 1 ? { ...m, masterSlug: "../x" } : m)) };
+};
+// A large catalogue: 120 services in 6 categories, one listed master performs all (row weight and startup work).
+const manySalon = () => {
+  const cats = ["NAIL_SERVICE", "BROWS", "PODOLOGY", "HAIR", "MASSAGE", "MAKEUP"];
+  const id = (i) => uid("d", 1000 + i);
+  return salonInfo({
+    serviceCategories: cats.map((category, c) => ({ category, displayName: `Категорія ${c + 1}`, count: 20, services: Array.from({ length: 20 }, (_, i) => ({ id: id(c * 20 + i), name: `Послуга ${c * 20 + i + 1}`, baseDurationMinutes: 60, priceMin: 500, priceDisplay: "500 ₴" })) })),
+    serviceCoverage: Array.from({ length: 120 }, (_, i) => ({ serviceId: id(i), masters: [{ masterId: uid("e", 100), masterServiceId: uid("f", 2000 + i) }] })),
+  });
+};
 const dupSalon = () => salonInfo({ serviceCategories: [{ category: "NAIL_SERVICE", displayName: "Нігтьовий сервіс", count: 2, services: DUP_SVC.slice(0, 2).map((s, i) => ({ id: uid("d", 40 + i), name: s.name, baseDurationMinutes: s.durationMinutes, priceMin: s.priceFrom, priceDisplay: `${s.priceFrom} ₴` })) }, { category: "BROWS", displayName: "Оформлення брів", count: 1, services: [{ id: uid("d", 42), name: "Корекція брів", baseDurationMinutes: 30, priceMin: 250, priceDisplay: "250 ₴" }] }], serviceCoverage: [40, 41].map((n) => ({ serviceId: uid("d", n), masters: [0, 1].map((i) => ({ masterId: uid("e", 100 + i), masterServiceId: uid("f", 100 + i * 10 + n) })) })) });
-const SALONS = { ...HERO_SALONS, "dupsalon-0362": dupSalon, "evilsalon-0666": () => salonInfo({ description: EVIL.salon }), "lavanda-1111": () => salonInfo(), "salonhdr-4444": () => salonInfo(), "chans-6002": () => salonInfo(), "shut-2222": () => salonInfo({ bookable: false, masters: [] }) };
+const SALONS = { ...HERO_SALONS, "dupsalon-0362": dupSalon, "evilsalon-0666": () => salonInfo({ description: EVIL.salon }), "lavanda-1111": () => salonInfo(), "salonhdr-4444": () => salonInfo(), "chans-6002": () => salonInfo(), "shut-2222": () => salonInfo({ bookable: false, masters: [] }), "salonlong-7101": longAddrSalon, "salonnote-7102": noteOnlySalon, "salonlongcat-7103": longCatSalon, "salonunlisted-7104": unlistedSalon, "salonbadslug-7105": badSlugSalon, "salonmany-7106": manySalon };
 
 /** UTC offset of Europe/Kyiv on a calendar date, "+02:00" / "+03:00". */
 function kyivOffset(date) {

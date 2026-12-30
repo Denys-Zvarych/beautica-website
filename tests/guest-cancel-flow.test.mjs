@@ -635,6 +635,24 @@ describe("pick the services to cancel (phase 026)", () => {
     });
   });
 
+  test("every row's clock is drawn: a sized box masked by a glyph file that loads, with no console or CSP error", async () => {
+    await run({ get: () => ok(MULTI) }, async ({ page, state, problems }) => {
+      await state("confirm").waitFor({ state: "visible" });
+      const clocks = await page.locator("#c-rows label .dur .icon").evaluateAll((els) =>
+        Promise.all(
+          els.map(async (e) => {
+            const { width, height } = e.getBoundingClientRect();
+            const url = /url\("(.*)"\)/.exec(getComputedStyle(e).maskImage)?.[1] ?? "";
+            const file = url ? await fetch(url).then((r) => (r.ok ? r.text() : "")) : "";
+            return { sized: width > 0 && height > 0, path: / d='[^']+'/.test(file), painted: getComputedStyle(e).backgroundColor !== "rgba(0, 0, 0, 0)" };
+          }),
+        ),
+      );
+      assert.deepEqual(clocks, Array(3).fill({ sized: true, path: true, painted: true }));
+      assert.deepEqual(problems, []);
+    });
+  });
+
   test("ticking updates the CTA label (1 / 2 / 5 / 11 services, uk plural) and unticking everything disables it again", async () => {
     const many = { ...INFO, items: Array.from({ length: 11 }, (_, i) => item(i + 1, `Послуга ${i + 1}`, String(10 + (i % 10)).padStart(2, "0"))) };
     await run({ get: () => ok(many) }, async ({ page, state }) => {
