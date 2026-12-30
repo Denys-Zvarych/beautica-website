@@ -3,7 +3,7 @@
   Strict-Transport-Security: max-age=31536000; includeSubDomains
   X-Content-Type-Options: nosniff
   Referrer-Policy: strict-origin-when-cross-origin
-  Permissions-Policy: camera=(), microphone=(), geolocation=(), interest-cohort=()
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
 
 # The salon booking wizard's steps (phase 016): an HTML fragment the booking island fetches; not a page.
 # Revalidated (ETag) on every use: the fragment's markup is tied to the scripts of the same deploy, so it must never outlive them.

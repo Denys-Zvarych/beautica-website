@@ -1,4 +1,5 @@
-// Phase 092 (WEB-86, WEB-D12): from 1024 px the footer is a dark mocha sheet (all links in one row, brand left, e-mail and © right); below 1024 px it stays the card.
+// Phase 092 / 103 (WEB-86, WEB-D12): from 1024 px the footer is a dark mocha sheet (all links in one row, brand left, e-mail and © right); at 768-1023 px the card; below 768 px
+// plain rows without card and logo (pages without a burger here, all eight links; pages with the burger: tests/mobile-nav.test.mjs).
 // The sheet wins over footer.css / LogoTile by order only (phase D2), so colours are read from the rendered page and compared with the page's own tokens.
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
@@ -203,9 +204,9 @@ describe("footer from 1024 px: the dark sheet", () => {
   });
 });
 
-describe("footer below 1024 px: still the card", () => {
+describe("footer at 768-1023 px: still the card", () => {
   for (const path of ROUTES)
-    for (const width of [320, 768, 1023])
+    for (const width of [768, 1023])
       test(`5 @${width} ${path}: transparent footer, the card keeps its base background and shadow`, async () => {
         await withPage({ width }, path, async (page) => {
           const c = await tokens(page);
@@ -213,6 +214,27 @@ describe("footer below 1024 px: still the card", () => {
           assert.equal(m.footerBg, CLEAR);
           assert.equal(m.faceBg, c.base);
           assert.notEqual(m.faceShadow, "none");
+          assert.ok(m.scrollWidth <= m.vw, "horizontal scroll");
+        });
+      });
+});
+
+describe("phone footer on the pages without a burger: eight links as plain rows", () => {
+  for (const path of ["/404", "/l/invite", "/l/booking", "/l/review"])
+    for (const [width, height] of [[320, 205], [360, 157]])
+      test(`6 @${width} ${path}: eight links and the e-mail visible, >= 48 px, no overlap, no logo, no card, ${height} px`, async () => {
+        await withPage({ width }, path, async (page) => {
+          const m = await measure(page);
+          assert.deepEqual(m.hrefs, HREFS);
+          const shown = [...m.links, m.email];
+          shown.forEach((l, i) => assert.ok(l.width >= 48 - 0.01 && l.height >= 48 - 0.01, `link ${i}: ${l.width}x${l.height}`));
+          shown.forEach((a, i) => shown.slice(i + 1).forEach((b, j) =>
+            assert.ok(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `links ${i} and ${i + j + 1} overlap`)));
+          assert.equal(m.brand.width, 0, "the footer logo is visible");
+          assert.equal(m.footerBg, CLEAR);
+          assert.equal(m.faceBg, CLEAR);
+          assert.equal(m.faceShadow, "none");
+          near(m.footer.height, height, "height");
           assert.ok(m.scrollWidth <= m.vw, "horizontal scroll");
         });
       });

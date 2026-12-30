@@ -30,6 +30,9 @@ async function withPage(opts, fn) {
   }
 }
 
+/** No two boxes share area (rows may tile edge to edge). */
+const assertNoOverlap = (boxes, path) => boxes.forEach((a, i) => boxes.slice(i + 1).forEach((b) =>
+  assert.ok(a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5, `${path}: «${a.text}» and «${b.text}» overlap`)));
 const burger = (page) => page.locator("header.site-header summary.burger");
 const rows = (page) => page.locator("details.menu .menu-sheet a[href]");
 
@@ -112,6 +115,7 @@ describe("burger menu @360 (WEB-85, W076)", () => {
         const cur = page.locator('.menu-sheet a[aria-current="page"]');
         assert.equal(await cur.count(), 1, "exactly one current row");
         assert.equal(await cur.getAttribute("href"), path);
+        assert.equal((await page.locator('.menu-sheet a[href="/support"]').textContent()).trim(), uk.footer.supportShort, "the support row label");
         const boxes = await rows(page).evaluateAll((as) => as.map((a) => { const r = a.getBoundingClientRect(); return { href: a.getAttribute("href"), w: r.width, h: r.height }; }));
         assert.equal(boxes.length, 7, "4 section rows + 2 help rows + the store button");
         for (const b of boxes) assert.ok(Math.round(b.w) >= 48 && Math.round(b.h) >= 48, `row ${b.href} is ${b.w}x${b.h}`);
@@ -202,22 +206,22 @@ describe("burger sheet in landscape 740x360", () => {
   });
 });
 
-describe("footer B on every info page @360 (WEB-86, W076)", () => {
+describe("footer on every info page: short below 768 px, card from 768 px (WEB-86, W076, W103)", () => {
   const ROUTES = ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady", "/support", "/delete-account", "/privacy", "/terms"];
   const LABELS = [uk.footer.home, uk.footer.forClients, uk.footer.forMasters, uk.footer.guides, uk.footer.supportShort, uk.footer.deleteAccount, uk.footer.privacyShort, uk.footer.termsShort];
   const CURRENT = { "/": "/", "/dlia-kliientiv": "/dlia-kliientiv", "/dlia-maistriv": "/dlia-maistriv", "/porady": "/porady", [GUIDE]: "/porady" };
 
-  test(`every page carries the 8 routes + mailto with i18n labels, correct aria-current, link boxes >= 48 px and non-overlapping rows (${FOOTER_ROUTES.length} pages)`, async () => {
+  test(`@360 every page keeps the 8 routes + mailto with i18n labels and aria-current in the HTML, but shows only the legal links and e-mail: >= 48 px, no overlap, no logo, 109 px (${FOOTER_ROUTES.length} pages)`, async () => {
     await withPage({ width: 360 }, async (page) => {
       for (const path of FOOTER_ROUTES) {
         await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
         const f = await page.locator("footer.site-footer").evaluate((foot) => {
-          const box = (el) => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, w: r.width, h: r.height }; };
+          const box = (el) => { const r = el.getBoundingClientRect(); return { shown: el.getClientRects().length > 0, left: r.left, right: r.right, top: r.top, bottom: r.bottom, w: r.width, h: r.height }; };
           const lists = [...foot.querySelectorAll(".ft-nav ul")].map((ul) => [...ul.querySelectorAll("a")].map((a) => ({ href: a.getAttribute("href"), text: a.textContent.trim(), current: a.getAttribute("aria-current"), ...box(a) })));
           const mail = [...foot.querySelectorAll('a[href^="mailto:"]')].map((a) => ({ href: a.getAttribute("href"), text: a.textContent.trim(), ...box(a) }));
           const tile = foot.querySelector(".brand .tile");
           const hTile = document.querySelector("header.site-header .brand .tile");
-          return { lists, mail, tileClasses: tile ? [...tile.classList] : null, hdrClasses: hTile ? [...hTile.classList] : null, total: foot.querySelectorAll("a").length };
+          return { lists, mail, tileClasses: tile ? [...tile.classList] : null, hdrClasses: hTile ? [...hTile.classList] : null, logoShown: foot.querySelector(".brand").getClientRects().length > 0, height: foot.getBoundingClientRect().height };
         });
         assert.equal(f.lists.length, 2, `${path}: two lists`);
         const all = f.lists.flat();
@@ -225,13 +229,34 @@ describe("footer B on every info page @360 (WEB-86, W076)", () => {
         assert.deepEqual(all.map((l) => l.text), LABELS, `${path}: labels come from uk.json`);
         assert.deepEqual(f.mail.map((m) => [m.href, m.text]), [[`mailto:${uk.site.supportEmail}`, uk.site.supportEmail]], `${path}: the mailto`);
         assert.deepEqual(all.filter((l) => l.current).map((l) => l.href), CURRENT[path] ? [CURRENT[path]] : [], `${path}: aria-current`);
-        for (const l of [...all, ...f.mail]) assert.ok(Math.round(l.h) >= 48 && Math.round(l.w) >= 48, `${path}: «${l.text}» box ${l.w}x${l.h}`);
-        for (const col of f.lists) for (let i = 1; i < col.length; i++) assert.ok(col[i].top >= col[i - 1].bottom - 0.5, `${path}: rows «${col[i - 1].text}» and «${col[i].text}» overlap`);
+        const shown = [...all, ...f.mail].filter((l) => l.shown);
+        assert.deepEqual(shown.map((l) => l.href), ["/privacy", "/terms", `mailto:${uk.site.supportEmail}`], `${path}: visible links`);
+        for (const l of shown) assert.ok(Math.round(l.h) >= 48 && Math.round(l.w) >= 48, `${path}: «${l.text}» box ${l.w}x${l.h}`);
+        assertNoOverlap(shown, path);
+        assert.equal(f.logoShown, false, `${path}: the footer logo is visible`);
+        assert.ok(Math.abs(f.height - 109) <= 1, `${path}: footer height ${f.height}`);
         assert.ok(f.tileClasses?.includes("tile") && f.tileClasses.includes("header"), `${path}: footer logo is not the header tile (${f.tileClasses})`);
         assert.deepEqual(f.tileClasses.filter((c) => c !== "eager"), f.hdrClasses.filter((c) => c !== "eager"), `${path}: footer tile classes differ from the header's`);
       }
     });
   });
+
+  for (const [width, short] of [[767, true], [768, false]])
+    test(`@${width} ${short ? "still the short footer" : "the card with the logo and all eight links"}`, async () => {
+      await withPage({ width }, async (page) => {
+        for (const path of ROUTES) {
+          await page.goto(BASE + path, { waitUntil: "domcontentloaded" });
+          const f = await page.locator("footer.site-footer").evaluate((foot) => ({
+            links: [...foot.querySelectorAll(".ft-nav a")].filter((a) => a.getClientRects().length).map((a) => a.getAttribute("href")),
+            logo: foot.querySelector(".brand").getClientRects().length > 0,
+            shadow: getComputedStyle(foot.querySelector(".ft-face")).boxShadow,
+          }));
+          assert.deepEqual(f.links, short ? ["/privacy", "/terms"] : ["/", "/dlia-kliientiv", "/dlia-maistriv", "/porady", "/support", "/delete-account", "/privacy", "/terms"], `${path}: visible links`);
+          assert.equal(f.logo, !short, `${path}: logo`);
+          assert.equal(f.shadow === "none", short, `${path}: card shadow ${f.shadow}`);
+        }
+      });
+    });
 });
 
 describe("handshake A on / (W076)", () => {
@@ -516,6 +541,17 @@ describe("menu markup and moved CSS (check 14)", () => {
         assert.deepEqual(pos, ["absolute", "fixed"], path);
       }
     });
+  });
+  test("a built page has the short footer (ft-short) exactly when it has the burger menu", () => {
+    const counts = { short: 0, full: 0 };
+    for (const f of pages) {
+      const html = readFileSync(f, "utf8");
+      const cls = /<footer class="([^"]*\bsite-footer\b[^"]*)"/.exec(html)?.[1].split(" ");
+      if (!cls) continue;
+      assert.equal(cls.includes("ft-short"), hasMenu(html), f);
+      counts[cls.includes("ft-short") ? "short" : "full"]++;
+    }
+    assert.ok(counts.short > MENU_ROUTES.length && counts.full >= 4, JSON.stringify(counts));
   });
   test("/404 renders no burger menu", async () => {
     const html = await (await fetch(BASE + "/404")).text();

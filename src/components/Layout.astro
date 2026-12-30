@@ -60,6 +60,7 @@ interface Props {
 
 const { hideHeader = false, hideFooter = false, headerSticky = false, footerCurrent, noReferrer = false, referrerPolicy = "no-referrer", preloadLatin = true, basicLatin = false, deferLatin = false, preconnect, preconnectImage, analytics = true, modal = false, edgeToEdge = false, ...seo } = Astro.props;
 const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) must never carry analytics, even if a caller forgets the prop
+const hasMenu = Astro.slots.has("header-actions") && !hideHeader; // the burger menu renders: its CSS, and the short phone footer
 ---
 
 <!doctype html>
@@ -94,8 +95,8 @@ const withAnalytics = analytics && !noReferrer; // a token route (noReferrer) mu
     <slot />
     {/* Below-the-fold rules sit AFTER the content, not in <head>: fewer bytes before the H1 (the burger sheet is closed at first paint, the footer is under the fold). */}
     {/* html-validate: <style> in <body> is deliberate (below-fold CSS kept out of the critical path, phase 076 decision); the directives below allow only that rule on only the next element. */}
-    {Astro.slots.has("header-actions") && !hideHeader && (<Fragment><Fragment set:html="<!-- [html-validate-disable-next element-permitted-content -- below-fold CSS kept out of the critical path, phase 076] -->" /><style is:inline set:html={menuCss} /></Fragment>)}
+    {hasMenu && (<Fragment><Fragment set:html="<!-- [html-validate-disable-next element-permitted-content -- below-fold CSS kept out of the critical path, phase 076] -->" /><style is:inline set:html={menuCss} /></Fragment>)}
     {!hideFooter && (<Fragment><Fragment set:html="<!-- [html-validate-disable-next element-permitted-content -- below-fold CSS kept out of the critical path, phase 076] -->" /><style is:inline set:html={footerCss} /></Fragment>)}
-    {!hideFooter && <Footer current={footerCurrent} />}
+    {!hideFooter && <Footer current={footerCurrent} short={hasMenu} />}
   </body>
 </html>
