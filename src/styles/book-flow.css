@@ -785,6 +785,10 @@
   background-position: 100% 0;
   background-repeat: no-repeat;
 }
+/* The card ends a few px below the button: the full button shadow would be cut by the window's bottom edge, this one fits. */
+.shelf.slim .cta::before {
+  box-shadow: var(--vt-app-shadow-check);
+}
 .shelf.slim .sum {
   position: relative;
   z-index: 1; /* above the button's light shadow when the button wraps below */

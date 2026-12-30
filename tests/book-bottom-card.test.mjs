@@ -85,6 +85,30 @@ describe("closed card", () => {
     });
   }
 
+  test("services, date and time steps: the button's shadow is not cut by the bottom of the window", async () => {
+    await withPage({ width: 390, height: 664 }, async (page) => {
+      const whole = async (step) => {
+        await page.mouse.move(0, 0); // no hover lift: the box is the resting one
+        await settled(page);
+        const cta = parts(page, step).cta;
+        assert.equal(await cta.isEnabled(), true, `${step}: the button is enabled`);
+        const { shadow, gap } = await cta.evaluate((e) => ({ shadow: getComputedStyle(e, "::before").boxShadow, gap: innerHeight - e.getBoundingClientRect().bottom }));
+        // Computed layers are «colour x y blur spread»: a layer reaches y + blur + spread below the button.
+        const reach = shadow.split(/,(?![^(]*\))/).map((layer) => layer.match(/-?[\d.]+px/g)?.map(parseFloat)).filter(Boolean).map(([, y, blur, spread]) => y + blur + spread);
+        assert.ok(reach.length > 0, `${step}: the button has a shadow (${shadow})`);
+        assert.ok(Math.max(...reach) <= gap + 0.5, `${step}: the shadow reaches ${Math.max(...reach)} px, the window ends ${gap} px below the button`);
+      };
+      await toServices(page);
+      await whole("services");
+      await page.click("#cta-services");
+      await page.click(`[data-day="${await pickableDay(page)}"]`);
+      await whole("date");
+      await page.click("#cta-date");
+      await page.locator("#slots .slot").first().click();
+      await whole("time");
+    });
+  });
+
   test("opening the list moves nothing, its bottom meets the card; the summary button closes it", async () => {
     await withPage({ height: 640 }, async (page) => {
       await toDate(page);
