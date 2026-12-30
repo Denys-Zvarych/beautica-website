@@ -1,7 +1,8 @@
 ---
-// Footer B (phase 076, WEB-86, W076; preview mobile-nav `.ft-plate`), laptop sheet phase 092 (preview footer-laptop D). Below 1024 px: ONE compact NeuCard with the
-// header's brand (logo tile + wordmark), two link columns (Розділи / Допомога, each a `ul` with an aria-label), then the support e-mail and ©. From 1024 px: a dark
-// mocha sheet, all links in one row, brand left and e-mail and © right. No store link (the closing band sells the app), no tagline, no group headings.
+// Footer B (phase 076, WEB-86, W076), laptop sheet phase 092, short phone footer phase 103 (preview footer-phone B).
+// All eight links (Розділи / Допомога, each a `ul` with an aria-label), the support e-mail and © are in the HTML at every width. No store link, no tagline, no group headings.
+// Below 768 px: plain 48 px rows under a thin line, no card, no logo; with `short` (the page's header has the burger) `.in-menu` entries are hidden.
+// From 768 px: ONE compact NeuCard with the header's brand and two link columns. From 1024 px: a dark mocha sheet, all links in one row, brand left.
 // `current` puts aria-current="page" on the matching «Розділи» row.
 // The CSS lives in src/styles/footer.css and Layout inlines it after the content only when the footer renders (a scoped <style> here would be hoisted into
 // every page that imports Layout, also the admin pages that hide the footer: ~3 KB of HTML over their budget). Plain selectors under .ft.
@@ -12,8 +13,10 @@ import { t } from "../i18n/t";
 
 interface Props {
   current?: "home" | "clients" | "masters" | "guides";
+  /** The page's header has the burger menu: below 768 px hide what the menu already links to. Set by Layout. Default false. */
+  short?: boolean;
 }
-const { current } = Astro.props;
+const { current, short = false } = Astro.props;
 const pages = [
   { id: "home", href: "/", label: t("footer.home") },
   { id: "clients", href: "/dlia-kliientiv", label: t("footer.forClients") },
@@ -21,14 +24,14 @@ const pages = [
   { id: "guides", href: "/porady", label: t("footer.guides") },
 ];
 const help = [
-  { href: "/support", label: t("footer.supportShort") },
-  { href: "/delete-account", label: t("footer.deleteAccount") },
+  { href: "/support", label: t("footer.supportShort"), inMenu: true },
+  { href: "/delete-account", label: t("footer.deleteAccount"), inMenu: true },
   { href: "/privacy", label: t("footer.privacyShort") },
   { href: "/terms", label: t("footer.termsShort") },
 ];
 ---
 
-<footer class="site-footer ft">
+<footer class:list={["site-footer", "ft", { "ft-short": short }]}>
   <div class="vt-container">
     <NeuCard class="ft-face">
       <a class="brand" href="/" aria-label={t("a11y.home")}>
@@ -36,11 +39,11 @@ const help = [
         <span class="vt-wordmark word">{t("site.name")}</span>
       </a>
       <nav class="ft-nav" aria-label={t("footer.nav")}>
-        <ul aria-label={t("footer.groupPages")}>
+        <ul aria-label={t("footer.groupPages")} class="in-menu">
           {pages.map((p) => <li><a class="ft-l" href={p.href} aria-current={p.id === current ? "page" : undefined}><span class="vt-u">{p.label}</span></a></li>)}
         </ul>
         <ul aria-label={t("footer.groupHelp")}>
-          {help.map((p) => <li><a class="ft-l" href={p.href}><span class="vt-u">{p.label}</span></a></li>)}
+          {help.map((p) => <li class={p.inMenu ? "in-menu" : undefined}><a class="ft-l" href={p.href}><span class="vt-u">{p.label}</span></a></li>)}
         </ul>
       </nav>
       <p class="ft-legal">
