@@ -577,7 +577,7 @@ describe("row buttons: one delegated listener set", () => {
         await loaded;
         if (how === "keyboard focus") await page.keyboard.press("Enter");
         else await button.click();
-        await page.waitForSelector("[data-screen]:not([hidden])");
+        await onScreen(page, "masters"); // the profile is a data-screen too: only the step the button opens proves the flow is open
         const chosen = await pressed(page);
         assert.ok(chosen.length === 1 && chosen[0] === id, `chosen ${chosen} for ${id}`);
       });
