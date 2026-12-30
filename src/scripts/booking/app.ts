@@ -60,6 +60,15 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
       hydrateIcons(root);
     }
   }
+  // Server category icons of the services step, the only step that has them (both link pages): same probe and bundled fallback as the
+  // profile's list. Scoped to the step, so early booking intent does not fetch the profile's icons ahead of their own deferral.
+  const list = root.querySelector<HTMLElement>("#svc-list");
+  const remote = list?.querySelectorAll<HTMLElement>(".ai[data-remote]:not([data-ready])");
+  if (remote?.length)
+    void import("./icon-probe").then((m) => m.probeRemote(list!), () => {
+      remote.forEach((e) => (e.dataset.src = e.dataset.fallback)); // the probe script did not load: bundled icons
+      hydrateIcons(list!);
+    });
   const siteKey = root.dataset.siteKey ?? "";
   const policy = root.dataset.policy ?? "";
   const salonName = root.dataset.salon ?? "";
