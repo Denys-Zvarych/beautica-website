@@ -10,7 +10,7 @@
   max-width: none;
   max-height: none;
   margin: 0;
-  padding: 0;
+  padding: 0 env(safe-area-inset-right, 0px) 0 env(safe-area-inset-left, 0px); /* the photo stays out of the notch; the black fills it */
   border: 0;
   overflow: hidden;
   overscroll-behavior: contain;
