@@ -94,8 +94,11 @@ describe("formatting", () => {
     assert.deepEqual([0, 1, 3, 12, 128].map(pluralReviews), ["0 відгуків", "1 відгук", "3 відгуки", "12 відгуків", "128 відгуків"]);
   });
   test("rating", () => {
-    assert.equal(formatRating(4.86), "4.9");
-    assert.equal(formatRating(5), "5.0");
+    assert.equal(formatRating(4.86), "4,9");
+    assert.equal(formatRating(4.9), "4,9");
+    assert.equal(formatRating(4), "4,0");
+    assert.equal(formatRating(4.95), "5,0"); // same rounding as before the comma
+    assert.equal(formatRating(5), "5,0");
     assert.equal(formatRating(null), "—");
   });
   test("title fits 60 chars, never cut mid-word; description fits 155", () => {
