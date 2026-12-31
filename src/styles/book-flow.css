@@ -720,26 +720,28 @@
 [data-screen="done"] .sumcard .kv {
   padding: calc(var(--vt-space-xs) / 2) 0;
 }
+/* Disc and heading on one line. */
 .hero {
   display: flex;
-  flex-direction: column;
+  justify-content: center;
   align-items: center;
+  gap: var(--vt-space-sm);
   text-align: center;
 }
 .hero .disc {
   display: grid;
   place-items: center;
   flex: none;
-  width: calc(var(--vt-space-xl) + var(--vt-space-md));
-  height: calc(var(--vt-space-xl) + var(--vt-space-md));
+  width: var(--vt-space-xl);
+  height: var(--vt-space-xl);
   border-radius: 50%;
   background: var(--vt-color-accent);
   color: var(--vt-color-cream);
-  --icon-size: var(--vt-app-icon-30);
+  --icon-size: var(--vt-app-icon-22);
   --icon-gap: 0;
 }
 .hero h2 {
-  margin: calc(var(--vt-space-xs) + var(--vt-space-xs) / 2) 0 0;
+  margin: 0;
   font: var(--vt-fw-heading) var(--vt-fs-heading) / var(--vt-lh-heading) var(--vt-font-display);
 }
 .hero + p {
@@ -749,20 +751,6 @@
 /* Done screen (phase 104, GST-134): a two-master salon checkout fits 360x740. Scoped, so the confirm, cancel and review screens keep their spacing. */
 [data-screen="done"] {
   --done-gap: calc(var(--vt-space-sm) + var(--vt-space-xs) / 2);
-}
-/* Disc and heading on one line. */
-[data-screen="done"] .hero {
-  flex-direction: row;
-  justify-content: center;
-  gap: var(--vt-space-sm);
-}
-[data-screen="done"] .hero .disc {
-  width: var(--vt-space-xl);
-  height: var(--vt-space-xl);
-  --icon-size: var(--vt-app-icon-22);
-}
-[data-screen="done"] .hero h2 {
-  margin: 0;
 }
 [data-screen="done"] .pad-h > :is(.g-md, .g-lg) {
   height: var(--done-gap);
