@@ -12,7 +12,7 @@
 //                  S1 classic (M1, M2)   S2 gel (M1)   S3 brows (M2, M3)   S4 pedicure (nobody). M2 does not work on Mondays, every master not on Sundays.
 //                  GET  /book/s/{slug}/masters/{masterId}/bookable-days | availability   (serviceId = that master's assignment id; foreign id -> 404)
 //                  POST /book/s/{slug}/masters/{masterId}/booking   (body {masterServiceIds, ...}; a slug containing "c409" answers M2 with 409 for the 09:00 slot,
-//                  "c401" answers M2 with 401; the same master + time twice = 409; a slug containing "dollar" names S3 «Брови $& тест»)
+//                  "wiz-tg*" bookings return telegram {available:true, linked:false} (phase 104); "c401" answers M2 with 401; the same master + time twice = 409; a slug containing "dollar" names S3 «Брови $& тест»)
 //   phone          ...0503 -> 503, ...0429 -> 429, ...0400 -> 400 "Verification failed"; anything else sends.   code 000000 = wrong, else ok
 //   GET /__mock/log -> every request seen (method, path, headers, body), newest last.   POST /__mock/reset clears it.
 import { createServer } from "node:http";
@@ -263,7 +263,7 @@ const wizInfo = (slug = "") => ({
   buildingNo: "7",
   updatedAt: "2026-10-20T10:00:00Z",
   description: "Салон для тестів майстра без особистого посилання.",
-  locationNote: "2 поверх",
+  locationNote: slug.includes("-fit") ? null : "2 поверх", // phase 104: the "-fit" slugs have the one-line address of the fit rule
   portfolio: [],
   serviceCategories: wizCats.map(([category, displayName]) => {
     const services = [...WIZ.services, ...wizExtra(slug)].filter((sv) => sv.category === category).map((sv) => ({ id: sv.id, name: slug.includes("dollar") && sv.n === 3 ? "Брови $& тест" : sv.name, baseDurationMinutes: sv.min, priceMin: sv.price, priceDisplay: sv.label }));
@@ -433,7 +433,7 @@ export async function startMockApi() {
         wizBooked.add(taken);
         const minutes = r.services.reduce((a, x) => a + x.min, 0);
         // phase 046: a slug containing "attm2" attaches only master 2's booking to the guest's account (the visit shows the line when ANY booking is attached)
-        return json(res, 201, { ...(slug.includes("attm2") && r.master.n === 2 ? { attachedToAccount: true } : {}), bookingId: uid("1", r.master.n), appointmentId: r.services.length > 1 ? uid("2", r.master.n) : null, startsAt: b.startsAt, masterName: r.master.name, serviceName: r.services.map((x) => x.name).join(", "), durationMinutes: minutes, cancelUrl: `https://beautica.app/book/cancel/123e4567-e89b-42d3-a456-42661417400${r.master.n}` });
+        return json(res, 201, { ...(slug.startsWith("wiz-tg") ? { telegram: { available: true, linked: false } } : {}), ...(slug.includes("attm2") && r.master.n === 2 ? { attachedToAccount: true } : {}), bookingId: uid("1", r.master.n), appointmentId: r.services.length > 1 ? uid("2", r.master.n) : null, startsAt: b.startsAt, masterName: r.master.name, serviceName: r.services.map((x) => x.name).join(", "), durationMinutes: minutes, cancelUrl: `https://beautica.app/book/cancel/123e4567-e89b-42d3-a456-42661417400${r.master.n}` });
       }
       const r = wizResolve(masterId, ids);
       if (!r) return err(res, 404, "Not found");
