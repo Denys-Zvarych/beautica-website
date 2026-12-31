@@ -40,7 +40,7 @@ if (result.kind === "open") {
 const retry = { href: "?", label: t("review.unavailableCta") };
 ---
 
-<Layout title={t("review.metaTitle")} canonicalPath="/r" description={t("review.metaDescription")} noindex noReferrer analytics={false} hideHeader hideFooter preloadLatin={false}>
+<Layout title={t("review.metaTitle")} canonicalPath="/r" description={t("review.metaDescription")} noindex noReferrer analytics={false} coverViewport hideHeader hideFooter preloadLatin={false}>
   {
     result.kind === "rate-limited" || result.kind === "unavailable" ? (
       <BookNotice topbar={t("review.topbar")} title={t("review.unavailableTitle")} text={t("review.unavailableText")} cta={retry} />

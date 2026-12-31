@@ -47,6 +47,23 @@
    scoped CSS does not reach script-created nodes. Components that own their styles (Icon, CtaButton, NeuCard, Chip, SlotChip,
    NeuInset) keep them; this file only lays them out. Icon sizes/gaps are passed with --icon-size / --icon-gap. */
 
+/* ---------- safe areas (these pages render viewport-fit=cover, Layout coverViewport; every inset is 0 elsewhere) ----------
+   The sticky bars pad themselves (max(own padding, inset)); here: the sides, the top of a screen without a top bar (the salon cover may
+   run under it) and the end of a screen without a bottom bar. */
+body {
+  padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+}
+.screen > .body:first-child:not(:has(> .cover)) {
+  margin-top: env(safe-area-inset-top, 0px);
+}
+.screen > .body:last-child,
+.phone > .body:last-child {
+  margin-bottom: env(safe-area-inset-bottom, 0px);
+}
+.skip-link {
+  left: max(var(--vt-space-md), env(safe-area-inset-left, 0px));
+}
+
 /* ---------- page column (Scaffold on a phone; centred on wide screens) ---------- */
 .phone {
   /* The app prints secondary text in BrandColors.muted, about 2.7:1 on the page base: it fails WCAG AA (and the project rule "muted is
@@ -146,6 +163,7 @@
   z-index: 4;
   background: var(--vt-color-base);
   padding: var(--vt-space-md) var(--vt-space-lg) var(--vt-space-sm);
+  padding-top: calc(var(--vt-space-md) + env(safe-area-inset-top, 0px));
 }
 .topbar .in {
   position: relative;
@@ -557,6 +575,7 @@ a.tab {
   position: sticky;
   bottom: 0;
   padding: var(--vt-space-sm) var(--vt-space-lg) var(--vt-space-md);
+  padding-bottom: max(var(--vt-space-md), env(safe-area-inset-bottom));
   background: var(--vt-color-base);
 }
 .shelf .cta,
@@ -669,9 +688,9 @@ a.tab {
   position: fixed;
   z-index: 20;
   top: max(var(--vt-space-md), env(safe-area-inset-top));
-  left: 50%;
+  left: calc(50% + (env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px)) / 2);
   transform: translateX(-50%);
-  width: calc(100% - 2 * var(--vt-space-md));
+  width: calc(100% - 2 * var(--vt-space-md) - env(safe-area-inset-left, 0px) - env(safe-area-inset-right, 0px));
   max-width: calc(var(--vt-app-col) - 2 * var(--vt-space-md));
   align-items: center;
   padding: var(--vt-space-sm) var(--vt-space-md);
