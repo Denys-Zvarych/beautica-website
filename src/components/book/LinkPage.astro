@@ -29,7 +29,7 @@ const { info, notice, sort, cfg, slug } = page;
 ---
 
 {/* preloadLatin stays false: better FCP, no LCP gain from preloading the Latin fonts, and the salon page gets worse. */}
-<Layout title={title} description={description} noindex={!info} image={image ?? undefined} imageAlt={imageAlt} robots={info && sort !== "NEWEST" ? "noindex, follow" : undefined} twitterCard="summary" ogType={ogType} jsonLd={jsonLd} hideHeader hideFooter preloadLatin={false} preconnect={info ? cfg.apiOrigin : undefined} preconnectImage={imageOrigin(...preconnectImages)}>
+<Layout title={title} description={description} noindex={!info} image={image ?? undefined} imageAlt={imageAlt} robots={info && sort !== "NEWEST" ? "noindex, follow" : undefined} coverViewport twitterCard="summary" ogType={ogType} jsonLd={jsonLd} hideHeader hideFooter preloadLatin={false} preconnect={info ? cfg.apiOrigin : undefined} preconnectImage={imageOrigin(...preconnectImages)}>
   {
     info ? (
       <main

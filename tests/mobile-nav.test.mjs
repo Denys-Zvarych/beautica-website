@@ -412,11 +412,11 @@ describe("viewport-fit=cover only on the edge pages (check 12)", () => {
   test(`viewport meta has viewport-fit=cover on ${EDGE.length} edge pages`, async () => {
     for (const path of EDGE) assert.match((await viewport(path)) ?? "", /viewport-fit=cover/, path);
   });
-  test("viewport meta stays plain on the SSR booking link pages /book/{slug} and /book/s/{slug} (mock backend fixtures)", async () => {
+  test("the SSR booking link pages cover the viewport (sticky bottom card) without html.edge (mock backend fixtures)", async () => {
     for (const path of ["/book/oksana-ab12", "/book/s/lavanda-1111"]) {
-      const v = await viewport(path);
-      assert.equal(v, "width=device-width, initial-scale=1", `${path}: ${v}`);
-      assert.ok(!/viewport-fit/.test(v), path);
+      const html = await (await fetch(BASE + path)).text();
+      assert.match((await viewport(path)) ?? "", /viewport-fit=cover/, path);
+      assert.ok(!/<html[^>]*class="[^"]*\bedge\b/.test(html), `${path}: html.edge`);
     }
   });
   test("viewport meta stays plain on /404 and the booking-steps fragment has none", async () => {

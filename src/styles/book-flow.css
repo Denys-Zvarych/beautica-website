@@ -835,7 +835,7 @@
 .shelf.slim .panel {
   position: absolute;
   inset: auto 0 100%;
-  max-height: calc(100dvh - 100%);
+  max-height: calc(100dvh - 100% - env(safe-area-inset-top, 0px));
   overflow-y: auto;
   padding: var(--vt-space-md) var(--in) var(--vt-space-sm);
   background: var(--vt-color-base-emphasis);

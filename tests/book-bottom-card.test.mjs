@@ -8,7 +8,7 @@ import { join } from "node:path";
 import sharp from "sharp";
 import { launch } from "./helpers/browser.mjs";
 import { BASE, MOCK_API, ROOT, requireBase, uk } from "./helpers/env.mjs";
-import { bookPage, pickableDay, SVC_ID } from "./helpers/book.mjs";
+import { bookPage, fillContact, pickableDay, SVC_ID } from "./helpers/book.mjs";
 import { salonPage, pickServices, toggleMaster, clickAndLoadDays, scheduleMaster, pickDay, M1, M2, S2, S3 } from "./helpers/salon.mjs";
 import { SVC } from "./helpers/mock-api.mjs";
 import { formatDuration, formatPriceFrom, pluralServices } from "../src/lib/booking/format.ts";
@@ -418,6 +418,95 @@ describe("open list: accessibility, small windows, contrast, salon", () => {
       assert.equal(await p.panel.locator(".sel-entry .t-strong").innerText(), evil);
       assert.equal(await p.panel.locator("img").count(), 0);
       assert.deepEqual(dialogs, []);
+    });
+  });
+});
+
+describe("safe-area insets (rounded corners, home indicator)", () => {
+  const PORTRAIT = { width: 402, height: 874, insets: { top: 0, right: 0, bottom: 34, left: 0 } };
+  const LANDSCAPE = { width: 874, height: 402, insets: { top: 0, right: 62, bottom: 21, left: 62 } };
+  const NONE = { top: 0, right: 0, bottom: 0, left: 0 };
+  const setInsets = async (page, insets) => {
+    const cdp = await page.context().newCDPSession(page);
+    await cdp.send("Emulation.setSafeAreaInsetsOverride", { insets });
+  };
+  /** The bar reaches the physical bottom edge; its button is above the bottom inset and inside the side insets. */
+  const clear = async (page, bar, button, { width, height, insets }, what) => {
+    // Chromium applies the emulated insets whatever the meta says; iOS gives 0 without viewport-fit=cover, so the meta is asserted.
+    assert.match(await page.getAttribute('meta[name="viewport"]', "content"), /viewport-fit=cover/, `${what}: viewport meta`);
+    await page.mouse.move(0, 0);
+    await settled(page);
+    const [b, c] = [await box(page.locator(bar)), await box(page.locator(button))];
+    assert.ok(Math.abs(b.bottom - height) <= 0.5, `${what}: the bar ends at ${b.bottom} of ${height}`);
+    assert.ok(c.bottom <= height - insets.bottom + 0.5, `${what}: button bottom ${c.bottom}, limit ${height - insets.bottom}`);
+    assert.ok(c.left >= insets.left && c.right <= width - insets.right, `${what}: button ${c.left}..${c.right} of ${width}`);
+    assert.ok(c.width > 0 && c.height > 0, `${what}: button is visible`);
+  };
+
+  for (const [name, screen] of [["portrait", PORTRAIT], ["landscape", LANDSCAPE]]) {
+    test(`master link, ${name}: the button of every bar stays clear`, async () => {
+      await withPage({ width: screen.width, height: screen.height }, async (page) => {
+        await setInsets(page, screen.insets);
+        await clear(page, "[data-screen=profile] .shelf", "#book-cta", screen, "profile .shelf");
+        await toServices(page);
+        await clear(page, '[data-sb="services"]', "#cta-services", screen, ".shelf.slim services");
+        await parts(page, "services").sum.click();
+        await clear(page, '[data-sb="services"]', "#cta-services", screen, ".shelf.slim open list");
+        const panel = await box(parts(page, "services").panel);
+        assert.ok(panel.top >= -0.5 && panel.left >= screen.insets.left && panel.right <= screen.width - screen.insets.right, `panel ${JSON.stringify(panel)}`);
+        await page.click("#cta-services");
+        await page.click(`[data-day="${await pickableDay(page)}"]`);
+        await clear(page, '[data-sb="date"]', "#cta-date", screen, ".shelf.slim date");
+        await page.click("#cta-date");
+        await page.locator("#slots .slot").nth(2).click();
+        await clear(page, '[data-sb="time"]', "#cta-time", screen, ".shelf.slim time");
+        await page.click("#cta-time");
+        await fillContact(page);
+        await page.click("#cta-contact");
+        await page.waitForSelector("#otp", { state: "visible" });
+        await clear(page, ".authbottom", "#cta-otp", screen, ".authbottom");
+        await page.locator("#otp input").fill("123456");
+        await page.waitForSelector("#confirm-card", { state: "visible" });
+        await clear(page, "[data-screen=confirm] .footer", "#cta-confirm", screen, ".footer");
+      });
+    });
+
+    test(`salon link, ${name}: the profile and masters cards stay clear`, async () => {
+      const env = await salonPage(browser, `wiz-bbc-safe-${name}`, { width: screen.width, height: screen.height });
+      const { page } = env;
+      try {
+        await setInsets(page, screen.insets);
+        await clear(page, "[data-screen=profile] .shelf.salon", "[data-screen=profile] .shelf .cta:visible", screen, ".shelf.salon");
+        await pickServices(page, S2, S3);
+        await page.click("#cta-services");
+        await toggleMaster(page, M1);
+        await clear(page, '[data-sb="masters"]', "#cta-masters", screen, "masters .shelf");
+        assert.deepEqual(env.problems, []);
+      } finally {
+        await env.context.close();
+      }
+    });
+
+    test(`review page, ${name}: the send button stays clear`, async () => {
+      // A short window: the form must be longer than it, or the bar stands after the content and not at the bottom (as before this change).
+      const height = Math.min(screen.height, 600);
+      const env = await bookPage(browser, "", { path: `/r/rvopen-test-safe-${name}`, clock: false, width: screen.width, height });
+      try {
+        await setInsets(env.page, screen.insets);
+        await clear(env.page, ".footer", "#rv-submit", { ...screen, height }, "review .footer");
+      } finally {
+        await env.context.close();
+      }
+    });
+  }
+
+  test("insets 0: the slim card stays at most 62 px", async () => {
+    await withPage({ width: PORTRAIT.width, height: PORTRAIT.height }, async (page) => {
+      await setInsets(page, NONE);
+      await toDate(page);
+      await settled(page);
+      const { height } = await box(parts(page, "date").card);
+      assert.ok(height <= 62, `card is ${height} px`);
     });
   });
 });
