@@ -129,6 +129,8 @@ describe("loading the booking", () => {
       await assertOnlyState(page, "closed");
       assert.equal(await page.getByRole("heading", { name: c.closedTitle }).isVisible(), true);
       assert.equal(await page.getByText(c.closedText).isVisible(), true);
+      // Literal on purpose (user 2026-12-31): the other asserts read uk.json, so they cannot catch the sentence coming back.
+      assert.doesNotMatch(await state("closed").innerText(), /Зверніться|майстр/i, "no «contact the master» advice");
       await oneH1(page, "closed");
     });
   });
