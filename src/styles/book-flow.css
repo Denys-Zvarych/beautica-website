@@ -703,22 +703,22 @@
 .sumcard .field textarea {
   padding: calc(var(--vt-space-sm) + var(--vt-space-xs) / 2) var(--vt-space-md);
 }
-/* Done screen (phase 025): tighter rows than the confirm card, 16 px gutters, success disc + heading + subtitle centred in a column. */
+/* Done screen (phase 025, tightened in phase 104): tighter rows than the confirm card, 16 px gutters, success disc beside the heading, the pair and the subtitle centred. */
 [data-screen="done"] .body {
-  padding-top: calc(var(--vt-space-sm) + var(--vt-space-xs));
+  padding-top: var(--vt-space-sm);
 }
 [data-screen="done"] .pad-h,
 [data-screen="confirm"] .pad-h {
   padding-inline: var(--vt-space-md);
 }
 [data-screen="done"] .sumcard .rule {
-  margin: var(--vt-space-sm) 0;
+  margin: var(--vt-space-xs) 0;
 }
 [data-screen="done"] .sumcard .recap-row {
-  padding: calc(var(--vt-space-xs) + var(--vt-app-hair)) 0;
+  padding: calc(var(--vt-space-xs) / 2) 0;
 }
 [data-screen="done"] .sumcard .kv {
-  padding: var(--vt-space-xs) 0;
+  padding: calc(var(--vt-space-xs) / 2) 0;
 }
 .hero {
   display: flex;
@@ -745,6 +745,46 @@
 .hero + p {
   margin-top: calc(var(--vt-space-xs) / 2);
   font-size: var(--vt-fs-body);
+}
+/* Done screen (phase 104, GST-134): a two-master salon checkout fits 360x740. Scoped, so the confirm, cancel and review screens keep their spacing. */
+[data-screen="done"] {
+  --done-gap: calc(var(--vt-space-sm) + var(--vt-space-xs) / 2);
+}
+/* Disc and heading on one line. */
+[data-screen="done"] .hero {
+  flex-direction: row;
+  justify-content: center;
+  gap: var(--vt-space-sm);
+}
+[data-screen="done"] .hero .disc {
+  width: var(--vt-space-xl);
+  height: var(--vt-space-xl);
+  --icon-size: var(--vt-app-icon-22);
+}
+[data-screen="done"] .hero h2 {
+  margin: 0;
+}
+[data-screen="done"] .pad-h > :is(.g-md, .g-lg) {
+  height: var(--done-gap);
+}
+[data-screen="done"] .appts {
+  gap: var(--done-gap);
+}
+[data-screen="done"] .appt > .g-sm {
+  height: var(--vt-space-xs);
+}
+/* The salon card has no title above it, so no gap either. */
+[data-screen="done"] .appt > .g-sm:first-child {
+  height: 0;
+}
+[data-screen="done"] .neu-card.sumcard {
+  padding-block: var(--done-gap);
+}
+[data-screen="done"] .sumcard .recap-sum {
+  margin: var(--vt-space-xs) 0;
+}
+[data-screen="done"] .sumcard .calwrap {
+  row-gap: var(--vt-space-xs);
 }
 
 /* ---------- the one-line bottom card of the services / date / time steps (phase 100; approved preview booking-bottom-card, version B) ----------

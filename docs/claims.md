@@ -136,8 +136,8 @@ Columns:
 | B2B: link is for independent masters and salon owners/admins (salon link per active salon) | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:33` | live |
 | B2B: the «Клієнти» list shows the next visit and the visit history by month; the master sees client names, the phone only the independent master, salon owner and admin | dlia-maistriv#h-feat | `../docs/specs/client.md:61` | live |
 | B2B: the phone is shown only to the independent master, salon owner and salon admin, never to a salon master | dlia-maistriv#h-faq | `../docs/specs/client.md:65` | live |
-| B2B: a client list holds the owner's own client base: the master sees own schedule and client names, phones only the owner and salon admin (a2) | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:153` | live |
-| B2B: «Вільні години для Stories» shares free times as an Instagram Stories picture with a ready caption (the in-app «Вільні години») | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:190` | live |
+| B2B: a client list holds the owner's own client base: the master sees own schedule and client names, phones only the owner and salon admin (a2) | dlia-maistriv#h-faq | `../docs/specs/guest-booking.md:175` | live |
+| B2B: «Вільні години для Stories» shares free times as an Instagram Stories picture with a ready caption (the in-app «Вільні години») | dlia-maistriv#h-feat | `../docs/specs/guest-booking.md:94` | live |
 | B2B: «Вільні години» (the Stories share) exists in the app | dlia-maistriv#h-feat | `../beautica-mobile/lib/l10n/app_uk.arb:8162#"freeHoursTitle":` | live |
 | B2B: a client sees their bookings, past visits and favourite masters in the app and can rebook from the wish list | dlia-maistriv#h-faq | `../docs/specs/favorites.md:46` | live |
 | B2B: favourites tab and wish list for a client | dlia-maistriv#h-faq | `../docs/specs/favorites.md:16` | live |
