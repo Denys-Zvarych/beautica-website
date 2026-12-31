@@ -44,6 +44,10 @@ pins its SHA-256: any edit to the workflow must update `EXPECTED_SHA256` in the 
   (high-severity advisories), and CI runs `npm audit --omit=dev --audit-level=high`. **Remove this override when
   wrangler / `@astrojs/cloudflare` are bumped to a version whose miniflare depends on `undici >= 7.30.1`**
   (check with `npm ls undici` and `npm audit --omit=dev`).
+- `miniflare` -> `ws 8.23.4` and `@cloudflare/vite-plugin` -> `ws 8.23.4`: both production paths pin a `ws` with
+  high-severity advisories (GHSA-rx28-c24h-x234, GHSA-w7p6-25gg-jppr, GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525).
+  **Remove when wrangler / `@astrojs/cloudflare` bring `ws >= 8.23.4`** (check with `npm ls ws`). Lighthouse's
+  dev-only `ws` is not overridden.
 
 ## Git flow
 
