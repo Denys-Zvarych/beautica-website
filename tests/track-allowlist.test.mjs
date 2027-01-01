@@ -40,10 +40,12 @@ describe("track(): event and prop allow-list (README § 10)", () => {
     track("store_click", { store: "google_play", placement: "hero", phone: "+380671234567", name: "Олена", token: TOKEN, email: "a@b.ua" });
     track("service_selected", { count: 2, slug: "x", bookingId: "b1" });
     track("booking_error", { code: 409, message: "Олена, +380671234567" });
+    track("booking_error", { code: "turnstile" });
     assert.deepEqual(sentTo, [
       ["store_click", { store: "google_play", placement: "hero" }],
       ["service_selected", { count: 2 }],
       ["booking_error", { code: 409 }],
+      ["booking_error", { code: "turnstile" }],
     ]);
   });
 

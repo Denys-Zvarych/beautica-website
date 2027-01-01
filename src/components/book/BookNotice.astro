@@ -11,11 +11,14 @@ interface Props {
   /** Omitted on the retired-link page: the heading says it all. */
   text?: string;
   cta?: { href: string; label: string };
+  /** Link pages only (phase 106 D1): the public values the live site runs with, read by the daily check. Not data-book-root: no script starts. */
+  api?: string;
+  siteKey?: string;
 }
-const { topbar, title, text, cta } = Astro.props;
+const { topbar, title, text, cta, api, siteKey } = Astro.props;
 ---
 
-<main class="phone" id="main">
+<main class="phone" id="main" data-api={api} data-site-key={siteKey}>
   <BookTopBar title={topbar} href="/" />
   <div class="body">
     <div class="scroll">
