@@ -8,6 +8,7 @@ import { bookPage, mockLog, logMark, callsTo, shot, MASTER_TAB } from "./helpers
 import { EVIL, ICON_REMOTE, ICON_EVIL, LONG_NOTE } from "./helpers/mock-api.mjs";
 import { visibleBox } from "./helpers/browser.mjs";
 import { PRIVACY_POLICY_VERSION } from "../src/config/legal.mjs";
+import { formatRating } from "../src/lib/booking/format.ts";
 const text = (loc) => loc.innerText().then((s) => s.replace(/\s+/g, " ").trim());
 
 requireBase();
@@ -85,6 +86,20 @@ describe("master page, bookable: first HTML (no JS) is complete", async () => {
     assert.equal(biz.review[0].author.name, "Марина К.");
     assert.equal(crumbs["@type"], "BreadcrumbList");
     assert.equal(h.includes("FAQPage"), false);
+  });
+  test("REV-48: the rating reads with a comma on screen and in the spoken labels, never with a dot", () => {
+    const shown = formatRating(4.9);
+    assert.equal(shown, "4,9");
+    const page = h.replace(/<script[\s\S]*?<\/script>/g, "");
+    assert.equal(page.match(/<span class="t-stat">([^<]*)</)?.[1], shown, "stat tile");
+    assert.equal(page.match(/<span class="t-avg">([^<]*)</)?.[1], shown, "review summary");
+    const labels = [...page.matchAll(/aria-label="([^"]*)"/g)].map((m) => decode(m[1]));
+    assert.ok(labels.some((l) => l.startsWith(`${shown} ${uk.book.master.stats.rating}`)), "stat tile spoken label");
+    assert.ok(labels.includes(uk.book.master.ratingOf.replace("{rating}", shown)), "summary stars spoken label");
+    assert.ok(!labels.some((l) => /[0-5]\.[0-9]/.test(l)), "no spoken label with a dot");
+  });
+  test("REV-48: JSON-LD keeps the dot (a number for search engines)", () => {
+    assert.ok(h.includes('"ratingValue":4.9,'), "ratingValue is the raw number");
   });
   test("images carry explicit dimensions; the avatar is eager, portfolio lazy", () => {
     const imgs = [...h.matchAll(/<img [^>]*>/g)].map((m) => m[0]);
@@ -247,7 +262,7 @@ describe("salon page", async () => {
   });
   test("address, rating and review count are shown", () => {
     const text = strip(h);
-    assert.ok(text.includes("вул. Хрещатик, 22") && !text.includes("вул. Хрещатик, 22, Київ") && text.includes("4.8") && text.includes("312 відгуків"));
+    assert.ok(text.includes("вул. Хрещатик, 22") && !text.includes("вул. Хрещатик, 22, Київ") && text.includes(formatRating(4.8)) && text.includes("312 відгуків"));
   });
   test("a salon with no bookable master is the noindex «not accepting bookings» page; unknown = 404", async () => {
     const shut = await get("/book/s/shut-2222");
@@ -281,14 +296,14 @@ describe("salon hero card: rating line, address rule, note, image preconnect, co
   test("0 reviews: the rating line still renders, as «—» and «· 0 відгуків»", async () => {
     assert.equal(ratingLine(await page("salonnew-7001")), "— · 0 відгуків");
   });
-  test("rated salon: «4.8» and «· 12 відгуків»", async () => {
-    assert.equal(ratingLine(await page("salonrated-7012")), "4.8 · 12 відгуків");
+  test("rated salon: «4,8» and «· 12 відгуків»", async () => {
+    assert.equal(ratingLine(await page("salonrated-7012")), `${formatRating(4.8)} · 12 відгуків`);
   });
   test("review count plurals on the hero: 1 відгук / 2 відгуки / 5 відгуків / 11 відгуків", async () => {
-    assert.equal(ratingLine(await page("salonrc1-7021")), "4.8 · 1 відгук");
-    assert.equal(ratingLine(await page("salonrc2-7022")), "4.8 · 2 відгуки");
-    assert.equal(ratingLine(await page("salonrc5-7025")), "4.8 · 5 відгуків");
-    assert.equal(ratingLine(await page("salonrc11-7031")), "4.8 · 11 відгуків");
+    assert.equal(ratingLine(await page("salonrc1-7021")), `${formatRating(4.8)} · 1 відгук`);
+    assert.equal(ratingLine(await page("salonrc2-7022")), `${formatRating(4.8)} · 2 відгуки`);
+    assert.equal(ratingLine(await page("salonrc5-7025")), `${formatRating(4.8)} · 5 відгуків`);
+    assert.equal(ratingLine(await page("salonrc11-7031")), `${formatRating(4.8)} · 11 відгуків`);
   });
   test("the hero address is one line «місто, вулиця, будинок» (LOC-18); the region never shows", async () => {
     assert.deepEqual(addrLines(await page("lavanda-1111")), ["Київ, вул. Хрещатик, 22"]);
@@ -947,7 +962,13 @@ describe("audit cycle 3", () => {
     // The inert wizard template (phase 016) carries the full names for its own steps; the visible cards are what the design shows.
     assert.equal(strip(h.replace(/<template id="book-steps">[\s\S]*<\/template>/, "")).includes("Майстер1 Тест"), false, "first name only, as in the design");
     const rates = [...h.matchAll(/<a class="mcard[^>]*>[\s\S]*?<\/a>/g)].map((m) => (m[0].match(/class="t-strong11">([^<]*)</) ?? [])[1] ?? null);
-    assert.deepEqual(rates, ["4.9", "4.8", null, "4.7", "5.0", "4.6", "4.9", "4.5"], "★ rating per master as the app's card; no line while unreviewed");
+    assert.deepEqual(rates, [4.9, 4.8, null, 4.7, 5, 4.6, 4.9, 4.5].map((r) => r && formatRating(r)), "★ rating per master as the app's card; no line while unreviewed");
+  });
+
+  test("REV-48: the master card's spoken label says the rating with a comma", async () => {
+    const h = (await get("/book/s/lavanda-1111")).body;
+    const label = decode(h.match(/<a class="mcard[^>]*aria-label="([^"]*)"/)[1]);
+    assert.ok(label.endsWith(uk.book.salon.ratingOf.replace("{rating}", formatRating(4.9))), label);
   });
 
   test("the location note is aligned under the address text (same left edge as the street line)", async () => {

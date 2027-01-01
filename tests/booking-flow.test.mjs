@@ -8,6 +8,7 @@ import { parseIcs } from "./helpers/ics-parse.mjs";
 import { bookPage, mockLog, callsTo, driveTo, fillContact, pickableDay, shot, toggleConsent, SVC_ID } from "./helpers/book.mjs";
 import { PRIVACY_POLICY_VERSION } from "../src/config/legal.mjs";
 import { UMAMI_SCRIPT_SRC, UMAMI_HOST_URL, CF_BEACON_SRC } from "../src/config/analytics.mjs";
+import { formatRating } from "../src/lib/booking/format.ts";
 
 let browser;
 before(async () => (browser = await launch()));
@@ -311,10 +312,10 @@ describe("happy path: one service", () => {
     });
   });
 
-  test("the strip on every step shows the rating like the app: «★ 4.9 (128)», «★ —» for an unreviewed master, the role label without a title", async () => {
+  test("the strip on every step shows the rating like the app: «★ 4,9 (128)», «★ —» for an unreviewed master, the role label without a title", async () => {
     await withPage("oksana-ab12", {}, async ({ page }) => {
       await driveTo(page, "date");
-      assert.match(await text(page.locator("[data-screen=date] .strip .rate")), /^4\.9 \(\d+\)$/);
+      assert.match(await text(page.locator("[data-screen=date] .strip .rate")), new RegExp(`^${formatRating(4.9)} \\(\\d+\\)$`));
       assert.ok((await text(page.locator("[data-screen=date] .strip"))).includes("Запис до майстра"));
     });
     await withPage("sparse-0001", {}, async ({ page }) => {
