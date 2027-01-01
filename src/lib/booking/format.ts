@@ -37,9 +37,9 @@ export function pluralReviews(n: number): string {
   return `${n} ${word}`;
 }
 
-/** One decimal, comma-free ("4.9" as the app shows it); null -> "—". */
+/** One decimal with the Ukrainian comma («4,9», as the app shows it; REV-48); null -> "—". For people only: JSON-LD and the API keep the dot. */
 export function formatRating(avg: number | null): string {
-  return avg === null ? "—" : (Math.round(avg * 10) / 10).toFixed(1);
+  return avg === null ? "—" : (Math.round(avg * 10) / 10).toFixed(1).replace(".", ",");
 }
 
 /** "3 дні тому" style, coarse like the app's review cards. */

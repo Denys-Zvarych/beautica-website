@@ -122,7 +122,7 @@ describe("the form", () => {
     try {
       const { page } = env;
       assert.equal(await visibleScreen(page), "form");
-      assert.match(await text(page.locator("[data-screen=form] .strip")), /Ваш візит до майстра.*Оксана Коваленко.*Манікюр та педикюр.*4\.9.*\(128\)/);
+      assert.match(await text(page.locator("[data-screen=form] .strip")), new RegExp(`Ваш візит до майстра.*Оксана Коваленко.*Манікюр та педикюр.*${formatRating(4.9)}.*\\(128\\)`));
       assert.match(await text(page.locator("[data-screen=form]")), /Інші клієнти побачать ваш відгук як Олена К\. Телефон ніхто не побачить\./);
       assert.equal(await page.locator("#rv-submit").isDisabled(), true);
       const formatRated = await text(page.locator("[data-screen=form] .strip .rate"));

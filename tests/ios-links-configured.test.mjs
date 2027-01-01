@@ -3,19 +3,36 @@
 import { test, describe, before } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { ROOT } from "./helpers/env.mjs";
 import { FIXTURE, buildIosFixture } from "../scripts/build-ios-fixture.mjs";
 
 const FIX = join(ROOT, "dist-ios-fixture", "client");
 const AASA = join(".well-known", "apple-app-site-association");
+const DEPLOY_CFG = join(ROOT, ".wrangler", "deploy", "config.json"); // where `wrangler dev` / `deploy` find the last build
+const SENTINEL = '{"configPath":"../../dist/server/wrangler.json","sentinel":true}\n';
+const readCfg = () => (existsSync(DEPLOY_CFG) ? readFileSync(DEPLOY_CFG, "utf8") : null);
 const PAGES = ["/index.html", "/dlia-kliientiv.html", "/dlia-maistriv.html", "/l/invite.html", "/l/booking.html", "/l/review.html"];
 
 describe("configured iOS (fixture build)", () => {
   // Always a fresh build of the fixture (never a stale dist-ios-fixture); it touches no tracked file.
-  before(() => assert.equal(buildIosFixture({ stdio: "ignore" }), 0, "fixture build failed"));
+  // A sentinel stands in for the config during the build, so the check cannot pass on a leftover fixture pointer.
+  let cfgAfter;
+  before(() => {
+    const original = readCfg();
+    mkdirSync(dirname(DEPLOY_CFG), { recursive: true });
+    writeFileSync(DEPLOY_CFG, SENTINEL);
+    try {
+      assert.equal(buildIosFixture({ stdio: "ignore" }), 0, "fixture build failed");
+      cfgAfter = readCfg();
+    } finally {
+      if (original === null) rmSync(DEPLOY_CFG, { force: true });
+      else writeFileSync(DEPLOY_CFG, original);
+    }
+  });
   test("fixture build exists", () => assert.ok(existsSync(join(FIX, "index.html"))));
+  test("the deploy config points where it did before the fixture build", () => assert.equal(cfgAfter, SENTINEL));
 
   for (const page of PAGES)
     test(`${page}: real App Store link, no «Скоро»`, () => {
