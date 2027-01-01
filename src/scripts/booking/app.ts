@@ -599,6 +599,7 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
       $("#turn-err .t-fb").textContent = S.turnstileErr;
       if (from === "otp" && ready("contact")) go("contact", false);
       view("#turn-err", true);
+      track("booking_error", { code: "turnstile" });
       return;
     }
     const r = await sendOtp(api, phoneE164, policy, tk.token, detectOtpSmsFormat(currentEnv()));
@@ -606,18 +607,20 @@ export async function initBooking(root: HTMLElement): Promise<{ open(serviceId?:
     busy(btn, false);
     if (!r.ok) {
       dropKeyboard();
-      track("booking_error", { code: r.fail === "rate-limited" ? 429 : r.fail === "unavailable" ? 503 : "other" });
+      // A 400 on the first code is the refused bot check. Without a key on the page there is nothing to confirm: «SMS not available» (phase 106 D6, D9).
+      track("booking_error", { code: r.fail === "rate-limited" ? 429 : r.fail === "unavailable" ? 503 : r.fail === "validation" && from === "contact" ? "turnstile" : "other" });
+      const shown: Fail = !siteKey && r.fail === "validation" ? "unavailable" : r.fail;
       if (from === "otp") {
-        failBanner("otp", r.fail);
+        failBanner("otp", shown);
         startWebOtp(); // the old request was aborted at the click; the guest still waits for the earlier SMS
         return;
       }
-      if (r.fail === "validation") {
+      if (shown === "validation") {
         $("#turn-err .t-fb").textContent = S.turnstileErr;
         view("#turn-err", true);
         return;
       }
-      failBanner("cb", r.fail);
+      failBanner("cb", shown);
       return;
     }
     if (phoneE164 !== st.phone) st.guestToken = null; // the token always belongs to st.phone

@@ -19,6 +19,14 @@ for (const [, job, body] of ci.matchAll(/^  ([\w-]+):\n([\s\S]*?)(?=^  [\w-]+:\n
 const specs = readdirSync(join(ROOT, "tests")).filter((f) => f.endsWith(".test.mjs"));
 const excluded = (/TEST_EXCLUDE:\s*([\w.,-]+)/.exec(ci)?.[1] ?? "").split(",").filter(Boolean);
 
+// Phase 106 D10: the cause itself. Without keep_vars a deploy deletes the dashboard's bot check key and no guest can book.
+describe("wrangler.jsonc keeps the prod booking settings", () => {
+  const cfg = JSON.parse(read("wrangler.jsonc").replace(/^\s*\/\/.*$/gm, ""));
+  test("keep_vars is on", () => assert.equal(cfg.keep_vars, true));
+  test("the prod API address is exactly ours", () => assert.equal(cfg.vars.API_ORIGIN, "https://api.beautica.app"));
+  test("no Turnstile test key in prod's vars", () => assert.deepEqual(Object.values(cfg.vars).filter((v) => /^[123]x0{10,}/.test(v)), []));
+});
+
 describe("every spec runs on pull requests", () => {
   test("the workflow triggers on PRs to dev and main", () => assert.match(ci, /pull_request:\s*\n\s*branches: \[dev, main\]/));
   for (const f of specs)

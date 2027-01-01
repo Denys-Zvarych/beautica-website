@@ -3,7 +3,7 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { launch } from "./helpers/browser.mjs";
-import { BASE, MOCK_API, rawRequest, requireBase } from "./helpers/env.mjs";
+import { BASE, MOCK_API, rawRequest, requireBase, uk } from "./helpers/env.mjs";
 import { bookPage, callsTo, mockLog, shot } from "./helpers/book.mjs";
 import { formatRating } from "../src/lib/booking/format.ts";
 
@@ -28,6 +28,33 @@ const submitAll = async (page, stars) => {
 const SLOW = { timeout: 30000 }; // a loaded runner (parallel CI shards) needs well over Playwright's 15 s default
 const widgetReady = (page, id) => page.waitForSelector(`#${id} iframe`, { state: "attached", ...SLOW }); // the Turnstile widget must be mounted before a click that needs its token
 const POST_API = (token, tail) => `/api/v1/public/review-invites/${token}${tail}`;
+
+describe("no bot check key (phase 106 D9)", () => {
+  test("no key and the backend refuses: the general «try again» text, never «check your ratings»", async () => {
+    const token = tok("rvopen", 106);
+    // The key is emptied while the page is parsed (module scripts run after), so the same Worker serves the case.
+    const init = () =>
+      new MutationObserver(() => document.querySelectorAll("[data-site-key]").forEach((e) => e.dataset.siteKey && (e.dataset.siteKey = ""))).observe(document, { childList: true, subtree: true });
+    const env = await reviewPage(token, { init });
+    try {
+      const { page } = env;
+      const sent = [];
+      await page.route(`${MOCK_API}${POST_API(token, "/reviews")}`, (r) => {
+        sent.push(r.request().postDataJSON());
+        return r.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: `{"success":false,"message":"Verification failed"}` });
+      });
+      await rate(page, 0, 5);
+      await page.click("#rv-submit");
+      await page.waitForSelector("#rv-error", { state: "visible", ...SLOW });
+      assert.equal(await text(page.locator("#rv-error")), uk.review.errGeneric);
+      assert.equal(await visibleScreen(page), "form");
+      assert.equal(sent.length, 1);
+      assert.equal(sent[0].turnstileToken ?? null, null);
+    } finally {
+      await env.context.close();
+    }
+  });
+});
 
 describe("headers and markup (token route)", () => {
   for (const [name, token, status] of [["form", tok("rvopen", 1), 200], ["already", tok("rvdone", 1), 200], ["invalid", tok("zznone", 1), 404], ["429", tok("rvlimit", 1), 429], ["503", tok("rvdown", 1), 503]]) {

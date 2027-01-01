@@ -51,7 +51,7 @@ const { info, notice, sort, cfg, slug } = page;
         <slot />
       </main>
     ) : (
-      <BookNotice topbar={noticeTopbar} title={notice!.title} text={notice!.text} cta={notice!.cta} />
+      <BookNotice topbar={noticeTopbar} title={notice!.title} text={notice!.text} cta={notice!.cta} api={cfg.apiOrigin} siteKey={cfg.turnstileSiteKey} />
     )
   }
 </Layout>

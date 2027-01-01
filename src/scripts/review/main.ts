@@ -115,7 +115,7 @@ function init(root: HTMLElement, formScreen: HTMLElement): void {
   };
 
   // ---- submit
-  const failText = (fail: Fail): string => (fail === "network" ? S.errNetwork : fail === "rate-limited" ? S.errLimit : fail === "validation" ? S.errValidation : S.errGeneric);
+  const failText = (fail: Fail): string => (fail === "network" ? S.errNetwork : fail === "rate-limited" ? S.errLimit : fail === "validation" && siteKey ? S.errValidation : S.errGeneric);
   const setBusy = (on: boolean): void => {
     busy = on;
     submit.setAttribute("aria-busy", String(on));
