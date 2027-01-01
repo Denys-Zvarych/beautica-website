@@ -351,7 +351,7 @@ describe("endpoint and well-known", () => {
     assert.ok(Array.isArray(JSON.parse(res.body)));
   });
 
-  test("/.well-known/assetlinks.json holds one android_app handle_all_urls statement with all three signing fingerprints", async () => {
+  test("/.well-known/assetlinks.json holds one android_app handle_all_urls statement with exactly the four signing fingerprints", async () => {
     const res = await rawRequest("/.well-known/assetlinks.json");
     assert.notEqual(res.body.trim(), "");
     const statements = JSON.parse(res.body);
@@ -361,11 +361,16 @@ describe("endpoint and well-known", () => {
     assert.equal(target.namespace, "android_app");
     assert.equal(target.package_name, "com.beautica.app");
     const fingerprints = target.sha256_cert_fingerprints;
-    assert.equal(fingerprints.length, 3);
-    for (const fp of fingerprints) assert.match(fp, /^([0-9A-F]{2}:){31}[0-9A-F]{2}$/);
-    assert.ok(fingerprints.includes("EC:4E:53:47:89:90:97:76:D6:D6:E6:66:89:EA:DE:AE:2F:4B:EF:31:E7:BB:5F:11:95:13:95:D5:79:01:39:96"), "previous Play app signing key (before the 2026-10-27 upgrade, still used on current installs)");
-    assert.ok(fingerprints.includes("1E:4B:62:7A:C0:B8:5C:3C:85:4F:80:B7:85:F9:B4:8D:E8:A4:FF:40:D3:F7:1D:50:59:CF:6D:E7:9F:1A:DF:A4"), "new Play app signing key");
-    assert.ok(fingerprints.includes("84:C0:34:50:19:5C:16:DC:DC:C5:76:C1:94:D0:21:5F:DD:88:A5:AB:91:29:69:5A:EE:23:25:6F:95:2B:21:89"), "upload key");
+    assert.deepEqual(fingerprints, [
+      // previous Play app signing key (before the 2026-10-27 upgrade, still used on current installs)
+      "EC:4E:53:47:89:90:97:76:D6:D6:E6:66:89:EA:DE:AE:2F:4B:EF:31:E7:BB:5F:11:95:13:95:D5:79:01:39:96",
+      // upload key
+      "84:C0:34:50:19:5C:16:DC:DC:C5:76:C1:94:D0:21:5F:DD:88:A5:AB:91:29:69:5A:EE:23:25:6F:95:2B:21:89",
+      // new Play app signing key
+      "1E:4B:62:7A:C0:B8:5C:3C:85:4F:80:B7:85:F9:B4:8D:E8:A4:FF:40:D3:F7:1D:50:59:CF:6D:E7:9F:1A:DF:A4",
+      // Play post-quantum app signing key
+      "AB:28:2F:02:7C:BB:24:66:18:9A:03:63:AE:81:EE:BC:9C:D6:BC:AA:8E:A9:31:4C:60:5C:BD:C4:50:7E:55:7F",
+    ]);
   });
 
   test("/api/delete-request GET is 405 (never a cached page)", async () => {
