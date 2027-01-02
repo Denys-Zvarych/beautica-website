@@ -314,7 +314,29 @@ describe("post-deploy-smoke.yml: production only, never a PR check", () => {
     const s = read("scripts/ci/smoke.sh");
     assert.match(s, /UA="site-smoke-check\/1\.0"/);
     for (const n of ['"$ORIGIN/"', '"$ORIGIN/privacy"', "/book/smoke-", "www.$APEX_HOST", "frame-ancestors 'none'", "strict-transport-security", "x-content-type-options: nosniff"]) assert.ok(s.includes(n), n);
-    assert.ok(!/TOKEN|SECRET|Authorization/i.test(s.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n").replace(/SMOKE_BYPASS_TOKEN/g, "")), "no secret other than the optional SMOKE_BYPASS_TOKEN");
+    assert.match(s, /^API="https:\/\/api\.beautica\.app"$/m, "the API address is a constant, not a variable");
+    assert.match(s, /^MEDIA="https:\/\/media\.beautica\.app"$/m);
+    assert.ok(!/TOKEN|SECRET|Authorization/i.test(s.split("\n").filter((l) => !/^\s*#/.test(l)).join("\n").replace(/SMOKE_BYPASS_TOKEN/g, "").replace(/Access-Control-Request-Headers: authorization,content-type|for h in authorization content-type/g, "")), "no secret other than the optional SMOKE_BYPASS_TOKEN");
+  });
+  // Phase 106 D8: the job has only the files of the sparse checkout. smoke.sh and what it loads name every file as "$ROOT/<path>".
+  const checkedOut = (text) => (/^          sparse-checkout: \|\n((?:            .+\n)+)/m.exec(text)?.[1] ?? "").split("\n").map((l) => l.trim()).filter(Boolean);
+  const needed = () => {
+    const files = new Set(["scripts/ci/smoke.sh"]);
+    for (const f of files) for (const m of read(f).replace(/^\s*#.*$/gm, "").matchAll(/\$ROOT\/([\w./-]+)/g)) files.add(m[1].replace(/\.$/, ""));
+    return [...files].sort();
+  };
+  test("the sparse checkout holds every file smoke.sh loads or reads, assetlinks.json among them (falsified)", () => {
+    assert.deepEqual(needed(), ["public/.well-known/assetlinks.json", "scripts/ci/smoke-page.sh", "scripts/ci/smoke.sh"]);
+    const missing = (text) => needed().filter((f) => !checkedOut(text).includes(f));
+    assert.deepEqual(missing(sm), []);
+    for (const f of needed()) assert.deepEqual(missing(sm.replace(`            ${f}\n`, "")), [f], "dropping it is detected");
+    assert.match(sm, /^          sparse-checkout-cone-mode: false$/m);
+    assert.doesNotMatch(read("scripts/ci/smoke.sh"), /^\s*(?:\.|source)\s+(?!"\$ROOT\/)/m, "nothing is loaded by another path");
+  });
+  test("the workflow hands over no other API address: fixed origin argument, and only the three known variables", () => {
+    assert.match(c, /^        run: \.\/scripts\/ci\/smoke\.sh https:\/\/beautica\.app$/m);
+    assert.deepEqual([...new Set([...c.matchAll(/^\s+(SMOKE_\w+):/gm)].map((m) => m[1]))].sort(), ["SMOKE_ATTEMPTS", "SMOKE_BYPASS_TOKEN", "SMOKE_DELAY"]);
+    assert.doesNotMatch(c, /api\.beautica\.app|SMOKE_DEADLINE|SITE_KEY/);
   });
 });
 

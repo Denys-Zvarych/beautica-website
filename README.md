@@ -110,9 +110,15 @@ Production = Cloudflare Workers Builds on a push to `main`; every deploy is a ke
 - CLI: `npx wrangler rollback [version-id]` (needs `CLOUDFLARE_API_TOKEN` with Workers Scripts edit; list with `npx wrangler deployments list`).
 - Then fix forward on `dev` -> release PR. A rollback does not touch git: the next push to `main` deploys again.
 
-`.github/workflows/post-deploy-smoke.yml` checks the live site with curl only (`scripts/ci/smoke.sh`): `/`, `/privacy`, `assetlinks.json` -> 200, an unknown `/book/<x>` (Worker) and an unknown path -> 404, `www` -> 301 to the apex, and the security headers on `/` (CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy).
-It runs after every push to `main` (it waits for the Cloudflare build of that commit, then retries up to 3 minutes), daily, and by hand. It is not a PR check. **A red smoke run = the deploy failed or the live site is broken: look at the run log, and consider a rollback.**
-Smoke 403 on first run = bot protection: add a Cloudflare WAF custom rule, action Skip (Bot Fight / managed challenge) when `http.request.headers["x-beautica-smoke"][0] eq "<token>"`; store the same token as repo secret `SMOKE_BYPASS_TOKEN`. The smoke sends it as `X-Beautica-Smoke` on every request (omitted when the secret is empty) and reports a 403/503 with `cf-mitigated: challenge` as "blocked by Cloudflare bot protection", not as an outage; a 403 without that header stays an ordinary failure.
+`.github/workflows/post-deploy-smoke.yml` checks the live site with bash and curl only (`scripts/ci/smoke.sh`, reading only):
+- the site: `/`, `/privacy` -> 200, an unknown path -> 404, `www` -> 301 to the apex, the security headers on `/` (CSP, HSTS, nosniff, Referrer-Policy, Permissions-Policy);
+- booking: an unknown `/book/<x>` -> 404 with `data-api="https://api.beautica.app"` and `data-site-key` equal to the `SITE_KEY` line of the script (change the key in the Cloudflare dashboard -> change that line); `/c/<made-up>` -> 200, prod API in `data-api` and CSP, `no-store`; `/r/<made-up>` -> 404;
+- `assetlinks.json`: 200, no redirect, JSON, the fingerprints of the repository's file;
+- API and photo host: `/api/v1/app/config` -> 200, the CORS preflight of the OTP call, the category list and its first icon on `https://media.beautica.app`. These failures say "not the website": a rollback would not help.
+
+Only failed checks are asked again, 10 s per call, 7 minutes in all. No page of a master or salon is opened.
+It runs after every push to `main` (it waits for the Cloudflare build of that commit, then retries), daily, and by hand. It is not a PR check. **A red smoke run = the deploy failed, the live site or the API is broken: look at the run log; its last lines say whether to consider a rollback.**
+Smoke 403 on first run = bot protection: add a Cloudflare WAF custom rule, action Skip (Bot Fight / managed challenge) when `http.request.headers["x-beautica-smoke"][0] eq "<token>"`; store the same token as repo secret `SMOKE_BYPASS_TOKEN`. The smoke sends it as `X-Beautica-Smoke` on every request to `https://beautica.app` and `www` only, never to another origin, the API or the photo host (omitted when the secret is empty) and reports a 403/503 with `cf-mitigated: challenge` as "blocked by Cloudflare bot protection", not as an outage; a 403 without that header stays an ordinary failure.
 
 ## Owner checklist: search engines (manual, DNS TXT only)
 
