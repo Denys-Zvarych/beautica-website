@@ -7,7 +7,7 @@
 # deploy that is still propagating does not fail the run. SMOKE_DEADLINE seconds (default and maximum 420): after it nothing more is asked and what
 # failed is printed. Exit 0 = every check passed.
 # SMOKE_BYPASS_TOKEN (optional): sent as `X-Beautica-Smoke: <token>` on every request to https://beautica.app and its
-# www host only (never to another origin, the API or the photo host) so a
+# www host only (never to another origin, the API or the photo host), read by curl from a file (never on its command line) so a
 # Cloudflare WAF custom rule can skip bot protection for the smoke (README § Rollback). Omitted when empty; never printed. A 403/503 carrying
 # `cf-mitigated: challenge` is reported as bot protection, not as an outage (still a failure: fail closed).
 set -uo pipefail
@@ -34,10 +34,16 @@ UA="site-smoke-check/1.0"
 RAND="$(od -An -N6 -tx1 /dev/urandom | tr -d ' \n')"
 REVIEW_RAND="$(od -An -N10 -tx1 /dev/urandom | tr -d ' \n')"   # 20 characters
 
-AUTH=()
-[ "$ORIGIN" = "https://beautica.app" ] && [ -n "${SMOKE_BYPASS_TOKEN:-}" ] && AUTH=(-H "X-Beautica-Smoke: ${SMOKE_BYPASS_TOKEN}")
-TMP="$(mktemp -d)"
+# Failures are recorded in files: without a temp dir nothing can fail, so stop.
+TMP="$(mktemp -d "${TMPDIR:-/tmp}/smoke.XXXXXX")" && [ -d "$TMP" ] || { echo "::error::smoke: no temp dir"; exit 1; }
 trap 'rm -rf "$TMP"' EXIT
+LOST=""   # set when a failure could not be written down
+AUTH=()
+if [ "$ORIGIN" = "https://beautica.app" ] && [ -n "${SMOKE_BYPASS_TOKEN:-}" ]; then
+  # A file of mode 600, not an argument: other processes can read a command line.
+  (umask 077; printf 'X-Beautica-Smoke: %s\n' "$SMOKE_BYPASS_TOKEN" > "$TMP/auth") || { echo "::error::smoke: no temp dir"; exit 1; }
+  AUTH=(-H "@$TMP/auth")
+fi
 CHALLENGE="$TMP/challenge"   # exists when our site answered a request with cf-mitigated: challenge
 
 # One request, at most 10 s and never past the deadline. Sets CODE (000 = no answer) and LOC; headers in $TMP/h, body in $TMP/b.
@@ -64,7 +70,7 @@ req() { # <site|other> <url> [curl args]
 hdr() { tr -d '\r' < "$TMP/h" | grep -i "^$1:" | sed -n '1p' | cut -d: -f2- | sed 's/^[[:space:]]*//'; }
 
 # A failure of the running check. Side: site = consider a rollback; api = not the website; dep = a Worker page that needs the API for its answer.
-fail() { echo "$1|$(smoke_clean "$2")" >> "$CUR"; }
+fail() { echo "$1|$(smoke_clean "$2")" >> "$CUR" || LOST=1; }
 
 expect_status() { # <want> <label> <side> <url of our site>
   req site "$4"
@@ -187,6 +193,10 @@ while :; do
   done
   pending="${still# }"
   if [ -z "$pending" ]; then
+    # Green only when a failure could have been written down and read back.
+    mark=""
+    echo ok > "$TMP/ok" && read -r mark < "$TMP/ok"
+    [ -z "$LOST" ] && [ "$mark" = ok ] || { echo "::error::smoke: the temp dir is not writable, a failure could be lost"; exit 1; }
     echo "checked: bot check key $SITE_KEY, API address $API"
     echo "smoke OK ($ORIGIN, attempt $n/$ATTEMPTS)"
     exit 0
@@ -203,7 +213,7 @@ done
 site_bad=""; api_bad=""
 for c in $pending; do
   while IFS='|' read -r side msg; do
-    echo "::error::smoke: $msg"
+    echo "::error::smoke: ${msg//\%/%25}"
     # A 503 of a Worker page is the API's fault when the API itself fails too.
     if [ "$side" = dep ]; then
       side=site
