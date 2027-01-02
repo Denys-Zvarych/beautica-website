@@ -7,7 +7,7 @@
 import { test, describe, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { ROOT } from "./helpers/env.mjs";
@@ -32,13 +32,19 @@ const e = process.env;
 const url = a.find((x) => /^https?:\\/\\//.test(x));
 const u = new URL(url);
 const opt = (n) => (a.includes(n) ? a[a.indexOf(n) + 1] : null);
-const headers = a.flatMap((x, i) => (x === "-H" ? [a[i + 1]] : []));
+// Like real curl, -H @file sends the lines of the file.
+const headerArgs = a.flatMap((x, i) => (x === "-H" ? [a[i + 1]] : []));
+const headers = headerArgs.flatMap((h) => (h.startsWith("@") ? fs.readFileSync(h.slice(1), "utf8").split("\\n").filter(Boolean) : [h]));
+const headerFiles = headerArgs.filter((h) => h.startsWith("@")).map((h) => ({ path: h.slice(1), text: fs.readFileSync(h.slice(1), "utf8"), mode: fs.statSync(h.slice(1)).mode & 0o777 }));
+// The temp dir stops being writable while the script runs (FAKE_RO_AT = the path that does it, FAKE_RW_AT = the path that undoes it).
+if (e.FAKE_RO_AT === u.pathname) fs.chmodSync(require("node:path").dirname(opt("-D")), 0o500);
+if (e.FAKE_RW_AT === u.pathname) fs.chmodSync(require("node:path").dirname(opt("-D")), 0o700);
 const method = opt("-X") ?? "GET";
 const maxTime = Number(opt("--max-time"));
 // Like real curl: without -g a [1-3] range in the address is several requests.
 const range = a.includes("-g") ? null : /\\[(\\d)-(\\d)\\]/.exec(url);
 for (let n = range ? Number(range[1]) : 0; n <= (range ? Number(range[2]) : 0); n++) {
-  fs.appendFileSync(e.FAKE_LOG, JSON.stringify({ url: range ? url.replace(range[0], n) : url, method, headers, maxTime, maxSize: Number(opt("--max-filesize")) }) + "\\n");
+  fs.appendFileSync(e.FAKE_LOG, JSON.stringify({ url: range ? url.replace(range[0], n) : url, method, headers, args: a, headerFiles, maxTime, maxSize: Number(opt("--max-filesize")) }) + "\\n");
 }
 if (u.host === e.FAKE_HANG) {
   Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, maxTime * 1000);
@@ -407,6 +413,58 @@ describe("smoke.sh: Cloudflare bot protection and the bypass header", () => {
   });
   test("SMOKE_BYPASS_TOKEN unset or empty: no X-Beautica-Smoke header on any request", () => {
     for (const env of [{}, { SMOKE_BYPASS_TOKEN: "" }]) assert.deepEqual(smoke(env).headers.filter((h) => h.startsWith("X-Beautica")), []);
+  });
+});
+
+describe("smoke.sh: the token stays off the command line", () => {
+  test("no curl argument holds the token; the header file (mode 600) does, and is gone after the run", () => {
+    const token = "smoke-test-token";
+    const r = smoke({ SMOKE_BYPASS_TOKEN: token });
+    assert.equal(r.status, 0, r.out);
+    assert.ok(r.requests.every((x) => !x.args.join("\n").includes(token)), "the token is a curl argument");
+    const files = r.requests.flatMap((x) => x.headerFiles);
+    assert.equal(files.length, r.requests.filter((x) => /^(www\.)?beautica\.app$/.test(new URL(x.url).host)).length);
+    for (const f of files) {
+      assert.equal(f.text, `X-Beautica-Smoke: ${token}\n`);
+      assert.equal(f.mode, 0o600);
+      assert.ok(!existsSync(f.path), "left behind");
+    }
+  });
+});
+
+describe("smoke.sh: a temp dir that cannot be used is never green", () => {
+  const skip = process.getuid?.() === 0 && "root ignores directory modes";
+  /** One run with its own TMPDIR; whatever the script could not delete is made writable again so the suite can remove it. */
+  const inOwnTmp = (env) => {
+    const base = mkdtempSync(join(dir, "tmp-"));
+    const r = smoke({ TMPDIR: base, ...env });
+    for (const d of readdirSync(base)) chmodSync(join(base, d), 0o700);
+    assert.equal(r.status, 1, r.out);
+    assert.doesNotMatch(r.out, /smoke OK/);
+    return r;
+  };
+  test("no temp dir: exit 1 before anything is asked", () => {
+    const r = smoke({ TMPDIR: join(dir, "does-not-exist"), FAKE_STATUS: "/=500" });
+    assert.equal(r.status, 1, r.out);
+    assert.match(r.out, /^::error::smoke: no temp dir$/m);
+    assert.doesNotMatch(r.out, /smoke OK/);
+    assert.equal(r.requests.length, 0);
+  });
+  test("the dir turns read-only during the run and stays so", { skip }, () => {
+    assert.match(inOwnTmp({ FAKE_RO_AT: "/" }).out, /::error::smoke: the temp dir is not writable/);
+  });
+  test("read-only for a while: the failure lost in that time still fails the run", { skip }, () => {
+    const r = inOwnTmp({ FAKE_RO_AT: "/", FAKE_RW_AT: "/catalog/b.svg", FAKE_STATUS: "/privacy=500" });
+    assert.match(r.out, /::error::smoke: the temp dir is not writable/);
+  });
+});
+
+describe("smoke.sh: `%` in an annotation", () => {
+  test("is written as %25, so live text cannot add a line break or hide a character", () => {
+    const r = smoke({ FAKE_WWW: "301 https://x.test/%0A%25" });
+    assert.equal(r.status, 1, r.out);
+    const line = r.out.split("\n").find((l) => l.startsWith("::error::smoke: www redirect"));
+    assert.ok(line?.includes("https://x.test/%250A%2525'"), r.out);
   });
 });
 
