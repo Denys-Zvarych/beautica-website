@@ -7,7 +7,8 @@ import { join } from "node:path";
 import { spawn } from "node:child_process";
 import { createServer } from "node:net";
 import { rmSync, readFileSync as readText, writeFileSync } from "node:fs";
-import { BASE, ROOT, WRANGLER_LOG, freshIp, requireBase } from "./helpers/env.mjs";
+import { BASE, ROOT, WRANGLER_LOG, freshIp, requireBase, uk } from "./helpers/env.mjs";
+import { PRIVACY_EMAIL } from "../src/config/legal.mjs";
 
 requireBase();
 const URL_ = `${BASE}/api/delete-request`;
@@ -287,58 +288,133 @@ describe("size cap, chunked", () => {
   });
 });
 
-describe("limiter unavailable (own wrangler dev without the DELETION_LIMITER binding)", () => {
-  test("fails open (request reaches validation) and logs a distinct PII-free warning", { timeout: 120_000 }, async () => {
-    const dist = join(ROOT, "dist", "server");
-    const config = join(dist, "wrangler.nolimiter.json");
-    const cfg = JSON.parse(readText(join(dist, "wrangler.json"), "utf8"));
-    cfg.ratelimits = [];
-    if (cfg.previews) cfg.previews.ratelimits = [];
-    writeFileSync(config, JSON.stringify(cfg));
-    const port = await new Promise((resolve, reject) => {
-      const s = createServer();
-      s.once("error", reject);
-      s.listen(0, "127.0.0.1", () => {
-        const { port } = s.address();
-        s.close(() => resolve(port));
-      });
+/** Runs `fn({ base, out })` against a second `wrangler dev` whose built config `mutate` has changed; `out()` is everything it printed. */
+async function withDev(name, mutate, fn) {
+  const config = join(ROOT, "dist", "server", `wrangler.${name}.json`);
+  const cfg = JSON.parse(readText(join(ROOT, "dist", "server", "wrangler.json"), "utf8"));
+  mutate(cfg);
+  writeFileSync(config, JSON.stringify(cfg));
+  const port = await new Promise((resolve, reject) => {
+    const s = createServer();
+    s.once("error", reject);
+    s.listen(0, "127.0.0.1", () => {
+      const { port } = s.address();
+      s.close(() => resolve(port));
     });
-    let out = "";
-    const child = spawn("npx", ["--no-install", "wrangler", "dev", "--config", config, "--port", String(port), "--ip", "127.0.0.1", "--show-interactive-dev-session=false"], {
-      cwd: ROOT,
-      detached: true,
-      stdio: ["ignore", "pipe", "pipe"],
-      env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" },
-    });
-    child.stdout.on("data", (d) => (out += d));
-    child.stderr.on("data", (d) => (out += d));
-    const stop = () => {
-      try {
-        process.kill(-child.pid, "SIGKILL");
-      } catch {
-        /* gone */
-      }
-    };
-    try {
-      const base = `http://127.0.0.1:${port}`;
-      let up = false;
-      for (const end = Date.now() + 90_000; Date.now() < end && !up; ) {
-        up = await fetch(base + "/", { signal: AbortSignal.timeout(2000) }).then((r) => r.status === 200, () => false);
-        if (!up) await new Promise((r) => setTimeout(r, 250));
-      }
-      assert.ok(up, "second wrangler dev did not start:\n" + out.slice(-1500));
-      const marker = `lim${Date.now()}`;
-      const res = await fetch(`${base}/api/delete-request`, {
-        method: "POST",
-        headers: { "content-type": "application/x-www-form-urlencoded", accept: "application/json", "cf-connecting-ip": freshIp() },
-        body: new URLSearchParams({ email: `${marker}@example.com`, role: "client" }).toString(),
-      });
-      assert.equal(res.status, 422, "without a limiter the request must still reach validation (fail-open)");
-      assert.ok(await until(() => out.includes("delete-request: rate limiter unavailable")), "the distinct warning was not logged:\n" + out.slice(-1500));
-      assert.equal(out.includes(marker), false, "submitted data leaked into the log");
-    } finally {
-      stop();
-      rmSync(config, { force: true });
-    }
   });
+  let out = "";
+  const child = spawn("npx", ["--no-install", "wrangler", "dev", "--config", config, "--port", String(port), "--ip", "127.0.0.1", "--show-interactive-dev-session=false"], {
+    cwd: ROOT,
+    detached: true,
+    stdio: ["ignore", "pipe", "pipe"],
+    env: { ...process.env, WRANGLER_SEND_METRICS: "false", CI: "1", FORCE_COLOR: "0", NO_COLOR: "1" },
+  });
+  child.stdout.on("data", (d) => (out += d));
+  child.stderr.on("data", (d) => (out += d));
+  try {
+    const base = `http://127.0.0.1:${port}`;
+    let up = false;
+    for (const end = Date.now() + 90_000; Date.now() < end && !up; ) {
+      up = await fetch(base + "/", { signal: AbortSignal.timeout(2000) }).then((r) => r.status === 200, () => false);
+      if (!up) await new Promise((r) => setTimeout(r, 250));
+    }
+    assert.ok(up, "second wrangler dev did not start:\n" + out.slice(-1500));
+    await fn({ base, out: () => out });
+  } finally {
+    try {
+      process.kill(-child.pid, "SIGKILL");
+    } catch {
+      /* gone */
+    }
+    rmSync(config, { force: true });
+  }
+}
+const postTo = (base, fields, json = true) =>
+  fetch(`${base}/api/delete-request`, {
+    method: "POST",
+    redirect: "manual",
+    headers: { "content-type": "application/x-www-form-urlencoded", "cf-connecting-ip": freshIp(), ...(json ? { accept: "application/json" } : {}) },
+    body: new URLSearchParams(fields).toString(),
+  });
+const count = (text, needle) => text.split(needle).length - 1;
+
+describe("limiter unavailable (own wrangler dev)", () => {
+  test("no DELETION_LIMITER binding: fails open (request reaches validation) and logs a distinct PII-free warning", { timeout: 120_000 }, async () => {
+    await withDev(
+      "nolimiter",
+      (cfg) => {
+        cfg.ratelimits = [];
+        if (cfg.previews) cfg.previews.ratelimits = [];
+      },
+      async ({ base, out }) => {
+        const marker = `lim${Date.now()}`;
+        const res = await postTo(base, { email: `${marker}@example.com`, role: "client" });
+        assert.equal(res.status, 422, "without a limiter the request must still reach validation (fail-open)");
+        assert.ok(await until(() => out().includes("delete-request: rate limiter unavailable")), "the distinct warning was not logged:\n" + out().slice(-1500));
+        assert.equal(out().includes(marker), false, "submitted data leaked into the log");
+      },
+    );
+  });
+
+  // Phase 108 D11. A plain variable under the binding's name has no limit(): the call throws inside the Worker.
+  test("the limiter throws: the request goes through to the team mail and the warning is logged once", { timeout: 120_000 }, async () => {
+    await withDev(
+      "badlimiter",
+      (cfg) => {
+        cfg.ratelimits = [];
+        if (cfg.previews) cfg.previews.ratelimits = [];
+        cfg.vars.DELETION_LIMITER = "broken";
+      },
+      async ({ base, out }) => {
+        const marker = `thr${Date.now()}`;
+        const res = await postTo(base, validFields({ email: `${marker}@example.com` }));
+        assert.equal(res.status, 200);
+        assert.deepEqual(await res.json(), { ok: true });
+        assert.ok(await until(() => out().includes("delete-request: sent")), out().slice(-1500));
+        assert.equal(count(out(), "delete-request: rate limiter unavailable"), 1);
+        // Only a throwing limit() logs this one (a missing binding logs just the warning above).
+        const threw = "delete-request: rate limiter failed, continuing";
+        assert.ok(await until(() => out().includes(threw)), out().slice(-1500));
+        assert.equal(count(out(), threw), 1);
+        assert.equal(out().includes(marker), false, "submitted data leaked into the log");
+      },
+    );
+  });
+});
+
+// Phase 108 D3: the mail cannot be sent. The visitor must learn it (502, or ?error=1 whose page text names our address), the log names no data.
+describe("the deletion mail cannot be sent (own wrangler dev)", () => {
+  const cases = [
+    ["the DELETION_MAIL binding is missing", "nomail", "delete-request: DELETION_MAIL binding missing", (cfg) => {
+      cfg.send_email = [];
+      if (cfg.previews) cfg.previews.send_email = [];
+    }],
+    // The binding refuses any recipient but its destination_address, so send() throws.
+    ["sending throws", "sendthrows", "delete-request: send failed", (cfg) => {
+      cfg.send_email = [{ name: "DELETION_MAIL", destination_address: "someone-else@example.com" }];
+    }],
+  ];
+  for (const [title, name, line, mutate] of cases) {
+    test(`${title}: 502 send_failed, no-JS 303 to ?error=1, logged without the submitted data`, { timeout: 120_000 }, async () => {
+      await withDev(name, mutate, async ({ base, out }) => {
+        const marker = `mail${Date.now()}`;
+        const fields = validFields({ email: `${marker}@example.com`, comment: `comment-${marker}`, phone: "0507776655" });
+        const res = await postTo(base, fields);
+        assert.equal(res.status, 502);
+        const body = await res.json();
+        assert.equal(body.ok, false);
+        assert.equal(body.error, "send_failed");
+        assertHardened(res);
+        const nojs = await postTo(base, fields, false);
+        assert.equal(nojs.status, 303);
+        assert.equal(nojs.headers.get("location"), "/delete-account?error=1");
+        const page = await (await fetch(`${base}/delete-account?error=1`)).text();
+        assert.match(uk.deleteRequest.error, new RegExp(PRIVACY_EMAIL), "the error text names our address");
+        assert.ok(page.includes(uk.deleteRequest.error), "the page carries the error text");
+        assert.ok(await until(() => count(out(), line) >= 2), `«${line}» was not logged:\n${out().slice(-1500)}`);
+        for (const secret of [marker, "507776655"]) assert.equal(out().includes(secret), false, `${secret} leaked into the log`);
+        assert.equal(out().includes("delete-request: sent"), false);
+      });
+    });
+  }
 });

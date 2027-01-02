@@ -27,6 +27,26 @@ describe("wrangler.jsonc keeps the prod booking settings", () => {
   test("no Turnstile test key in prod's vars", () => assert.deepEqual(Object.values(cfg.vars).filter((v) => /^[123]x0{10,}/.test(v)), []));
 });
 
+// Phase 108 D2 / D6. D2: a renamed binding (or limit) and the deletion mail fails or is unlimited. D6: a typo in the preview API address
+// silently falls back to PROD (normalizeApiOrigin), so a preview would write real bookings. A typo typed in the dashboard stays a known risk.
+describe("wrangler.jsonc: deletion request bindings and the preview API address", () => {
+  const cfg = JSON.parse(read("wrangler.jsonc").replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*/g, (m, s) => s ?? ""));
+  const endpoint = read("src/pages/api/delete-request.ts");
+  const bindings = [...new Set([...endpoint.matchAll(/\bb\.(DELETION_[A-Z]+)\b/g)].map((m) => m[1]))].sort();
+  const mailTo = /export const MAIL_TO = "([^"]+)";/.exec(read("src/lib/deleteRequest.ts"))?.[1];
+  test("the endpoint reads exactly the two bindings checked here, and MAIL_TO is declared", () => {
+    assert.deepEqual(bindings, ["DELETION_LIMITER", "DELETION_MAIL"]);
+    assert.ok(mailTo);
+  });
+  for (const [env, c] of [["prod", cfg], ["previews", cfg.previews]]) {
+    test(`${env}: DELETION_MAIL sends to MAIL_TO only`, () => assert.deepEqual(c.send_email, [{ name: "DELETION_MAIL", destination_address: mailTo }]));
+    test(`${env}: DELETION_LIMITER exists with 3 requests / 60 s`, () => {
+      assert.deepEqual(c.ratelimits.filter((r) => r.name === "DELETION_LIMITER").map((r) => r.simple), [{ limit: 3, period: 60 }]);
+    });
+  }
+  test("the preview API address is exactly staging", () => assert.equal(cfg.previews.vars.API_ORIGIN, "https://beautica-backend-staging.up.railway.app"));
+});
+
 describe("every spec runs on pull requests", () => {
   test("the workflow triggers on PRs to dev and main", () => assert.match(ci, /pull_request:\s*\n\s*branches: \[dev, main\]/));
   for (const f of specs)

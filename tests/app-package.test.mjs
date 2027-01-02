@@ -59,3 +59,30 @@ describe("Play store link single source", () => {
     assert.ok(seen >= 4, `expected Play links on /, /l/booking, /l/review, /l/invite, found ${seen}`);
   });
 });
+
+// Phase 108 D7: a link the site serves (backend mails point at it) that the app's manifest does not claim no longer opens the app.
+// One way only: a new link in the app does not turn website PRs red. /l/cancel shells are web-only on purpose (guest cancel, WEB-12/13).
+describe("app links: every linked route of the site is in AndroidManifest.xml", () => {
+  const linked = read("public/_redirects")
+    .split("\n")
+    .map((l) => l.trim().split(/\s+/))
+    .filter(([from, to, status]) => from?.startsWith("/") && status === "200" && to !== "/l/cancel")
+    .map(([from]) => from);
+  const manifest = siblingPath("../beautica-mobile/android/app/src/main/AndroidManifest.xml");
+
+  test("the site serves the app-linked routes", () => assert.ok(linked.length >= 3, `found ${linked.join(", ")}`));
+
+  test("each one starts with a verified https pathPrefix of the manifest", (t) => {
+    if (!mobileGate(manifest)) {
+      console.warn("::warning::beautica-mobile not checkable: app link paths NOT compared with AndroidManifest.xml");
+      return t.skip("beautica-mobile not readable: app link paths not compared");
+    }
+    const xml = readFileSync(manifest, "utf8").replace(/<!--[\s\S]*?-->/g, "");
+    const prefixes = [...xml.matchAll(/<intent-filter\s+android:autoVerify="true">[\s\S]*?<\/intent-filter>/g)]
+      .flatMap(([filter]) => [...filter.matchAll(/<data\s[^>]*?\/>/g)])
+      .filter(([data]) => /android:scheme="https"/.test(data))
+      .flatMap(([data]) => /android:pathPrefix="([^"]+)"/.exec(data)?.[1] ?? []);
+    const missing = linked.filter((route) => !prefixes.some((p) => route.split(":")[0].startsWith(p)));
+    assert.deepEqual(missing, [], `manifest prefixes: ${prefixes.join(", ")}`);
+  });
+});

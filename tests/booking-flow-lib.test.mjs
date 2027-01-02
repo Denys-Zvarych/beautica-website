@@ -5,6 +5,7 @@ import { addDays, inWindow, kyivToday, maxMonthOffset, monthView, partOfDay, wee
 import { failFor, cancelPath, cancelToken } from "../src/scripts/booking/api.ts";
 import { buildIcs } from "../src/scripts/booking/ics.ts";
 import { formatPhoneGrouped, nationalDigits } from "../src/lib/phone.ts";
+import { createServer } from "node:http";
 import { build } from "esbuild";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -238,6 +239,44 @@ describe("X-Beautica-Client-IP is sent only together with the Worker key", () =>
       const h = await capture(() => call({ apiOrigin: "http://x.test", workerKey: "k" }));
       assert.equal(h["X-Beautica-Client-IP"], "203.0.113.9");
       assert.equal(h["X-Beautica-Worker-Key"], "k");
+    });
+  }
+});
+
+// Phase 108 D5: the API hangs, refuses, or answers 200 with nonsense -> "unavailable" (the pages turn it into 503), never a throw or an endless wait.
+const { fetchSalonInfo } = await bundle("../src/lib/booking/info.ts");
+describe("a broken API is «unavailable»", () => {
+  const loaders = [
+    ["master info", (cfg) => fetchMasterInfo(cfg, "x-1111")],
+    ["salon info", (cfg) => fetchSalonInfo(cfg, "x-1111")],
+    ["review invite", (cfg) => fetchInvite(cfg, "a".repeat(43))],
+  ];
+  const listen = async (handler) => {
+    const server = createServer(handler);
+    await new Promise((r) => server.listen(0, "127.0.0.1", r));
+    return { server, cfg: { apiOrigin: `http://127.0.0.1:${server.address().port}`, workerKey: "" } };
+  };
+  const close = (server) => (server.closeAllConnections(), new Promise((r) => server.close(r)));
+  for (const [name, load] of loaders) {
+    test(`${name}: the API never answers -> gives up within the limit`, { timeout: 15_000 }, async (t) => {
+      const { server, cfg } = await listen(() => {});
+      t.after(() => close(server)); // runs on a timeout too: an open server would keep the whole file hanging
+      assert.deepEqual(await load(cfg), { kind: "unavailable", retryAfter: 30 });
+    });
+    test(`${name}: the connection is refused`, async () => {
+      const { server, cfg } = await listen(() => {});
+      await close(server);
+      assert.deepEqual(await load(cfg), { kind: "unavailable", retryAfter: 30 });
+    });
+    test(`${name}: 200 with nonsense (HTML, cut JSON, empty, wrong shapes)`, async () => {
+      for (const body of ["<html>maintenance</html>", '{"masterName":', "", "{}", "[]", "null", '"ok"', '{"success":true,"data":null}', '{"state":"OPEN"}']) {
+        const { server, cfg } = await listen((_q, res) => res.writeHead(200, { "content-type": "application/json" }).end(body));
+        try {
+          assert.deepEqual(await load(cfg), { kind: "unavailable", retryAfter: 30 }, JSON.stringify(body));
+        } finally {
+          await close(server);
+        }
+      }
     });
   }
 });
