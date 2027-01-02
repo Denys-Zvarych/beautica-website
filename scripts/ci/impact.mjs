@@ -30,10 +30,12 @@ export const E2E_EXCLUDE = "^(?!book-webotp-guards)(book|booking|review|guest-ca
 const BOOKING_SPECS = new Set(["book-salon-wizard.test.mjs", "review-page.test.mjs", "book-axe.test.mjs"]);
 
 const SITE_ONLY_EXACT = new Set([
-  "scripts/ci/classify-changes.mjs", "scripts/ci/gate.mjs", "scripts/ci/impact.mjs", "scripts/ci/smoke.sh", ".github/dependabot.yml",
+  "scripts/ci/classify-changes.mjs", "scripts/ci/gate.mjs", "scripts/ci/impact.mjs", ".github/dependabot.yml",
   ".github/workflows/gitleaks.yml", ".github/workflows/promotion-source.yml", ".github/workflows/post-deploy-smoke.yml", "lychee.toml", ".htmlvalidate.json",
   "scripts/check-tokens.mjs", "scripts/check-claims.mjs", "scripts/check-no-todo-owner.mjs", "scripts/list-not-live.mjs", "scripts/generate-assets.mjs",
 ]);
+/** The daily check and what it loads: tests/booking-pages.test.mjs (e2e job) runs the smoke-page.sh function only, on a page of our Worker; a change of either file starts that job. */
+const SMOKE_FILES = new Set(["scripts/ci/smoke.sh", "scripts/ci/smoke-page.sh"]);
 const GLOBAL_EXACT = new Set([
   "package.json", "package-lock.json", ".nvmrc", "astro.config.mjs", "wrangler.jsonc", "tsconfig.json", ".github/workflows/ci.yml", "src/middleware.ts",
   "src/content.config.ts", "src/content/content.config.ts", "scripts/subset-fonts.mjs",
@@ -289,6 +291,7 @@ export function analyze({ files, ctx, onUnparsed }) {
     }
     if (isAllowListed(p)) continue; // docs, README, LICENSE ...: cannot change a heavy result (docs/claims.md is carved out)
     const spec = /^tests\/([\w.-]+\.test\.mjs)$/.exec(p)?.[1];
+    if (SMOKE_FILES.has(p)) { e2eAll(); continue; }
     if (SITE_ONLY_EXACT.has(p) || /^\.gitleaks/.test(p) || p.startsWith("ops/") || /^scripts\/forbid_[\w.-]+\.sh$/.test(p) || (spec && siteSpecs.has(spec))) continue;
     if (p.startsWith("public/icons/")) { e2eAll(); plan.booking = true; continue; }
     if (GLOBAL_EXACT.has(p) || p.startsWith(".github/actions/") || /^src\/[^/]+\.d\.ts$/.test(p) || p.startsWith("public/")) { global(); continue; }

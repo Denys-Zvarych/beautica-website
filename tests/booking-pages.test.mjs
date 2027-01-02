@@ -1,8 +1,12 @@
 // Phase 008: the SSR link pages /book/{slug} and /book/s/{slug} against the mock backend (tests/helpers/mock-api.mjs).
 // States, first-HTML content (no JS), SEO + JSON-LD, headers, edge cache, forwarded headers, no leaks, rendering at 360/768/1280.
 import { test, describe, before, after } from "node:test";
+import { spawnSync } from "node:child_process";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import assert from "node:assert/strict";
-import { rawRequest, requireBase, freshIp, BASE, MOCK_API, uk } from "./helpers/env.mjs";
+import { rawRequest, requireBase, freshIp, BASE, MOCK_API, ROOT, uk } from "./helpers/env.mjs";
 import { launch } from "./helpers/browser.mjs";
 import { bookPage, mockLog, logMark, callsTo, shot, MASTER_TAB } from "./helpers/book.mjs";
 import { EVIL, ICON_REMOTE, ICON_EVIL, LONG_NOTE } from "./helpers/mock-api.mjs";
@@ -176,6 +180,23 @@ describe("states that are not a profile", () => {
     const review = (await get("/r/rvdown-test-00000106")).body;
     assert.match(main(review), /class="phone"/);
     assert.equal(/data-api|data-site-key/.test(review), false, "the review page's notice has neither");
+  });
+  test("W106: the daily check's page function passes on the unknown link of this Worker and fails on another value or a page without them", async () => {
+    const dir = mkdtempSync(join(tmpdir(), "smoke-page-"));
+    const check = (html, api = MOCK_API, key = "1x00000000000000000000AA") => {
+      writeFileSync(join(dir, "page.html"), html);
+      const r = spawnSync("bash", ["-c", 'set -uo pipefail; . "$1"; smoke_page_check "$2" "$3" "$4"', "bash", join(ROOT, "scripts/ci/smoke-page.sh"), join(dir, "page.html"), api, key], { encoding: "utf8" });
+      return [r.status, r.stdout];
+    };
+    try {
+      const page = (await get("/book/smoke-0123456789ab")).body;
+      assert.deepEqual(check(page), [0, ""]);
+      assert.match(check(page, "https://api.beautica.app")[1], /data-api is /);
+      assert.match(check(page, MOCK_API, "0x4AAAAAAAAAAAAAAAAAAAAA")[1], /data-site-key is /);
+      assert.deepEqual(check((await get("/r/rvdown-test-00000106")).body), [1, "data-api is missing\ndata-site-key is missing\n"]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
   test("a malformed slug is a 404 and never reaches the backend", async () => {
     const mark = await logMark();

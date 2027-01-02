@@ -127,6 +127,15 @@ describe("src/middleware.ts runs on every route", () => {
   });
 });
 
+describe("the daily check's own files (phase 106)", () => {
+  test("smoke.sh or smoke-page.sh alone start the e2e job with the booking-area specs (booking-pages runs it against our Worker)", () => {
+    for (const f of ["scripts/ci/smoke.sh", "scripts/ci/smoke-page.sh"]) {
+      const o = run([f]);
+      assert.deepEqual([o.run_e2e, o.e2e_scope, o.e2e_exclude], [true, "all", ""], f);
+    }
+  });
+});
+
 describe("content collections", () => {
   test("src/content/<coll>/** = a change to every file that calls getCollection/getEntry('<coll>') (single OR double quotes)", () => {
     assert.deepEqual(shape(run(["src/content/legal/uk/p.md"])), PRIVACY);

@@ -1,7 +1,7 @@
 name: Post-deploy smoke
 
 # Production deploys by Cloudflare Workers Builds on a push to `main`: asynchronous and outside GitHub. This workflow checks the LIVE site
-# (https://beautica.app) with curl only (scripts/ci/smoke.sh): no npm, no browser; the only secret is SMOKE_BYPASS_TOKEN.
+# (https://beautica.app) and whether a guest can book, with bash + curl only (scripts/ci/smoke.sh): no npm, no browser; the only secret is SMOKE_BYPASS_TOKEN.
 #
 #   push to main       wait for the Cloudflare check run of THIS commit ("Workers Builds: beautica-site", app cloudflare-workers-and-pages) to finish,
 #                      then smoke with retries (propagation). The site exposes no commit id of its own, so that check run is the deploy signal;
@@ -10,7 +10,8 @@ name: Post-deploy smoke
 #   workflow_dispatch  by hand (e.g. after a rollback).
 #
 # NOT a pull-request check and never run on a PR (it tests production, not the PR). A red run = the live site is broken or the deploy failed:
-# consider a rollback (README § Rollback). Do not add it to the rulesets' required checks.
+# consider a rollback (README § Rollback), unless the log says
+# "not the website" (API / photo host). Do not add it to the rulesets' required checks.
 
 on:
   push:
@@ -39,7 +40,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          sparse-checkout: scripts/ci/smoke.sh
+          # Every file smoke.sh loads or reads (tests/ci-workflows.test.mjs): a missing one is a red run.
+          sparse-checkout: |
+            scripts/ci/smoke.sh
+            scripts/ci/smoke-page.sh
+            public/.well-known/assetlinks.json
           sparse-checkout-cone-mode: false
 
       # Up to ~12 minutes for the Cloudflare build + deploy of this commit. A failed Cloudflare build fails this run (the live site is the old one).
