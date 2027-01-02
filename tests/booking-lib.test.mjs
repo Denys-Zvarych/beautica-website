@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { readFileSync, readdirSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { ROOT } from "./helpers/env.mjs";
+import { ROOT, rawRequest } from "./helpers/env.mjs";
 import { isValidSlug } from "../src/lib/booking/slug.ts";
 import { parseMasterInfo, parseSalonInfo, parseReviewsPage, safeImageUrl, imageOrigin, pinMasterPhotos, pinSalonPhotos } from "../src/lib/booking/types.ts";
 import { parseInvite } from "../src/lib/review/invite.ts";
@@ -377,6 +377,19 @@ describe("photo URL pinning", () => {
   test("imageOrigins without the allowed list would let an evil origin into img-src (the reason the pages pass it)", () => {
     assert.deepEqual(imageOrigins(["https://evil.example/a.jpg"], MEDIA), []);
   });
+});
+
+// Phase 108 D5: what the visitor gets when the API answers 200 with nonsense. Needs the local Worker (npm test / scripts/run-tests.mjs).
+describe("nonsense from the API is a 503 page, never a 500", () => {
+  for (const path of ["/book/junk-1212", "/book/s/junksalon-1212", "/r/rvjunk-test-00000001"]) {
+    test(`${path.split("/").slice(0, -1).join("/")}/…: 503 with Retry-After, not cached, not indexed`, async () => {
+      const res = await rawRequest(path);
+      assert.equal(res.status, 503);
+      assert.equal(res.headers["retry-after"], "30");
+      assert.equal(res.headers["cache-control"], "no-store");
+      assert.equal(res.headers["x-robots-tag"], "noindex, nofollow");
+    });
+  }
 });
 
 describe("API text is never markup", () => {

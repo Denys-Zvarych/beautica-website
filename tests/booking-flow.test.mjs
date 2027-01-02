@@ -657,6 +657,52 @@ describe("no bot check key, or a bot check that gives no token", () => {
   });
 });
 
+// Phase 108 D8: the bot check reports an error or expires while the guest fills the form. The guest can still go on.
+// The fake widget gives no token by itself: the test drives the page's own callbacks (window.__ts = the render options).
+const MANUAL_TURNSTILE = `window.turnstile={render:function(el,o){window.__ts=o;return "w1"},reset:function(){}};`;
+
+describe("the bot check fails or expires while booking", () => {
+  const atContact = async (page, phone) => {
+    await page.route("https://challenges.cloudflare.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: MANUAL_TURNSTILE }));
+    await driveTo(page, "contact", { contact: { name: "ЧекЗбій", phone } });
+    await page.waitForFunction(() => window.__ts);
+  };
+  const sentFor = async (phone) => callsTo(await mockLog((e) => e.body?.phone === `+380${phone}`), "POST", "/otp/send").map((e) => e.body.turnstileToken);
+
+  test("error: the message with nothing sent, then a new token and the same button sends the code", async () => {
+    await withPage("oksana-ab12", {}, async ({ page }) => {
+      await atContact(page, "500000181");
+      await page.evaluate(() => window.__ts["error-callback"]());
+      await page.click("#cta-contact");
+      await page.clock.runFor(9000); // past the 8 s token wait
+      await page.waitForSelector("#turn-err", { state: "visible" });
+      assert.equal(await text(page.locator("#turn-err")), uk.book.contact.turnstileErr);
+      assert.deepEqual(await sentFor("500000181"), []);
+      assert.equal(await page.locator("#cta-contact").isDisabled(), false);
+      await page.evaluate(() => window.__ts.callback("TOKEN-AFTER-ERROR"));
+      await page.click("#cta-contact");
+      await page.waitForSelector("#otp", { state: "visible" });
+      assert.equal(await page.locator("#turn-err").isVisible(), false);
+      assert.deepEqual(await sentFor("500000181"), ["TOKEN-AFTER-ERROR"]);
+    });
+  });
+
+  test("expired: the dead token is never sent, the tap waits for the new one and goes on", async () => {
+    await withPage("oksana-ab12", {}, async ({ page }) => {
+      await atContact(page, "500000182");
+      await page.evaluate(() => {
+        window.__ts.callback("TOKEN-OLD");
+        window.__ts["expired-callback"]();
+      });
+      await page.click("#cta-contact");
+      await page.waitForSelector("#cta-contact[aria-busy=true]");
+      await page.evaluate(() => window.__ts.callback("TOKEN-NEW"));
+      await page.waitForSelector("#otp", { state: "visible" });
+      assert.deepEqual(await sentFor("500000182"), ["TOKEN-NEW"]);
+    });
+  });
+});
+
 describe("SMS code step", () => {
   test("a wrong code: the cells go red with the app's message, the retry works", async () => {
     await withPage("oksana-ab12", {}, async ({ page }) => {

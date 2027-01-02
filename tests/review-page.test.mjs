@@ -56,6 +56,35 @@ describe("no bot check key (phase 106 D9)", () => {
   });
 });
 
+// Phase 108 D4: an ad blocker or a network rule stops the Turnstile script. The guest reads why, and nothing is sent without a token.
+describe("bot check blocked", () => {
+  const posts = async (token) => (await mockLog((e) => e.path.includes(token))).filter((e) => e.method === "POST");
+  for (const [name, token, open, button, error] of [
+    ["sending", tok("rvopen", 108), (page) => rate(page, 0, 5), "#rv-submit", "#rv-error"],
+    ["the opt-out", tok("rvopen", 109), (page) => page.click("#rv-optout"), "#rv-optout-yes", "#rv-optout-error"],
+  ]) {
+    test(`${name}: the security-check message, no POST, the button works again, the link stays usable`, async () => {
+      const env = await reviewPage(token, { turnstile: "blocked" });
+      try {
+        const { page } = env;
+        const sent = [];
+        page.on("request", (r) => r.method() === "POST" && sent.push(r.url()));
+        await open(page);
+        await page.click(button);
+        await page.waitForSelector(error, { state: "visible", ...SLOW });
+        assert.equal(await text(page.locator(error)), uk.review.errTurnstile);
+        assert.equal(await page.locator(button).isDisabled(), false);
+        assert.notEqual(new URL(page.url()).pathname, "/r/");
+        assert.deepEqual(sent, []);
+        assert.deepEqual(await posts(token), []);
+        quiet(env);
+      } finally {
+        await env.context.close();
+      }
+    });
+  }
+});
+
 describe("headers and markup (token route)", () => {
   for (const [name, token, status] of [["form", tok("rvopen", 1), 200], ["already", tok("rvdone", 1), 200], ["invalid", tok("zznone", 1), 404], ["429", tok("rvlimit", 1), 429], ["503", tok("rvdown", 1), 503]]) {
     test(`${name}: ${status}, no-store, no-referrer, noindex, no analytics, no token in the HTML`, async () => {

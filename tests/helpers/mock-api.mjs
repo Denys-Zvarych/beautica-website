@@ -391,12 +391,14 @@ export async function startMockApi() {
     let m;
     if ((m = /^\/api\/v1\/book\/s\/([a-z0-9-]+)\/info$/.exec(path))) {
       if (m[1].startsWith("retiredsalon")) return gone(res);
+      if (m[1] === "junksalon-1212") return json(res, 200, { success: true, data: null });
       const f = isWiz(m[1]) ? () => wizInfo(m[1]) : SALONS[m[1]];
       return f ? json(res, 200, f(), { "cache-control": "public, max-age=0, s-maxage=30", etag: 'W/"s1"' }) : err(res, 404, "Not found");
     }
     if ((m = /^\/api\/v1\/book\/([a-z0-9-]+)\/info$/.exec(path))) {
       const slug = m[1];
       if (slug === "retired-bbbb") return gone(res);
+      if (slug === "junk-1212") return json(res, 200, { success: true, data: null });
       if (slug === "down-cccc") return err(res, 503, "Service unavailable", { "retry-after": "7" });
       if (slug === "limited-dddd") return err(res, 429, "Too many requests", { "retry-after": "12" });
       const f = MASTERS[slug];
@@ -520,7 +522,7 @@ export async function startMockApi() {
     }
     // Guest review invites, the real backend 401 shapes (bare JSON, state discriminator, null fields omitted). Tokens by prefix (16+ chars, [A-Za-z0-9_-]):
     //   rvopen...   one service (master)      rvmulti...  two services (master)      rvsalon...  two services, two masters (salon)
-    //   rvdone...   200 {state: ALREADY_REVIEWED} (consumed)      rvlimit... GET 429      rvdown... GET 503      anything else = 404 (unknown / expired alike)
+    //   rvdone...   200 {state: ALREADY_REVIEWED} (consumed)      rvlimit... GET 429      rvdown... GET 503      rvjunk... GET 200 nonsense      anything else = 404 (unknown / expired alike)
     //   opt-out: 404 for rvoptgone... (an open form whose token dies before the opt-out)
     //   submit: 404 for rvgone... (spent meanwhile), 409 for rvconf..., 429 for rvslow..., 400 for rvbad..., 201 otherwise (each token is single-use: a 2nd submit = 404)
     if ((m = /^\/api\/v1\/public\/review-invites\/([A-Za-z0-9_-]+)(\/reviews|\/opt-out)?$/.exec(path))) {
@@ -528,6 +530,7 @@ export async function startMockApi() {
       if (!tail && req.method === "GET") {
         if (tok.startsWith("rvdone")) return json(res, 200, { state: "ALREADY_REVIEWED" });
         if (tok.startsWith("rvlimit")) return err(res, 429, "Too many requests", { "retry-after": "20" });
+        if (tok.startsWith("rvjunk")) return json(res, 200, { success: true, data: null });
         if (tok.startsWith("rvdown")) return err(res, 503, "Service unavailable", { "retry-after": "9" });
         const o = { state: "OPEN", providerName: "Оксана Коваленко", providerType: "MASTER", visitDate: "2026-10-24", displayName: "Олена К.", avgRating: 4.9, reviewCount: 128, professionalTitle: "Манікюр та педикюр" };
         if (tok.startsWith("rvavatar")) return json(res, 200, { ...o, avatarUrl: `${MEDIA}/a.png`, items: [{ bookingId: uid("5", 1), serviceName: "Манікюр+гель лак", masterName: "Оксана Коваленко" }] });
