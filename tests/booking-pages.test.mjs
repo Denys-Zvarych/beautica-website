@@ -163,6 +163,20 @@ describe("states that are not a profile", () => {
       assert.ok(meta(res.body, /<title>([^<]*)<\/title>/).length <= 60);
     });
   }
+  test("W106 D1: unknown, retired, closed and 503 pages carry the API address and bot check key of a real page, and start no script", async () => {
+    const main = (html) => html.match(/<main [^>]*id="main"[^>]*>/)?.[0] ?? "";
+    const settings = (html) => ["data-api", "data-site-key"].map((a) => meta(main(html), new RegExp(` ${a}="([^"]*)"`)));
+    const real = settings((await get("/book/oksana-ab12")).body);
+    assert.deepEqual(real, [MOCK_API, "1x00000000000000000000AA"]);
+    for (const slug of ["nobody-0000", "retired-bbbb", "closed-aaaa", "down-cccc", "s/nobody-0000"]) {
+      const body = (await get(`/book/${slug}`)).body;
+      assert.deepEqual(settings(body), real, slug);
+      assert.equal(/data-book-root/.test(body), false, slug);
+    }
+    const review = (await get("/r/rvdown-test-00000106")).body;
+    assert.match(main(review), /class="phone"/);
+    assert.equal(/data-api|data-site-key/.test(review), false, "the review page's notice has neither");
+  });
   test("a malformed slug is a 404 and never reaches the backend", async () => {
     const mark = await logMark();
     for (const bad of ["BAD_slug", "a", "-x-", "%20", "UPPER-1234", "x".repeat(70)]) {

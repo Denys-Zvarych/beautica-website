@@ -585,6 +585,78 @@ describe("contact step", () => {
   });
 });
 
+// Phase 106 D9 / D6. The page's key is emptied while it is parsed (module scripts run after), so one Worker serves both cases.
+const NO_KEY = () =>
+  new MutationObserver(() => document.querySelectorAll("[data-site-key]").forEach((e) => e.dataset.siteKey && (e.dataset.siteKey = ""))).observe(document, { childList: true, subtree: true });
+const SPY = () => {
+  window.__events = [];
+  window.umami = { track: (e, p) => window.__events.push({ e, p }) };
+};
+const errCodes = async (page) => (await page.evaluate(() => window.__events)).filter((x) => x.e === "booking_error").map((x) => x.p.code);
+const SILENT_TURNSTILE = `window.turnstile={render:function(){return "w1"},reset:function(){}};`;
+const ONE_TOKEN_TURNSTILE = `window.turnstile={render:function(el,o){setTimeout(function(){o.callback("TOKEN-1")},5);return "w1"},reset:function(){}};`;
+
+describe("no bot check key, or a bot check that gives no token", () => {
+  test("no key on the page and the backend refuses: «SMS тимчасово недоступні» with our address, no code screen, no booking", async () => {
+    await withPage("oksana-ab12", { init: NO_KEY }, async ({ page, turnstileRequests }) => {
+      const sent = [];
+      await page.route(`${MOCK_API}/api/v1/book/otp/send`, (r) => {
+        sent.push(r.request().postDataJSON());
+        return r.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: `{"success":false,"message":"Verification failed"}` });
+      });
+      await driveTo(page, "contact", { contact: { name: "БезКлюча", phone: "500000106" } });
+      await page.click("#cta-contact");
+      await page.waitForSelector("#cb-sms", { state: "visible" });
+      assert.equal(await page.locator("#turn-err").isVisible(), false, "nothing to confirm");
+      assert.equal(await page.locator("#cb-sms a").getAttribute("href"), "mailto:support@beautica.app");
+      assert.equal(await visibleScreen(page), "contact");
+      assert.equal(sent.length, 1);
+      assert.equal("turnstileToken" in sent[0], false);
+      assert.deepEqual(turnstileRequests, []);
+      assert.deepEqual(await mockLog((e) => e.body?.phone === "+380500000106"), []);
+    });
+  });
+
+  for (const [name, turnstile, phone] of [["does not load", "blocked", "500000107"], ["loads and never answers", "ok", "500000108"]])
+    test(`a bot check that ${name}: one booking_error «turnstile», nothing sent`, async () => {
+      await withPage("oksana-ab12", { turnstile, init: SPY }, async ({ page }) => {
+        if (turnstile === "ok") await page.route("https://challenges.cloudflare.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: SILENT_TURNSTILE }));
+        await driveTo(page, "contact", { contact: { name: "МовчитьЧек", phone } });
+        await page.click("#cta-contact");
+        await page.clock.runFor(9000); // past the 8 s token wait
+        await page.waitForFunction(() => window.__events.some((x) => x.e === "booking_error"));
+        assert.deepEqual(await errCodes(page), ["turnstile"]);
+        assert.deepEqual(await mockLog((e) => e.body?.phone === `+380${phone}`), []);
+      });
+    });
+
+  test("«send again» with a bot check that never answers: one booking_error «turnstile», no second code", async () => {
+    await withPage("oksana-ab12", { init: SPY }, async ({ page }) => {
+      await page.route("https://challenges.cloudflare.com/**", (r) => r.fulfill({ status: 200, contentType: "text/javascript", body: ONE_TOKEN_TURNSTILE }));
+      await driveTo(page, "contact", { contact: { name: "ПовторМовчить", phone: "500000109" } });
+      await page.click("#cta-contact");
+      await page.waitForSelector("#otp", { state: "visible" });
+      await page.clock.runFor(61000);
+      await page.waitForSelector("#otp-resend-btn", { state: "visible" });
+      await page.click("#otp-resend-btn");
+      await page.clock.runFor(9000);
+      await page.waitForSelector("#turn-err", { state: "visible" });
+      assert.deepEqual(await errCodes(page), ["turnstile"]);
+      assert.equal(callsTo(await mockLog((e) => e.body?.phone === "+380500000109"), "POST", "/otp/send").length, 1);
+    });
+  });
+
+  test("the backend rejects the token on the first code (400): one booking_error «turnstile»", async () => {
+    await withPage("oksana-ab12", { init: SPY }, async ({ page }) => {
+      await driveTo(page, "contact", { contact: { name: "Токен400ст", phone: "501060400" } });
+      await page.route(`${MOCK_API}/api/v1/book/otp/send`, (r) => r.fulfill({ status: 400, headers: { "access-control-allow-origin": "*" }, contentType: "application/json", body: "{}" }));
+      await page.click("#cta-contact");
+      await page.waitForSelector("#turn-err", { state: "visible" });
+      assert.deepEqual(await errCodes(page), ["turnstile"]);
+    });
+  });
+});
+
 describe("SMS code step", () => {
   test("a wrong code: the cells go red with the app's message, the retry works", async () => {
     await withPage("oksana-ab12", {}, async ({ page }) => {
